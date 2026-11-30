@@ -1357,12 +1357,32 @@
   position: absolute;
   inset: 0;
   z-index: 5;
+  overflow: hidden;
   pointer-events: none;
   opacity: 0;
 }
 
+/*
+ * The effects move an oversized pseudo-element with `transform` instead of
+ * animating `background-position`, so they run on the compositor without
+ * repainting every frame. Each translation matches the previous
+ * background-position delta, so the motion looks the same.
+ */
+.weather-effect--rain::before,
+.weather-effect--snow::before,
+.weather-effect--snow::after,
+.weather-effect--dusty::before {
+  position: absolute;
+  content: "";
+  will-change: transform;
+}
+
 .weather-effect--rain {
   opacity: 0.2;
+}
+
+.weather-effect--rain::before {
+  inset: -190px; /* 1 tile */
   background-image: repeating-linear-gradient(105deg, transparent 0 18px, rgba(202, 235, 250, 0.72) 19px 20px, transparent 21px 38px);
   background-size: 190px 190px;
   animation: demo-rain 0.85s linear infinite;
@@ -1370,18 +1390,34 @@
 
 .weather-effect--snow {
   opacity: 0.3;
-  background-image:
-    radial-gradient(circle, #fff 0 1.5px, transparent 2px),
-    radial-gradient(circle, #f1f9fd 0 1px, transparent 1.6px);
-  background-position: 0 0, 30px 40px;
-  background-size: 72px 72px, 55px 55px;
-  animation: demo-snow 7s linear infinite;
+}
+
+/* ::after paints above ::before, matching the original layer order. */
+.weather-effect--snow::after {
+  inset: -216px; /* 3 tiles, keeps the dot grid aligned with the stage */
+  background-image: radial-gradient(circle, #fff 0 1.5px, transparent 2px);
+  background-size: 72px 72px;
+  animation: demo-snow-front 7s linear infinite;
+}
+
+.weather-effect--snow::before {
+  inset: -165px; /* 3 tiles */
+  background-image: radial-gradient(circle, #f1f9fd 0 1px, transparent 1.6px);
+  background-position: 30px 40px;
+  background-size: 55px 55px;
+  animation: demo-snow-back 7s linear infinite;
 }
 
 .weather-effect--dusty {
   opacity: 0.16;
+}
+
+.weather-effect--dusty::before {
+  top: 0;
+  left: 0;
+  width: 220%;
+  height: 100%;
   background: linear-gradient(110deg, transparent 15%, #c69456 52%, transparent 86%);
-  background-size: 220% 100%;
   animation: demo-dust 8s ease-in-out infinite alternate;
 }
 
@@ -1521,9 +1557,11 @@
 .explorer-loading__map { display: grid; place-items: center; color: #708590; font-size: 0.75rem; background: radial-gradient(circle, #edf3f5, #cedde4); }
 
 @keyframes explorer-spin { to { transform: rotate(360deg); } }
-@keyframes demo-rain { to { background-position: -45px 180px; } }
-@keyframes demo-snow { to { background-position: 35px 160px, -25px 130px; } }
-@keyframes demo-dust { to { background-position: 100% 0; } }
+@keyframes demo-rain { to { transform: translate3d(-45px, 180px, 0); } }
+@keyframes demo-snow-front { to { transform: translate3d(35px, 160px, 0); } }
+@keyframes demo-snow-back { to { transform: translate3d(-55px, 90px, 0); } }
+/* Width is 220% of the stage; -54.5455% of that equals the old 100% offset. */
+@keyframes demo-dust { to { transform: translate3d(-54.5455%, 0, 0); } }
 
 @media (hover: hover) {
   .location-search button,
@@ -1857,7 +1895,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .map-state__spinner,
-  .weather-effect {
+  .weather-effect,
+  .weather-effect::before,
+  .weather-effect::after {
     animation: none !important;
   }
 
