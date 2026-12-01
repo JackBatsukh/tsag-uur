@@ -11,6 +11,7 @@ import {
 
 import { BrandMark } from "@/components/icons";
 import { DynamicWeatherMap } from "@/features/map";
+import { formatMnCalendarDay } from "@/lib/format-mn";
 import {
   syntheticWeatherProvider,
   WEATHER_LAYER_DEFINITIONS,
@@ -80,16 +81,6 @@ function setSharedLiteMode(enabled: boolean): void {
   window.dispatchEvent(new Event(LITE_MODE_EVENT));
 }
 
-function formatDate(value: string): string {
-  const milliseconds = Date.parse(`${value}T00:00:00+08:00`);
-  if (!Number.isFinite(milliseconds)) return value;
-  return new Intl.DateTimeFormat("mn-MN", {
-    timeZone: "Asia/Ulaanbaatar",
-    month: "short",
-    day: "numeric",
-    weekday: "short",
-  }).format(new Date(milliseconds));
-}
 
 function parseOptionalNumber(value: string): number | null {
   if (value.trim() === "") return null;
@@ -305,7 +296,7 @@ export function FarmerMode() {
           <div className="farmer-day-list">
             {scenario.days.map((day) => (
               <article key={day.id} data-condition={day.condition}>
-                <time dateTime={day.validDate}>{formatDate(day.validDate)}</time>
+                <time dateTime={day.validDate}>{formatMnCalendarDay(day.validDate)}</time>
                 <div className="day-temperature"><strong>{day.maximumTemperatureC.toFixed(0)}°</strong><span>{day.minimumTemperatureC.toFixed(0)}° min</span></div>
                 <dl>
                   <div><dt>Бороо</dt><dd>{day.precipitationMm.toFixed(1)} мм</dd></div>
@@ -332,7 +323,7 @@ export function FarmerMode() {
             {harvestWindows.slice(0, 3).map((window, index) => (
               <article key={window.date} data-level={window.level}>
                 <span>#{index + 1} · score {window.score}</span>
-                <h3>{formatDate(window.date)}</h3>
+                <h3>{formatMnCalendarDay(window.date)}</h3>
                 <strong>{window.maturityConfirmed ? "Болцын ажиглалт: бэлэн" : "Ургацын боловсролт баталгаажаагүй"}</strong>
                 <ul>{window.advantagesMn.map((item) => <li key={item}>{item}</li>)}</ul>
                 {window.concernsMn.length ? <details><summary>Анхаарах зүйл</summary><ul>{window.concernsMn.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
