@@ -81,17 +81,6 @@ export interface LivestockWeatherAnalysis {
   readonly notesMn: readonly string[];
 }
 
-export interface LivestockSearchArea {
-  readonly id: "reported" | "weather" | "nearby" | "alternative";
-  readonly order: number;
-  readonly labelMn: string;
-  readonly color: string;
-  readonly bearingDegrees: number | null;
-  readonly distanceKm: number;
-  readonly polygon: readonly [number, number][];
-  readonly reasonMn: string;
-}
-
 export interface LivestockSearchPayload {
   readonly fetchedAt: string;
   readonly timezone: string;

@@ -1,7 +1,6 @@
 import type {
   HerderCoordinates,
   HerderHourlyWeather,
-  LivestockSearchArea,
   LivestockWeatherAnalysis,
   PastureDirectionId,
   PastureDirectionSummary,
@@ -155,56 +154,6 @@ function normalizeDegrees(value: number): number {
   return ((value % 360) + 360) % 360;
 }
 
-function destinationPoint(
-  origin: HerderCoordinates,
-  bearingDegrees: number,
-  distanceKm: number,
-): [number, number] {
-  const earthRadiusKm = 6_371.0088;
-  const angularDistance = distanceKm / earthRadiusKm;
-  const bearing = (bearingDegrees * Math.PI) / 180;
-  const latitude = (origin.latitude * Math.PI) / 180;
-  const longitude = (origin.longitude * Math.PI) / 180;
-  const destinationLatitude = Math.asin(
-    Math.sin(latitude) * Math.cos(angularDistance) +
-      Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearing),
-  );
-  const destinationLongitude = longitude + Math.atan2(
-    Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latitude),
-    Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(destinationLatitude),
-  );
-  return [
-    (destinationLongitude * 180) / Math.PI,
-    (destinationLatitude * 180) / Math.PI,
-  ];
-}
-
-function sectorPolygon(
-  origin: HerderCoordinates,
-  bearingDegrees: number,
-  distanceKm: number,
-  widthDegrees: number,
-): readonly [number, number][] {
-  const points: [number, number][] = [[origin.longitude, origin.latitude]];
-  for (let index = 0; index <= 16; index += 1) {
-    const bearing = bearingDegrees - widthDegrees / 2 + (widthDegrees * index) / 16;
-    points.push(destinationPoint(origin, bearing, distanceKm));
-  }
-  points.push([origin.longitude, origin.latitude]);
-  return Object.freeze(points);
-}
-
-function circlePolygon(
-  origin: HerderCoordinates,
-  radiusKm: number,
-): readonly [number, number][] {
-  const points: [number, number][] = [];
-  for (let bearing = 0; bearing <= 360; bearing += 15) {
-    points.push(destinationPoint(origin, bearing, radiusKm));
-  }
-  return Object.freeze(points);
-}
-
 export function analyzeLivestockWeather(
   hours: readonly HerderHourlyWeather[],
 ): LivestockWeatherAnalysis | null {
@@ -258,66 +207,4 @@ export function analyzeLivestockWeather(
     significantWeatherCodes: Object.freeze([...significantWeatherCodes]),
     notesMn: Object.freeze(notesMn),
   });
-}
-
-export function buildLivestockSearchAreas(
-  origin: HerderCoordinates,
-  analysis: LivestockWeatherAnalysis,
-  maxSearchKm: number,
-  observedDirectionDegrees: number | null,
-): readonly LivestockSearchArea[] {
-  const distanceKm = Math.min(100, Math.max(1, maxSearchKm));
-  const areas: LivestockSearchArea[] = [];
-  let order = 1;
-
-  if (observedDirectionDegrees !== null && Number.isFinite(observedDirectionDegrees)) {
-    const bearing = normalizeDegrees(observedDirectionDegrees);
-    areas.push(Object.freeze({
-      id: "reported",
-      order: order++,
-      labelMn: "Малчны харсан зүг",
-      color: "#e49b28",
-      bearingDegrees: bearing,
-      distanceKm,
-      polygon: sectorPolygon(origin, bearing, distanceKm, 46),
-      reasonMn: `Сүүлд ажигласан ${Math.round(bearing)}° чиглэлийг эхэлж шалгана.`,
-    }));
-  }
-
-  if (analysis.weatherInfluenceBearingDegrees !== null) {
-    const bearing = analysis.weatherInfluenceBearingDegrees;
-    areas.push(Object.freeze({
-      id: "weather",
-      order: order++,
-      labelMn: "Шуурганд уруудсан байж болох",
-      color: "#2772b8",
-      bearingDegrees: bearing,
-      distanceKm,
-      polygon: sectorPolygon(origin, bearing, distanceKm, 66),
-      reasonMn: `${analysis.hoursConsidered} цагийн салхины уруудах нөлөөгөөр ${Math.round(bearing)}° чиглэлийг давхар шалгана.`,
-    }));
-    areas.push(Object.freeze({
-      id: "alternative",
-      order: order++,
-      labelMn: "Хөндлөн хувилбар",
-      color: "#6f7f75",
-      bearingDegrees: normalizeDegrees(bearing + 70),
-      distanceKm: round(distanceKm * 0.7),
-      polygon: sectorPolygon(origin, normalizeDegrees(bearing + 70), distanceKm * 0.7, 42),
-      reasonMn: "Салхи өөрчлөгдсөн эсвэл мал уруудаагүй тохиолдлын нөөц чиглэл.",
-    }));
-  }
-
-  areas.push(Object.freeze({
-    id: "nearby",
-    order: order++,
-    labelMn: "Сүүлд харсан газрын ойр",
-    color: "#2f835d",
-    bearingDegrees: null,
-    distanceKm: round(Math.min(3, Math.max(0.8, distanceKm * 0.2))),
-    polygon: circlePolygon(origin, Math.min(3, Math.max(0.8, distanceKm * 0.2))),
-    reasonMn: "Мөр, хашаа, жалга, нөмөр болон айл саахалтын мэдээллийг эндээс эхэлж нягтална.",
-  }));
-
-  return Object.freeze(areas.sort((left, right) => left.order - right.order));
 }

@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   analyzeLivestockWeather,
-  buildLivestockSearchAreas,
   chooseDirection,
   directionalCoordinates,
   forecastWindowFromTime,
@@ -110,23 +109,4 @@ test("historical wind is converted from coming-from direction to a downwind sear
   assert.ok(analysis.weatherInfluenceBearingDegrees !== null);
   assert.ok(analysis.weatherInfluenceBearingDegrees! > 80 && analysis.weatherInfluenceBearingDegrees! < 110);
   assert.equal(analysis.totalSnowfallCm, 2);
-});
-
-test("livestock search areas use herder-entered distance and disclose weather versus reported direction", () => {
-  const analysis = analyzeLivestockWeather([
-    hour(0, { windDirectionDegrees: 0, windGustMps: 9 }),
-    hour(1, { windDirectionDegrees: 0, windGustMps: 11 }),
-  ]);
-  assert.ok(analysis);
-  const areas = buildLivestockSearchAreas(
-    { latitude: 47.9, longitude: 106.9 },
-    analysis,
-    18,
-    90,
-  );
-  assert.equal(areas[0]?.id, "reported");
-  assert.equal(areas[0]?.distanceKm, 18);
-  assert.ok(areas.some((area) => area.id === "weather"));
-  assert.ok(areas.every((area) => area.polygon.length > 4));
-  assert.equal(JSON.stringify(areas).includes("probability"), false);
 });

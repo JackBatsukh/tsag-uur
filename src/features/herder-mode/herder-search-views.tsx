@@ -5,10 +5,10 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { SpriteIcon } from "@/components/sprite-icon";
 
 import { DynamicLivestockSearchMap } from "./dynamic-livestock-search-map";
-import { buildLivestockSearchAreas } from "./forecast-utils";
+import { compassLabelMn, simulateLivestockProbability } from "./livestock-probability";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import { buildLivestockMessage, manualSmsHref, validateLivestockShare, validateMissingPersonDraft } from "./safety";
-import type { HerderView, LivestockSearchPayload, MissingLivestockDraft, MissingPersonDraft } from "./types";
+import type { HerderCoordinates, HerderView, LivestockSearchPayload, MissingLivestockDraft, MissingPersonDraft } from "./types";
 
 const LIVESTOCK_KEY = "tsag-uur-herder-v2-livestock";
 const PERSON_KEY = "tsag-uur-herder-v2-person";
@@ -32,6 +32,21 @@ async function requestHistory(draft: MissingLivestockDraft): Promise<LivestockSe
   return body;
 }
 
+const DIRECTION_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: "", label: "Мэдэхгүй" },
+  { value: "0", label: "Хойд" },
+  { value: "45", label: "Зүүн хойд" },
+  { value: "90", label: "Зүүн" },
+  { value: "135", label: "Зүүн өмнөд" },
+  { value: "180", label: "Өмнөд" },
+  { value: "225", label: "Баруун өмнөд" },
+  { value: "270", label: "Баруун" },
+  { value: "315", label: "Баруун хойд" },
+];
+
+/** Draft fields that change the weather archive request; others only re-run the local model. */
+const ARCHIVE_FIELDS: readonly (keyof MissingLivestockDraft)[] = ["lastSeenLatitude", "lastSeenLongitude", "lastSeenTime"];
+
 function LivestockView({ contacts, onBack }: { readonly contacts: string; readonly onBack: () => void }) {
   const [draft, setDraft] = useState<MissingLivestockDraft>(EMPTY_LIVESTOCK);
   const [preview, setPreview] = useState(false);
@@ -39,39 +54,119 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState<LivestockSearchPayload | null>(null);
   const [searching, setSearching] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setDraft(restore(LIVESTOCK_KEY, EMPTY_LIVESTOCK)), 0); return () => window.clearTimeout(timer); }, []);
   const trustedCount = contacts.split(/[,\n]/).filter((value) => value.trim()).length;
   const message = useMemo(() => buildLivestockMessage(draft), [draft]);
-  const areas = useMemo(() => search ? buildLivestockSearchAreas(search.location, search.analysis, Number(draft.maxSearchKm), draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null) : [], [draft.maxSearchKm, draft.observedDirectionDegrees, search]);
-  const update = <Key extends keyof MissingLivestockDraft>(key: Key, value: MissingLivestockDraft[Key]) => {
-    const next = { ...draft, [key]: value }; setDraft(next); setPreview(false); setSearch(null);
+  // Species, heading and distance only re-run the local simulation (~30 ms).
+  const probability = useMemo(() => search ? simulateLivestockProbability({
+    origin: search.location,
+    hours: search.hourly,
+    species: draft.species,
+    maxSearchKm: Number(draft.maxSearchKm),
+    observedDirectionDegrees: draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null,
+  }) : null, [draft.maxSearchKm, draft.observedDirectionDegrees, draft.species, search]);
+
+  const persist = (next: MissingLivestockDraft) => {
     try { window.localStorage.setItem(LIVESTOCK_KEY, JSON.stringify(next)); }
     catch { setStatus("Нооргийг энэ төхөөрөмжид хадгалж чадсангүй."); }
   };
-  const prepare = () => { const nextErrors = validateLivestockShare(draft, trustedCount); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
-  const analyze = async () => {
-    const latitude = Number(draft.lastSeenLatitude);
-    const longitude = Number(draft.lastSeenLongitude);
-    if (!draft.lastSeenLatitude.trim() || !draft.lastSeenLongitude.trim() || !validCoordinatePair(latitude, longitude)) { setStatus("Архивын нөлөө харахын тулд хүчинтэй координат оруулна уу."); return; }
-    if (!Number.isFinite(Date.parse(draft.lastSeenTime))) { setStatus("Сүүлд харсан огноо, цагаа шалгана уу."); return; }
+  const update = <Key extends keyof MissingLivestockDraft>(key: Key, value: MissingLivestockDraft[Key]) => {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    setPreview(false);
+    if (ARCHIVE_FIELDS.includes(key)) setSearch(null);
+    persist(next);
+  };
+  const analyze = async (target: MissingLivestockDraft = draft) => {
+    const latitude = Number(target.lastSeenLatitude);
+    const longitude = Number(target.lastSeenLongitude);
+    if (!target.lastSeenLatitude.trim() || !target.lastSeenLongitude.trim() || !validCoordinatePair(latitude, longitude)) {
+      setStatus("Сүүлд харсан газрын координат оруулна уу, эсвэл «Одоогийн байршил»-ыг дарна уу.");
+      return;
+    }
+    if (!Number.isFinite(Date.parse(target.lastSeenTime))) { setStatus("Сүүлд харсан огноо, цагаа оруулна уу."); return; }
     setSearching(true); setStatus("");
-    try { setSearch(await requestHistory(draft)); }
+    try { setSearch(await requestHistory(target)); }
     catch (reason) { setStatus(reason instanceof Error ? reason.message : "Архив татаж чадсангүй."); }
     finally { setSearching(false); }
   };
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) { setStatus("Энэ төхөөрөмж байршил дэмжихгүй. Координатаа гараар оруулна уу."); return; }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const next = { ...draft, lastSeenLatitude: position.coords.latitude.toFixed(5), lastSeenLongitude: position.coords.longitude.toFixed(5) };
+        setDraft(next); setSearch(null); persist(next); setStatus("");
+      },
+      () => setStatus("Байршлын зөвшөөрөл олдсонгүй. Координатаа гараар оруулна уу."),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 300_000 },
+    );
+  };
+  const moveLastSeen = (point: HerderCoordinates) => {
+    const next = { ...draft, lastSeenLatitude: point.latitude.toFixed(5), lastSeenLongitude: point.longitude.toFixed(5) };
+    setDraft(next); persist(next);
+    void analyze(next);
+  };
+  const prepare = () => { const nextErrors = validateLivestockShare(draft, trustedCount); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
+  const copyMessage = () => {
+    void navigator.clipboard.writeText(message)
+      .then(() => setStatus("Мессеж хуулсан. Хүргэлт баталгаажаагүй."))
+      .catch(() => setStatus("Автоматаар хуулж чадсангүй. Текстийг гараар хуулна уу."));
+  };
+  const core = probability?.contours[0];
+  const wide = probability?.contours[1];
+  const formatArea = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)} км²`;
+
   return <>
-    <ScreenHeading title="Алга болсон мал" description="Ноорог → шалгах → зөвхөн сонгосон хүмүүст хуваалцах" onBack={onBack} />
-    <Notice icon="shield"><strong>Нууцлал:</strong> яг байршлыг нийтэд нийтлэхгүй. SMS болон хуваалцах цонхыг та өөрөө нээнэ.</Notice>
-    <section className="form-card"><div className="section-title"><span>1</span><div><h2>Малын мэдээлэл</h2><p>Ноорог зөвхөн энэ төхөөрөмжид хадгалагдана.</p></div></div><div className="form-grid">
-      <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}><option>Хонь</option><option>Ямаа</option><option>Адуу</option><option>Үхэр</option><option>Сарлаг</option><option>Тэмээ</option></select></label><label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
-      <label><span>Сүүлд харсан цаг</span><input type="datetime-local" value={draft.lastSeenTime} onChange={(event) => update("lastSeenTime", event.target.value)} /></label><label><span>Сүүлд харсан газар</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
-      <label className="wide"><span>Чиглэл, зүс, им, онцлог</span><textarea value={draft.directionNote} onChange={(event) => update("directionNote", event.target.value)} placeholder="Баруун хойш явсан, улаан будагтай..." /></label>
-      <div className="coordinate-fields wide"><label><span>Өргөрөг</span><input inputMode="decimal" value={draft.lastSeenLatitude} onChange={(event) => update("lastSeenLatitude", event.target.value)} placeholder="47.9184" /></label><label><span>Уртраг</span><input inputMode="decimal" value={draft.lastSeenLongitude} onChange={(event) => update("lastSeenLongitude", event.target.value)} placeholder="106.9177" /></label><label><span>Хайх дээд зай (км)</span><input inputMode="numeric" min="1" max="100" type="number" value={draft.maxSearchKm} onChange={(event) => update("maxSearchKm", event.target.value)} /></label></div>
-    </div><div className="contact-note"><SpriteIcon name="person" /><span>{trustedCount ? `${trustedCount} итгэлтэй холбоо барих хүн` : "Миний хэсэгт итгэлтэй хүний дугаар оруулна уу"}</span></div>{errors.length ? <ul className="form-errors" role="alert">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}<div className="button-row"><button className="primary-button" type="button" onClick={prepare}>2. Хуваалцахын өмнө шалгах</button><button className="secondary-button" type="button" onClick={analyze} disabled={searching}>{searching ? "Татаж байна…" : "Өнгөрсөн цаг агаар шалгах"}</button></div></section>
-    {preview ? <section className="preview-card"><DataBadge kind="local">Илгээгээгүй ноорог</DataBadge><h2>Мессежийн урьдчилсан харагдац</h2><pre>{message}</pre><div className="share-actions"><button type="button" onClick={() => void navigator.clipboard.writeText(message).then(() => setStatus("Мессеж хуулсан. Хүргэлт баталгаажаагүй.")).catch(() => setStatus("Автоматаар хуулж чадсангүй. Текстийг гараар хуулна уу."))}><SpriteIcon name="copy" />Хуулах</button><a href={manualSmsHref(message)} onClick={() => setStatus("SMS апп нээгдлээ. Илгээх үйлдлийг та өөрөө хийнэ.")}><SpriteIcon name="message" />SMS нээх</a></div></section> : null}
-    {search ? <section className="analysis-card"><div><DataBadge kind="forecast">Архивлагдсан загвар</DataBadge><h2>Хайх бүсийн туслах мэдээлэл</h2><p>{search.analysis.hoursConsidered} цагийн салхи, тунадасны мэдээлэл. GPS мөр, магадлал, одоогийн байршил биш.</p></div><dl><div><dt>Хамгийн хүчтэй салхи</dt><dd>{search.analysis.strongestWindMps.toFixed(1)} м/с</dd></div><div><dt>Нийт тунадас</dt><dd>{search.analysis.totalPrecipitationMm.toFixed(1)} мм</dd></div><div><dt>Цас</dt><dd>{search.analysis.totalSnowfallCm.toFixed(1)} см</dd></div></dl><button className="secondary-button" type="button" onClick={() => setShowMap((value) => !value)}>{showMap ? "Газрын зураг хаах" : "Хайлтын зураг нээх"}</button>{showMap ? <DynamicLivestockSearchMap location={search.location} areas={areas} onSelectLocation={(point) => { const next = { ...draft, lastSeenLatitude: point.latitude.toFixed(5), lastSeenLongitude: point.longitude.toFixed(5) }; setDraft(next); window.localStorage.setItem(LIVESTOCK_KEY, JSON.stringify(next)); setSearch(null); }} /> : null}</section> : null}
-    {status ? <p className="action-status" role="status">{status}</p> : null}
+    <ScreenHeading title="Алга болсон мал" description="Хаана байж болохыг тооцож, итгэлтэй хүмүүстээ мэдэгдэнэ." onBack={onBack} />
+    <section className="form-card">
+      <div className="form-grid">
+        <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}><option>Хонь</option><option>Ямаа</option><option>Адуу</option><option>Үхэр</option><option>Сарлаг</option><option>Тэмээ</option></select></label>
+        <label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
+        <label><span>Сүүлд харсан цаг</span><input type="datetime-local" value={draft.lastSeenTime} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
+        <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        <div className="coordinate-fields wide">
+          <label><span>Сүүлд харсан газар · өргөрөг</span><input inputMode="decimal" value={draft.lastSeenLatitude} onChange={(event) => update("lastSeenLatitude", event.target.value)} placeholder="47.9184" /></label>
+          <label><span>уртраг</span><input inputMode="decimal" value={draft.lastSeenLongitude} onChange={(event) => update("lastSeenLongitude", event.target.value)} placeholder="106.9177" /></label>
+          <button className="secondary-button" type="button" onClick={useCurrentLocation}><SpriteIcon name="map" />Одоогийн байршил</button>
+        </div>
+        <label><span>Газрын нэр</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
+        <label><span>Хайх дээд зай (км)</span><input inputMode="numeric" min="1" max="100" type="number" value={draft.maxSearchKm} onChange={(event) => update("maxSearchKm", event.target.value)} /></label>
+        <label className="wide"><span>Зүс, им, онцлог</span><textarea rows={2} value={draft.directionNote} onChange={(event) => update("directionNote", event.target.value)} placeholder="Улаан будагтай, хар толгойтой..." /></label>
+      </div>
+      <div className="button-row">
+        <button className="primary-button" type="button" onClick={() => void analyze()} disabled={searching}>{searching ? "Тооцоолж байна…" : "Хаана байж болохыг тооцох"}</button>
+        <button className="secondary-button" type="button" onClick={prepare}>Мессеж бэлдэх</button>
+      </div>
+      {errors.length ? <ul className="form-errors" role="alert">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}
+      {status ? <p className="action-status" role="status">{status}</p> : null}
+    </section>
+
+    {search && probability && core && wide ? <section className="analysis-card probability-card" aria-labelledby="probability-title">
+      <div className="probability-card__head">
+        <DataBadge kind="forecast">Тооцоолсон таамаглал</DataBadge>
+        <h2 id="probability-title">Хамгийн магадлалтай: <strong>{probability.peak.distanceKm < 0.5 ? "сүүлд харсан газрын ойролцоо" : `${probability.peak.distanceKm.toFixed(1)} км, ${compassLabelMn(probability.peak.bearingDegrees)} зүгт`}</strong></h2>
+      </div>
+      <DynamicLivestockSearchMap location={search.location} result={probability} onSelectLocation={moveLastSeen} />
+      <dl>
+        <div><dt>50% магадлалтай бүс</dt><dd>{formatArea(core.areaKm2)}</dd></div>
+        <div><dt>80% магадлалтай бүс</dt><dd>{formatArea(wide.areaKm2)}</dd></div>
+        <div><dt>Өнгөрсөн хугацаа</dt><dd>{probability.hoursSimulated} цаг{probability.stormHours ? ` · ${probability.stormHours} шуургатай` : ""}</dd></div>
+        <div><dt>Хамгийн хүчтэй салхи</dt><dd>{search.analysis.strongestWindMps.toFixed(1)} м/с</dd></div>
+        <div><dt>Цас · тунадас</dt><dd>{search.analysis.totalSnowfallCm.toFixed(1)} см · {search.analysis.totalPrecipitationMm.toFixed(1)} мм</dd></div>
+      </dl>
+      <p className="probability-card__note">Өнгөрсөн цагийн салхи, цас болон малын төрлөөр мал хэрхэн явж болохыг 1500 удаа загварчилсан. Газрын бартаа, ус, хашаа тооцоогүй тул мөр, нутгийн мэдлэгээ давуу гэж үзээрэй. Газрын зураг дээр дарж сүүлд харсан цэгийг засна.</p>
+    </section> : null}
+
+    {preview ? <section className="preview-card">
+      <DataBadge kind="local">Илгээгээгүй ноорог</DataBadge>
+      <h2>Мессеж</h2>
+      <pre>{message}</pre>
+      <div className="share-actions">
+        <button type="button" onClick={copyMessage}><SpriteIcon name="copy" />Хуулах</button>
+        <a href={manualSmsHref(message)} onClick={() => setStatus("SMS апп нээгдлээ. Илгээх үйлдлийг та өөрөө хийнэ.")}><SpriteIcon name="message" />SMS нээх</a>
+      </div>
+      <p className="contact-note"><SpriteIcon name="person" /><span>{trustedCount ? `${trustedCount} итгэлтэй хүнд илгээхэд бэлэн. Яг байршлыг нийтэд бүү нийтэл.` : "«Миний хэсэг»-т итгэлтэй хүний дугаар нэмнэ үү."}</span></p>
+    </section> : null}
   </>;
 }
 
