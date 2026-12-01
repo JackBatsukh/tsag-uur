@@ -8,6 +8,8 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import "./weather-map.css";
+
 import type { WeatherGrid, WeatherLayerId } from "@/features/weather-data";
 
 import { createBasemapStyle } from "./basemap-config";
@@ -22,6 +24,11 @@ import type {
 } from "./map-engine.types";
 
 const INITIAL_CENTER: [number, number] = [103.8, 46.8];
+
+/** Layers whose colour field is transparent where nothing is happening. */
+function trailToneForLayer(layer: WeatherLayerId): "light" | "dark" {
+  return layer === "precipitation" || layer === "snowfall" ? "dark" : "light";
+}
 const INITIAL_ZOOM = 4.1;
 
 export function WeatherMap({
@@ -164,6 +171,7 @@ export function WeatherMap({
                 reducedMotion: reducedMotionQuery.matches,
               },
             );
+            windRendererRef.current.setTrailTone(trailToneForLayer(activeLayerRef.current));
             const onMotionChange = (event: MediaQueryListEvent) => {
               windRendererRef.current?.setReducedMotion(event.matches);
             };
@@ -181,13 +189,23 @@ export function WeatherMap({
           }
         });
 
-        map.on("movestart", () => {
-          overlayRef.current?.classList.add("is-moving");
-          particlesRef.current?.classList.add("is-moving");
+        // While the map moves, the last rendered field and particle frame
+        // follow it with a GPU transform; both re-render sharply on moveend.
+        let followFrame: number | null = null;
+        map.on("move", () => {
+          if (followFrame !== null) return;
+          followFrame = requestAnimationFrame(() => {
+            followFrame = null;
+            overlayRendererRef.current?.followMap();
+            windRendererRef.current?.followMap();
+          });
         });
         map.on("moveend", () => {
-          overlayRef.current?.classList.remove("is-moving");
-          particlesRef.current?.classList.remove("is-moving");
+          if (followFrame !== null) {
+            cancelAnimationFrame(followFrame);
+            followFrame = null;
+          }
+          overlayRendererRef.current?.followMap();
           scheduleOverlay();
           windRendererRef.current?.refreshViewport();
         });
@@ -301,6 +319,7 @@ export function WeatherMap({
 
   useEffect(() => {
     activeLayerRef.current = activeLayer;
+    windRendererRef.current?.setTrailTone(trailToneForLayer(activeLayer));
     const map = mapRef.current;
     if (map && map.loaded()) {
       overlayRendererRef.current?.render(gridRef.current, activeLayer);

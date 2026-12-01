@@ -29,12 +29,15 @@ export function createBasemapStyle(): StyleSpecification {
         id: "osm-basemap",
         type: "raster",
         source: "osm",
+        // Neutral greyscale base: the weather field is multiplied on top
+        // (see weather-map.css), so colours stay true and roads, borders and
+        // labels remain readable through it.
         paint: {
           "raster-opacity": 1,
-          "raster-saturation": -0.32,
-          "raster-contrast": 0.08,
-          "raster-brightness-min": 0.08,
-          "raster-brightness-max": 1,
+          "raster-saturation": -1,
+          "raster-contrast": 0.12,
+          "raster-brightness-min": 0.1,
+          "raster-brightness-max": 0.98,
         },
       },
     ],

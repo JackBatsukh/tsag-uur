@@ -156,7 +156,7 @@ export function ExplorerSidebar({
         <label className="toggle-row">
           <span className="toggle-row__icon toggle-row__icon--wind" aria-hidden="true">≈</span>
           <span>
-            <strong>Салхины урсгал</strong>
+            <strong>Салхи ба хур тунадасны хөдөлгөөн</strong>
             <small>{metadata.isSynthetic ? "Synthetic U/V vector" : "GFS 10 м U/V vector"}</small>
           </span>
           <input

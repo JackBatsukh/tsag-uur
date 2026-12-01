@@ -263,6 +263,26 @@ export function sampleParticleWeather(
   return true;
 }
 
+/**
+ * Wind-only variant of {@link sampleParticleWeather} for the wind trails,
+ * which only need U/V and speed. Same interpolation, a third of the work.
+ */
+export function sampleWindVector(
+  grid: WeatherGrid,
+  latitude: number,
+  longitude: number,
+  out: ParticleWeatherSample,
+): boolean {
+  if (!containsCoordinates(grid.bounds, latitude, longitude)) return false;
+  locateGridCell(grid, latitude, longitude, particleCell);
+  const windUMps = interpolateCell(grid.fields.windUMps, grid.columns, particleCell);
+  const windVMps = interpolateCell(grid.fields.windVMps, grid.columns, particleCell);
+  out.windUMps = windUMps;
+  out.windVMps = windVMps;
+  out.windSpeedMps = Math.hypot(windUMps, windVMps);
+  return true;
+}
+
 /** Bilinearly interpolate the numeric fields at a geographic point. */
 export function sampleWeatherGrid(
   grid: WeatherGrid,

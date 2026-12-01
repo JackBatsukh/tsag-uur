@@ -16,6 +16,7 @@ export {
   getWeatherGridField,
   resolveWeatherCondition,
   sampleParticleWeather,
+  sampleWindVector,
   sampleWeatherGrid,
   windComponentsFromDirection,
   windDirectionFromComponents,

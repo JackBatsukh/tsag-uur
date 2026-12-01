@@ -1,0 +1,73 @@
+/*
+ * Styles owned by the MapLibre weather map. Loaded with the lazily imported
+ * map component, so every page that shows the map (explorer, farmer) gets
+ * them and pages without a map do not pay for them.
+ */
+
+.weather-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  isolation: isolate;
+  /*
+   * Composite the map (basemap + multiplied field + particles) as a single
+   * surface. Without this, Chrome dropped the multiply-blended field in
+   * tiles overlapped by panels floating above the map.
+   */
+  will-change: transform;
+}
+
+.weather-map__basemap,
+.weather-map__basemap.maplibregl-map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: #dfe3e6;
+}
+
+.weather-map__overlay,
+.weather-map__particles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* Pan/zoom tracking sets translate()+scale() from the top-left corner. */
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Tint the greyscale basemap: colours stay vivid, map labels stay legible. */
+.weather-map__overlay {
+  mix-blend-mode: multiply;
+}
+
+.weather-map__particles {
+  z-index: 4;
+}
+
+.weather-map .maplibregl-canvas {
+  outline: none;
+}
+
+.selected-location-marker {
+  position: relative;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #0c78b0;
+  box-shadow: 0 2px 10px rgba(3, 44, 67, 0.4);
+}
+
+.selected-location-marker::after {
+  position: absolute;
+  inset: -0.52rem;
+  border: 1px solid rgba(12, 120, 176, 0.5);
+  border-radius: 50%;
+  content: "";
+}

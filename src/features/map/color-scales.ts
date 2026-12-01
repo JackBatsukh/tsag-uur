@@ -1,7 +1,4 @@
-import type {
-  WeatherLayerId,
-  WeatherSample,
-} from "@/features/weather-data";
+import type { WeatherLayerId } from "@/features/weather-data";
 
 export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
 
@@ -18,109 +15,113 @@ export interface MapLayerPresentation {
   readonly gradient: string;
 }
 
-export const MAP_LAYER_PRESENTATION: Readonly<
-  Record<WeatherLayerId, MapLayerPresentation>
-> = {
-  temperature: {
-    labelMn: "Температур",
-    unit: "°C",
-    minimum: -36,
-    maximum: 30,
-    gradient:
-      "linear-gradient(90deg, #3949ab, #4f8fd8, #6fc7d4, #d6e781, #f6bd4a, #e86138, #ad1f45)",
-  },
-  "wind-speed": {
-    labelMn: "Салхины хурд",
-    unit: "м/с",
-    minimum: 0,
-    maximum: 24,
-    gradient:
-      "linear-gradient(90deg, #d8f0f1, #83c9c8, #3c9ba6, #3972b8, #6c4ca4, #b53870)",
-  },
-  precipitation: {
-    labelMn: "Цагийн хур тунадас",
-    unit: "мм/ц",
-    minimum: 0,
-    maximum: 8,
-    gradient:
-      "linear-gradient(90deg, rgba(226,245,251,.25), #8dd5ea, #368fce, #5651a8, #a93886)",
-  },
-  snowfall: {
-    labelMn: "Цагийн цас",
-    unit: "см/ц",
-    minimum: 0,
-    maximum: 3,
-    gradient:
-      "linear-gradient(90deg, rgba(248,250,252,.15), #dbeafe, #93c5fd, #818cf8, #4c1d95)",
-  },
-  humidity: {
-    labelMn: "Харьцангуй чийгшил",
-    unit: "%",
-    minimum: 10,
-    maximum: 100,
-    gradient:
-      "linear-gradient(90deg, #ede0b5, #bcd6b2, #78c4bd, #4c93bd, #405c9e)",
-  },
-  pressure: {
-    labelMn: "Далайн түвшний даралт",
-    unit: "гПа",
-    minimum: 970,
-    maximum: 1045,
-    gradient:
-      "linear-gradient(90deg, #744c9e, #607cc0, #73b7c8, #bad7a3, #efd271, #dc805b)",
-  },
-};
-
+/**
+ * Field colour scales. The overlay canvas is composited with
+ * `mix-blend-mode: multiply` over a greyscale basemap, so colours tint the
+ * map while roads, borders and labels stay legible. Alpha controls how
+ * strongly a value tints: "nothing happening" values (no rain, no snow) are
+ * fully transparent.
+ */
 const COLOR_SCALES: Readonly<Record<WeatherLayerId, readonly NumericColorStop[]>> = {
   temperature: [
-    { value: -36, color: [57, 73, 171, 0.58] },
-    { value: -22, color: [79, 143, 216, 0.56] },
-    { value: -8, color: [111, 199, 212, 0.53] },
-    { value: 4, color: [214, 231, 129, 0.5] },
-    { value: 16, color: [246, 189, 74, 0.53] },
-    { value: 26, color: [232, 97, 56, 0.57] },
-    { value: 36, color: [173, 31, 69, 0.6] },
+    { value: -40, color: [118, 52, 168, 0.92] },
+    { value: -30, color: [74, 62, 196, 0.92] },
+    { value: -20, color: [52, 112, 222, 0.9] },
+    { value: -10, color: [62, 170, 232, 0.88] },
+    { value: -2, color: [126, 214, 232, 0.86] },
+    { value: 2, color: [156, 226, 206, 0.86] },
+    { value: 8, color: [178, 226, 138, 0.86] },
+    { value: 14, color: [228, 230, 104, 0.88] },
+    { value: 20, color: [250, 198, 72, 0.9] },
+    { value: 26, color: [244, 136, 56, 0.9] },
+    { value: 32, color: [222, 72, 56, 0.92] },
+    { value: 40, color: [164, 28, 72, 0.94] },
   ],
   "wind-speed": [
-    { value: 0, color: [216, 240, 241, 0.2] },
-    { value: 3, color: [131, 201, 200, 0.4] },
-    { value: 7, color: [60, 155, 166, 0.48] },
-    { value: 12, color: [57, 114, 184, 0.54] },
-    { value: 18, color: [108, 76, 164, 0.58] },
-    { value: 26, color: [181, 56, 112, 0.62] },
+    { value: 0, color: [156, 202, 232, 0.8] },
+    { value: 3, color: [110, 200, 204, 0.82] },
+    { value: 6, color: [124, 210, 140, 0.84] },
+    { value: 9, color: [228, 226, 102, 0.86] },
+    { value: 12, color: [246, 168, 72, 0.88] },
+    { value: 16, color: [230, 92, 72, 0.9] },
+    { value: 21, color: [190, 52, 122, 0.92] },
+    { value: 28, color: [128, 40, 164, 0.94] },
   ],
   precipitation: [
-    { value: 0, color: [226, 245, 251, 0] },
-    { value: 0.05, color: [167, 222, 236, 0.28] },
-    { value: 0.4, color: [91, 177, 217, 0.48] },
-    { value: 1.5, color: [54, 143, 206, 0.58] },
-    { value: 4, color: [86, 81, 168, 0.64] },
-    { value: 8, color: [169, 56, 134, 0.68] },
+    { value: 0, color: [160, 215, 245, 0] },
+    { value: 0.05, color: [160, 215, 245, 0.38] },
+    { value: 0.3, color: [92, 170, 236, 0.7] },
+    { value: 1, color: [52, 120, 222, 0.82] },
+    { value: 2.5, color: [62, 190, 112, 0.86] },
+    { value: 5, color: [240, 208, 62, 0.88] },
+    { value: 10, color: [230, 92, 52, 0.9] },
+    { value: 20, color: [168, 40, 132, 0.92] },
   ],
   snowfall: [
-    { value: 0, color: [248, 250, 252, 0] },
-    { value: 0.02, color: [219, 234, 254, 0.28] },
-    { value: 0.25, color: [147, 197, 253, 0.48] },
-    { value: 0.8, color: [129, 140, 248, 0.58] },
-    { value: 1.8, color: [109, 40, 217, 0.64] },
-    { value: 3, color: [76, 29, 149, 0.68] },
+    { value: 0, color: [200, 215, 250, 0] },
+    { value: 0.02, color: [200, 215, 250, 0.42] },
+    { value: 0.15, color: [152, 172, 246, 0.66] },
+    { value: 0.5, color: [118, 120, 232, 0.8] },
+    { value: 1.2, color: [150, 80, 212, 0.86] },
+    { value: 3, color: [204, 62, 170, 0.9] },
   ],
   humidity: [
-    { value: 10, color: [237, 224, 181, 0.36] },
-    { value: 35, color: [188, 214, 178, 0.4] },
-    { value: 58, color: [120, 196, 189, 0.45] },
-    { value: 78, color: [76, 147, 189, 0.5] },
-    { value: 100, color: [64, 92, 158, 0.56] },
+    { value: 10, color: [236, 198, 138, 0.82] },
+    { value: 30, color: [226, 224, 160, 0.8] },
+    { value: 50, color: [160, 214, 172, 0.8] },
+    { value: 70, color: [100, 186, 212, 0.82] },
+    { value: 90, color: [70, 122, 202, 0.86] },
+    { value: 100, color: [62, 82, 172, 0.88] },
   ],
   pressure: [
-    { value: 970, color: [116, 76, 158, 0.48] },
-    { value: 985, color: [96, 124, 192, 0.44] },
-    { value: 1000, color: [115, 183, 200, 0.4] },
-    { value: 1015, color: [186, 215, 163, 0.4] },
-    { value: 1030, color: [239, 210, 113, 0.46] },
-    { value: 1045, color: [220, 128, 91, 0.52] },
+    { value: 970, color: [122, 62, 172, 0.84] },
+    { value: 990, color: [82, 120, 210, 0.82] },
+    { value: 1005, color: [112, 194, 216, 0.8] },
+    { value: 1015, color: [172, 220, 152, 0.8] },
+    { value: 1025, color: [240, 214, 110, 0.82] },
+    { value: 1040, color: [230, 122, 82, 0.86] },
+    { value: 1050, color: [190, 60, 72, 0.88] },
   ],
 };
+
+const LAYER_LABELS: Readonly<Record<WeatherLayerId, Readonly<{ labelMn: string; unit: string }>>> = {
+  temperature: { labelMn: "Температур", unit: "°C" },
+  "wind-speed": { labelMn: "Салхины хурд", unit: "м/с" },
+  precipitation: { labelMn: "Цагийн хур тунадас", unit: "мм/ц" },
+  snowfall: { labelMn: "Цагийн цас", unit: "см/ц" },
+  humidity: { labelMn: "Харьцангуй чийгшил", unit: "%" },
+  pressure: { labelMn: "Далайн түвшний даралт", unit: "гПа" },
+};
+
+/** CSS gradient generated from the same stops the map uses, so the legend always matches. */
+function legendGradient(stops: readonly NumericColorStop[]): string {
+  const first = stops[0]?.value ?? 0;
+  const span = (stops.at(-1)?.value ?? 1) - first || 1;
+  const parts = stops.map(({ value, color }) => {
+    // Show near-transparent "none" stops faintly so the legend start stays visible.
+    const alpha = Math.max(0.12, color[3]);
+    const position = ((value - first) / span) * 100;
+    return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha}) ${position.toFixed(1)}%`;
+  });
+  return `linear-gradient(90deg, ${parts.join(", ")})`;
+}
+
+export const MAP_LAYER_PRESENTATION: Readonly<
+  Record<WeatherLayerId, MapLayerPresentation>
+> = Object.fromEntries(
+  (Object.keys(COLOR_SCALES) as WeatherLayerId[]).map((layer) => {
+    const stops = COLOR_SCALES[layer];
+    return [
+      layer,
+      {
+        ...LAYER_LABELS[layer],
+        minimum: stops[0]?.value ?? 0,
+        maximum: stops.at(-1)?.value ?? 0,
+        gradient: legendGradient(stops),
+      },
+    ];
+  }),
+) as Record<WeatherLayerId, MapLayerPresentation>;
 
 export function colorScaleForWeatherLayer(
   layer: WeatherLayerId,
@@ -128,74 +129,35 @@ export function colorScaleForWeatherLayer(
   return COLOR_SCALES[layer];
 }
 
-function interpolate(start: number, end: number, amount: number): number {
-  return start + (end - start) * amount;
-}
+/** Number of entries in a colour lookup table. */
+export const COLOR_LUT_SIZE = 512;
 
-function interpolateColor(
-  start: NumericColorStop,
-  end: NumericColorStop,
-  value: number,
-): Rgba {
-  const span = end.value - start.value;
-  const amount = span === 0 ? 0 : (value - start.value) / span;
-
-  return [
-    Math.round(interpolate(start.color[0], end.color[0], amount)),
-    Math.round(interpolate(start.color[1], end.color[1], amount)),
-    Math.round(interpolate(start.color[2], end.color[2], amount)),
-    interpolate(start.color[3], end.color[3], amount),
-  ];
-}
-
-function colorFromScale(
-  value: number,
-  stops: readonly NumericColorStop[],
-): Rgba {
-  const first = stops[0];
-  const last = stops[stops.length - 1];
-
-  if (!first || !last || !Number.isFinite(value)) {
-    return [0, 0, 0, 0];
-  }
-
-  if (value <= first.value) return first.color;
-  if (value >= last.value) return last.color;
-
-  for (let index = 1; index < stops.length; index += 1) {
-    const upper = stops[index];
-    const lower = stops[index - 1];
-    if (upper && lower && value <= upper.value) {
-      return interpolateColor(lower, upper, value);
+/**
+ * Precomputes a colour lookup table (RGBA bytes) spanning the scale's value
+ * range, so per-pixel colouring is a single array read instead of a stop
+ * search. Values outside the range clamp to the end colours.
+ */
+export function colorLookupTable(layer: WeatherLayerId): Uint8ClampedArray {
+  const stops = COLOR_SCALES[layer];
+  const minimum = stops[0]?.value ?? 0;
+  const maximum = stops.at(-1)?.value ?? 1;
+  const table = new Uint8ClampedArray(COLOR_LUT_SIZE * 4);
+  let upperIndex = 1;
+  for (let entry = 0; entry < COLOR_LUT_SIZE; entry += 1) {
+    const value = minimum + ((maximum - minimum) * entry) / (COLOR_LUT_SIZE - 1);
+    while (upperIndex < stops.length - 1 && value > (stops[upperIndex]?.value ?? value)) {
+      upperIndex += 1;
     }
+    const lower = stops[upperIndex - 1] ?? stops[0];
+    const upper = stops[upperIndex] ?? lower;
+    if (!lower || !upper) continue;
+    const span = upper.value - lower.value;
+    const amount = span === 0 ? 0 : Math.min(1, Math.max(0, (value - lower.value) / span));
+    const offset = entry * 4;
+    table[offset] = lower.color[0] + (upper.color[0] - lower.color[0]) * amount;
+    table[offset + 1] = lower.color[1] + (upper.color[1] - lower.color[1]) * amount;
+    table[offset + 2] = lower.color[2] + (upper.color[2] - lower.color[2]) * amount;
+    table[offset + 3] = (lower.color[3] + (upper.color[3] - lower.color[3]) * amount) * 255;
   }
-
-  return last.color;
-}
-
-function valueForLayer(
-  layer: WeatherLayerId,
-  sample: WeatherSample,
-): number {
-  switch (layer) {
-    case "temperature":
-      return sample.temperatureC;
-    case "wind-speed":
-      return sample.windSpeedMps;
-    case "precipitation":
-      return sample.hourlyPrecipitationMm;
-    case "snowfall":
-      return sample.snowfallCm;
-    case "humidity":
-      return sample.relativeHumidityPercent;
-    case "pressure":
-      return sample.pressureHpa;
-  }
-}
-
-export function colorForWeatherSample(
-  layer: WeatherLayerId,
-  sample: WeatherSample,
-): Rgba {
-  return colorFromScale(valueForLayer(layer, sample), COLOR_SCALES[layer]);
+  return table;
 }

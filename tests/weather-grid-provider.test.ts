@@ -6,6 +6,7 @@ import {
   createParticleWeatherSample,
   sampleParticleWeather,
   sampleWeatherGrid,
+  sampleWindVector,
 } from "../src/features/weather-data/interpolation.ts";
 import { OpenMeteoWeatherProvider } from "../src/features/weather-data/open-meteo-weather-provider.ts";
 import { SyntheticWeatherProvider } from "../src/features/weather-data/synthetic-weather-provider.ts";
@@ -139,5 +140,19 @@ test("particle sampler matches full grid sampling exactly", () => {
         },
       );
     }
+  }
+});
+
+test("wind-only sampler matches the full sampler's wind fields", () => {
+  const grid = new SyntheticWeatherProvider().getGrid(3);
+  const full = createParticleWeatherSample();
+  const wind = createParticleWeatherSample();
+  for (let step = 0; step < 200; step += 1) {
+    const latitude = grid.bounds.south + ((step * 0.7548776) % 1) * (grid.bounds.north - grid.bounds.south);
+    const longitude = grid.bounds.west + ((step * 0.5698403) % 1) * (grid.bounds.east - grid.bounds.west);
+    assert.equal(sampleWindVector(grid, latitude, longitude, wind), sampleParticleWeather(grid, latitude, longitude, full));
+    assert.equal(wind.windUMps, full.windUMps);
+    assert.equal(wind.windVMps, full.windVMps);
+    assert.equal(wind.windSpeedMps, full.windSpeedMps);
   }
 });
