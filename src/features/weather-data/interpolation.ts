@@ -158,16 +158,22 @@ function bilinearValue(
   );
 }
 
-/** Bilinearly interpolate the numeric fields at a geographic point. */
-export function sampleWeatherGrid(
+interface GridCell {
+  row0: number;
+  row1: number;
+  column0: number;
+  column1: number;
+  xAmount: number;
+  yAmount: number;
+}
+
+/** Locates the bilinear cell for a point already known to be inside the grid. */
+function locateGridCell(
   grid: WeatherGrid,
   latitude: number,
   longitude: number,
-): WeatherSample | null {
-  if (!containsCoordinates(grid.bounds, latitude, longitude)) {
-    return null;
-  }
-
+  cell: GridCell,
+): void {
   const fractionalColumn =
     (longitude - grid.bounds.west) / grid.longitudeStep;
   const fractionalRow = (latitude - grid.bounds.south) / grid.latitudeStep;
@@ -179,21 +185,100 @@ export function sampleWeatherGrid(
     grid.rows - 1,
     Math.max(0, Math.floor(fractionalRow)),
   );
-  const column1 = Math.min(grid.columns - 1, column0 + 1);
-  const row1 = Math.min(grid.rows - 1, row0 + 1);
-  const xAmount = Math.min(1, Math.max(0, fractionalColumn - column0));
-  const yAmount = Math.min(1, Math.max(0, fractionalRow - row0));
+  cell.column0 = column0;
+  cell.row0 = row0;
+  cell.column1 = Math.min(grid.columns - 1, column0 + 1);
+  cell.row1 = Math.min(grid.rows - 1, row0 + 1);
+  cell.xAmount = Math.min(1, Math.max(0, fractionalColumn - column0));
+  cell.yAmount = Math.min(1, Math.max(0, fractionalRow - row0));
+}
+
+function interpolateCell(values: Float32Array, columns: number, cell: GridCell): number {
+  return bilinearValue(
+    values,
+    columns,
+    cell.row0,
+    cell.row1,
+    cell.column0,
+    cell.column1,
+    cell.xAmount,
+    cell.yAmount,
+  );
+}
+
+/** The subset of a sample that animated map particles need each frame. */
+export interface ParticleWeatherSample {
+  windUMps: number;
+  windVMps: number;
+  windSpeedMps: number;
+  hourlyPrecipitationMm: number;
+  condition: WeatherCondition;
+}
+
+export function createParticleWeatherSample(): ParticleWeatherSample {
+  return {
+    windUMps: 0,
+    windVMps: 0,
+    windSpeedMps: 0,
+    hourlyPrecipitationMm: 0,
+    condition: "clear",
+  };
+}
+
+const particleCell: GridCell = {
+  row0: 0, row1: 0, column0: 0, column1: 0, xAmount: 0, yAmount: 0,
+};
+
+/**
+ * Allocation-free variant of {@link sampleWeatherGrid} for per-frame particle
+ * animation. Writes into `out` and returns false outside the grid. The values
+ * it fills are identical to the matching fields of sampleWeatherGrid.
+ */
+export function sampleParticleWeather(
+  grid: WeatherGrid,
+  latitude: number,
+  longitude: number,
+  out: ParticleWeatherSample,
+): boolean {
+  if (!containsCoordinates(grid.bounds, latitude, longitude)) return false;
+  locateGridCell(grid, latitude, longitude, particleCell);
+  const { columns, fields } = grid;
+  const windUMps = interpolateCell(fields.windUMps, columns, particleCell);
+  const windVMps = interpolateCell(fields.windVMps, columns, particleCell);
+  const windSpeedMps = Math.hypot(windUMps, windVMps);
+  const hourlyPrecipitationMm = interpolateCell(fields.hourlyPrecipitationMm, columns, particleCell);
+  out.windUMps = windUMps;
+  out.windVMps = windVMps;
+  out.windSpeedMps = windSpeedMps;
+  out.hourlyPrecipitationMm = hourlyPrecipitationMm;
+  out.condition = resolveWeatherCondition({
+    latitude,
+    longitude,
+    temperatureC: interpolateCell(fields.temperatureC, columns, particleCell),
+    windSpeedMps,
+    relativeHumidityPercent: interpolateCell(fields.relativeHumidityPercent, columns, particleCell),
+    hourlyPrecipitationMm,
+    snowfallCm: interpolateCell(fields.snowfallCm, columns, particleCell),
+  });
+  return true;
+}
+
+/** Bilinearly interpolate the numeric fields at a geographic point. */
+export function sampleWeatherGrid(
+  grid: WeatherGrid,
+  latitude: number,
+  longitude: number,
+): WeatherSample | null {
+  if (!containsCoordinates(grid.bounds, latitude, longitude)) {
+    return null;
+  }
+
+  const cell: GridCell = {
+    row0: 0, row1: 0, column0: 0, column1: 0, xAmount: 0, yAmount: 0,
+  };
+  locateGridCell(grid, latitude, longitude, cell);
   const interpolate = (values: Float32Array): number =>
-    bilinearValue(
-      values,
-      grid.columns,
-      row0,
-      row1,
-      column0,
-      column1,
-      xAmount,
-      yAmount,
-    );
+    interpolateCell(values, grid.columns, cell);
 
   const temperatureC = interpolate(grid.fields.temperatureC);
   const windUMps = interpolate(grid.fields.windUMps);

@@ -1,7 +1,12 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { sampleWeatherGrid } from "@/features/weather-data";
+import {
+  createParticleWeatherSample,
+  sampleParticleWeather,
+  sampleWeatherGrid,
+} from "@/features/weather-data";
 import type {
+  ParticleWeatherSample,
   WeatherGrid,
   WeatherLayerId,
 } from "@/features/weather-data";
@@ -369,7 +374,14 @@ interface Particle {
   role: "airflow" | "weather";
   phase: number;
   size: number;
+  /** Screen position from the previous frame, valid while projectedView matches. */
+  screenX: number;
+  screenY: number;
+  projectedView: number;
 }
+
+/** Shared scratch sample: particle animation runs on the main thread only. */
+const particleSample = createParticleWeatherSample();
 
 function fractional(value: number): number {
   return value - Math.floor(value);
@@ -394,7 +406,7 @@ function particleBudget(map: MapLibreMap, profile: RenderingProfile): number {
   );
 }
 
-function weatherIntensity(sample: ReturnType<typeof sampleWeatherGrid>): number {
+function weatherIntensity(sample: ParticleWeatherSample | null): number {
   if (!sample) return 0;
   if (sample.condition === "dusty") {
     return Math.min(1, 0.28 + sample.windSpeedMps / 18);
@@ -410,6 +422,7 @@ function resetParticle(
   grid: WeatherGrid,
 ): void {
   particle.generation += 1;
+  particle.projectedView = -1;
   const bounds = map.getBounds();
   const west = Math.max(grid.bounds.west, bounds.getWest());
   const east = Math.min(grid.bounds.east, bounds.getEast());
@@ -435,7 +448,9 @@ function resetParticle(
       deterministicUnit(index, particle.generation, 9.3 + salt) *
         (safeNorth - safeSouth);
     const intensity = weatherIntensity(
-      sampleWeatherGrid(grid, latitude, longitude),
+      sampleParticleWeather(grid, latitude, longitude, particleSample)
+        ? particleSample
+        : null,
     );
     if (particle.role === "airflow" || intensity > bestWeatherIntensity) {
       bestLongitude = longitude;
@@ -471,6 +486,9 @@ function createParticles(
       role: index % 5 < 3 ? "airflow" : "weather",
       phase: 0,
       size: 1,
+      screenX: 0,
+      screenY: 0,
+      projectedView: -1,
     };
     resetParticle(particle, index, map, grid);
     return particle;
@@ -493,6 +511,9 @@ function resetParticlePool(
       role: particles.length % 5 < 3 ? "airflow" : "weather",
       phase: 0,
       size: 1,
+      screenX: 0,
+      screenY: 0,
+      projectedView: -1,
     });
   }
   if (particles.length > count) particles.length = count;
@@ -522,6 +543,8 @@ export class WindParticleRenderer {
   #reducedMotion: boolean;
   #disposed = false;
   #visible = true;
+  /** Bumped whenever the map view may have changed; invalidates cached projections. */
+  #viewVersion = 0;
 
   constructor(
     map: MapLibreMap,
@@ -596,6 +619,7 @@ export class WindParticleRenderer {
   }
 
   restart(): void {
+    this.#viewVersion += 1;
     this.#stopFrame();
     fitCanvas(
       this.#canvas,
@@ -692,7 +716,7 @@ export class WindParticleRenderer {
     particle: Particle,
     previous: { x: number; y: number },
     next: { x: number; y: number },
-    sample: NonNullable<ReturnType<typeof sampleWeatherGrid>>,
+    sample: ParticleWeatherSample,
   ): void {
     const intensity = weatherIntensity(sample);
     // Visual emphasis only; this is not an alert or an official storm
@@ -790,29 +814,37 @@ export class WindParticleRenderer {
     context.restore();
     context.save();
     context.scale(ratio, ratio);
+    // Geographic U/V advection stays faithful to the grid while zoom scaling
+    // prevents the same metres-per-second from exploding into huge pixel
+    // streaks at street-level zooms. The zoom is constant within a frame.
+    const zoomTimeScale = Math.pow(2, INITIAL_PARTICLE_ZOOM - this.#map.getZoom());
+    const simulationSeconds =
+      deltaSeconds * SIMULATION_SECONDS_PER_REAL_SECOND *
+      Math.max(0.018, Math.min(1.65, zoomTimeScale));
+    const viewVersion = this.#viewVersion;
+    const sample = particleSample;
+    const previous = { x: 0, y: 0 };
     for (let index = 0; index < this.#particles.length; index += 1) {
       const particle = this.#particles[index];
       if (!particle) continue;
-      const sample = sampleWeatherGrid(
-        this.#grid,
-        particle.latitude,
-        particle.longitude,
-      );
-      if (!sample || particle.age > particle.maxAge) {
+      if (
+        !sampleParticleWeather(this.#grid, particle.latitude, particle.longitude, sample) ||
+        particle.age > particle.maxAge
+      ) {
         resetParticle(particle, index, this.#map, this.#grid);
         continue;
       }
-      const previous = this.#map.project([
-        particle.longitude,
-        particle.latitude,
-      ]);
-      // Geographic U/V advection stays faithful to the grid while zoom scaling
-      // prevents the same metres-per-second from exploding into huge pixel
-      // streaks at street-level zooms.
-      const zoomTimeScale = Math.pow(2, INITIAL_PARTICLE_ZOOM - this.#map.getZoom());
-      const simulationSeconds =
-        deltaSeconds * SIMULATION_SECONDS_PER_REAL_SECOND *
-        Math.max(0.018, Math.min(1.65, zoomTimeScale));
+      // The map does not move between animated frames (moving frames are
+      // skipped and moveend bumps the view version), so last frame's
+      // projected position equals projecting the current coordinates.
+      if (particle.projectedView === viewVersion) {
+        previous.x = particle.screenX;
+        previous.y = particle.screenY;
+      } else {
+        const projected = this.#map.project([particle.longitude, particle.latitude]);
+        previous.x = projected.x;
+        previous.y = projected.y;
+      }
       particle.latitude +=
         (sample.windVMps * simulationSeconds) / 111_320;
       particle.longitude +=
@@ -829,6 +861,9 @@ export class WindParticleRenderer {
         resetParticle(particle, index, this.#map, this.#grid);
         continue;
       }
+      particle.screenX = next.x;
+      particle.screenY = next.y;
+      particle.projectedView = viewVersion;
       this.#drawParticle(context, particle, previous, next, sample);
     }
     context.restore();

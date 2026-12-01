@@ -12,8 +12,10 @@ export {
   cardinalFromDegrees,
   conditionToCode,
   containsCoordinates,
+  createParticleWeatherSample,
   getWeatherGridField,
   resolveWeatherCondition,
+  sampleParticleWeather,
   sampleWeatherGrid,
   windComponentsFromDirection,
   windDirectionFromComponents,
@@ -24,6 +26,7 @@ export {
 } from "./synthetic-weather-provider";
 export { OpenMeteoWeatherProvider } from "./open-meteo-weather-provider";
 export type { SyntheticWeatherProviderOptions } from "./synthetic-weather-provider";
+export type { ParticleWeatherSample } from "./interpolation";
 export type {
   WeatherBounds,
   WeatherColorStop,

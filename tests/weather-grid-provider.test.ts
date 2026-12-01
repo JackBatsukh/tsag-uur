@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { WEATHER_LAYER_DEFINITIONS } from "../src/features/weather-data/constants.ts";
+import {
+  createParticleWeatherSample,
+  sampleParticleWeather,
+  sampleWeatherGrid,
+} from "../src/features/weather-data/interpolation.ts";
 import { OpenMeteoWeatherProvider } from "../src/features/weather-data/open-meteo-weather-provider.ts";
 import { SyntheticWeatherProvider } from "../src/features/weather-data/synthetic-weather-provider.ts";
 import type {
@@ -107,4 +112,32 @@ test("synthetic point fast path matches full-grid interpolation exactly", () => 
   const gridSample = provider.sample(latitude, longitude, 0);
 
   assert.deepEqual(fastSample, gridSample);
+});
+
+test("particle sampler matches full grid sampling exactly", () => {
+  const provider = new SyntheticWeatherProvider();
+  const out = createParticleWeatherSample();
+  for (const timeIndex of [0, 6, 18]) {
+    const grid = provider.getGrid(timeIndex);
+    const { west, east, south, north } = grid.bounds;
+    for (let step = 0; step < 400; step += 1) {
+      // Deterministic spread over (and slightly outside) the grid bounds.
+      const latitude = south - 0.5 + ((step * 0.6180339) % 1) * (north - south + 1);
+      const longitude = west - 0.5 + ((step * 0.4142135) % 1) * (east - west + 1);
+      const full = sampleWeatherGrid(grid, latitude, longitude);
+      const inside = sampleParticleWeather(grid, latitude, longitude, out);
+      assert.equal(inside, full !== null);
+      if (!full) continue;
+      assert.deepEqual(
+        { ...out },
+        {
+          windUMps: full.windUMps,
+          windVMps: full.windVMps,
+          windSpeedMps: full.windSpeedMps,
+          hourlyPrecipitationMm: full.hourlyPrecipitationMm,
+          condition: full.condition,
+        },
+      );
+    }
+  }
 });
