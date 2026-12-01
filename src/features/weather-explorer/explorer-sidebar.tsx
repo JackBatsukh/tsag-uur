@@ -51,10 +51,7 @@ export function ExplorerSidebar({
       aria-label="Газрын зургийн тохиргоо"
     >
       <div className="sidebar-heading">
-        <div>
-          <p>Visualization</p>
-          <h2>Цаг агаарын давхарга</h2>
-        </div>
+        <h2>Цаг агаарын давхарга</h2>
         <button type="button" onClick={onClose} aria-label="Цэс хаах">
           <CloseIcon />
         </button>
@@ -93,50 +90,22 @@ export function ExplorerSidebar({
             <span className="layer-option__state" aria-hidden="true" />
           </button>
         ))}
-        <button className="layer-option" type="button" disabled>
-          <span className="layer-option__symbol layer-option__symbol--aqi" aria-hidden="true" />
-          <span>
-            <strong>Агаарын чанар</strong>
-            <small>Өгөгдөл хүлээгдэж байна</small>
-          </span>
-          <span className="coming-soon">Дараа</span>
-        </button>
       </div>
 
       <div className="sidebar-section">
         <p className="sidebar-section__label">Хэрэглэгчийн горим</p>
         <div className="mode-grid">
-          {WEATHER_MODE_DEFINITIONS.map((mode) => {
-            const href = MODE_ROUTES[mode.id];
-            if (mode.available && href) {
-              return (
-                <Link
-                  key={mode.id}
-                  href={href}
-                  aria-current={mode.id === "citizen" ? "page" : undefined}
-                  onClick={onClose}
-                >
-                  {mode.labelMn}
-                </Link>
-              );
-            }
-
-            return (
-              <button
-                type="button"
-                key={mode.id}
-                disabled
-                title="Дараагийн үе шатанд нэвтрүүлнэ"
-              >
-                {mode.labelMn}
-                <small>Дараа</small>
-              </button>
-            );
-          })}
+          {WEATHER_MODE_DEFINITIONS.filter((mode) => mode.available && MODE_ROUTES[mode.id]).map((mode) => (
+            <Link
+              key={mode.id}
+              href={MODE_ROUTES[mode.id] ?? "/"}
+              aria-current={mode.id === "citizen" ? "page" : undefined}
+              onClick={onClose}
+            >
+              {mode.labelMn}
+            </Link>
+          ))}
         </div>
-        <p className="sidebar-helper">
-          Одоогоор Иргэн горим ажиллана. Бусад горимд баталгаажаагүй зөвлөмж харуулахгүй.
-        </p>
       </div>
 
       <div className="sidebar-section sidebar-toggles">
@@ -144,7 +113,7 @@ export function ExplorerSidebar({
           <span className="toggle-row__icon"><LiteIcon /></span>
           <span>
             <strong>Lite Mode</strong>
-            <small>MapLibre, tile, animation ачаалахгүй</small>
+            <small>Хурдан, бага дата зарцуулна</small>
           </span>
           <input
             type="checkbox"
@@ -172,14 +141,12 @@ export function ExplorerSidebar({
       <div className="sidebar-data-note" data-live={dataStatus === "live"}>
         <InfoCircleIcon />
         <p>
-          <strong>{dataStatus === "live" ? "Open-source урьдчилсан төлөв." : "Demo fallback."}</strong>
-          {dataStatus === "live" ? " NOAA GFS цэгүүдийг Open-Meteo-оор авч, дэлгэцийн grid дээр интерполяц хийсэн. Албан ёсны сэрэмжлүүлэг биш." : " Live provider ажиллахгүй үед аналитик зохиомол grid ашиглана; бодит шийдвэрт ашиглахгүй."}
-          {dataStatus === "live" && metadata.sourceUrl ? <> <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">Эх сурвалж</a></> : null}
+          {dataStatus === "live" ? (
+            <><strong>NOAA GFS · Open-Meteo</strong> (CC BY 4.0). Албан ёсны сэрэмжлүүлэг биш.{metadata.sourceUrl ? <> <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">Эх сурвалж</a></> : null}</>
+          ) : (
+            <><strong>Demo өгөгдөл.</strong> Live өгөгдөл түр татагдсангүй; шийдвэрт бүү ашигла.</>
+          )}
         </p>
-      </div>
-
-      <div className="sidebar-footer-actions">
-        <button type="button" disabled>Тохиргоо · Дараа</button>
       </div>
     </aside>
   );

@@ -1,6 +1,5 @@
 .weather-explorer {
   --explorer-header-height: 4.25rem;
-  --explorer-warning-height: 2rem;
   --explorer-sidebar-width: 18rem;
   --explorer-panel: rgba(250, 253, 255, 0.96);
   --explorer-ink: #102633;
@@ -203,44 +202,10 @@
   display: none;
 }
 
-.synthetic-warning {
-  position: relative;
-  z-index: 75;
-  display: flex;
-  height: var(--explorer-warning-height);
-  align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-  padding-inline: 1rem;
-  border-bottom: 1px solid #9fc9ba;
-  background: #edf8f4;
-  color: #245f4d;
-  font-size: 0.72rem;
-}
-
-.synthetic-warning strong {
-  box-sizing: border-box;
-  flex: 0 0 5.8rem;
-  width: 5.8rem;
-  padding: 0.12rem 0.4rem;
-  border-radius: 0.35rem;
-  background: #176b4d;
-  color: #f4fffb;
-  font-size: 0.6rem;
-  letter-spacing: 0.08em;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.synthetic-warning__meta {
-  color: #176b4d;
-  font-weight: 760;
-}
-
 .explorer-stage {
   position: relative;
   display: grid;
-  height: calc(100% - var(--explorer-header-height) - var(--explorer-warning-height));
+  height: calc(100% - var(--explorer-header-height));
   grid-template-columns: var(--explorer-sidebar-width) minmax(0, 1fr);
   overflow: hidden;
 }
@@ -269,17 +234,8 @@
   background: #f8fbfc;
 }
 
-.sidebar-heading p,
 .sidebar-heading h2 {
   margin: 0;
-}
-
-.sidebar-heading p {
-  color: var(--explorer-blue-strong);
-  font-size: 0.57rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .sidebar-heading h2 {
@@ -419,7 +375,6 @@
 .layer-option__symbol--snowfall { background: linear-gradient(145deg, #f8fafc, #93c5fd, #4c1d95); }
 .layer-option__symbol--humidity { background: linear-gradient(145deg, #e9ddb4, #79c5bc, #465f9e); }
 .layer-option__symbol--pressure { background: linear-gradient(145deg, #74509e, #76b9c8, #efd171); }
-.layer-option__symbol--aqi { background: #e4e9ec; }
 
 .layer-option strong,
 .layer-option small {
@@ -450,15 +405,6 @@
   box-shadow: 0 0 0 3px rgba(22, 132, 194, 0.12);
 }
 
-.coming-soon {
-  padding: 0.15rem 0.35rem;
-  border-radius: 999px;
-  background: #e8edef;
-  color: #6c7e87;
-  font-size: 0.55rem;
-  font-weight: 750;
-}
-
 .sidebar-section {
   padding: 0.9rem 1rem 1rem;
   border-top: 1px solid #e2eaee;
@@ -475,7 +421,7 @@
 
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
@@ -511,13 +457,6 @@
   display: block;
   margin-top: 0.1rem;
   font-size: 0.5rem;
-}
-
-.sidebar-helper {
-  margin: 0.6rem 0 0;
-  color: #7a8d97;
-  font-size: 0.6rem;
-  line-height: 1.5;
 }
 
 .sidebar-toggles {
@@ -652,27 +591,6 @@
   color: #166c91;
   text-decoration: underline;
   text-underline-offset: 0.12em;
-}
-
-.sidebar-footer-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  padding: 0 1rem 1rem;
-}
-
-.sidebar-footer-actions a,
-.sidebar-footer-actions button {
-  border: 0;
-  background: transparent;
-  color: #1879a8;
-  font-size: 0.62rem;
-  font-weight: 730;
-}
-
-.sidebar-footer-actions button:disabled {
-  color: #9aa9b0;
 }
 
 .sidebar-backdrop {
@@ -1082,20 +1000,6 @@
   margin-top: 0.05rem;
   color: #5f737c;
   font-size: 0.52rem;
-}
-
-.active-field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.6rem 0.85rem;
-  color: #708690;
-  font-size: 0.58rem;
-}
-
-.active-field-row strong {
-  color: #146f9c;
-  font-size: 0.62rem;
 }
 
 .point-metadata {
@@ -1533,7 +1437,6 @@
 @media (max-width: 56rem) {
   .weather-explorer {
     --explorer-header-height: 7rem;
-    --explorer-warning-height: 0rem;
   }
 
   .explorer-header {
@@ -1554,12 +1457,6 @@
     height: 2.5rem;
     margin: 0;
   }
-
-  .synthetic-warning {
-    display: none;
-  }
-
-  .synthetic-warning__meta { display: none; }
 
   .explorer-stage { grid-template-columns: 1fr; }
 
@@ -1615,7 +1512,6 @@
   .point-panel__primary strong { font-size: 1.8rem; }
   .condition-symbol { width: 2.8rem; height: 2.8rem; transform: scale(0.74); }
   .point-metrics > div { padding: 0.5rem 0.65rem; }
-  .active-field-row { padding: 0.45rem 0.65rem; }
 
   .forecast-timeline {
     right: 0.55rem;
@@ -1784,17 +1680,12 @@
   .lite-map__selection,
   .lite-map__selection small,
   .sidebar-data-note p,
-  .sidebar-helper,
-  .sidebar-footer-actions a,
-  .sidebar-footer-actions button,
   .sidebar-section__label,
-  .sidebar-heading p,
   .layer-option small,
   .toggle-row strong,
   .toggle-row small,
   .mode-grid button,
   .mode-grid a,
-  .synthetic-warning,
   .synthetic-pill,
   .point-panel__location p,
   .point-metrics dt,
@@ -1802,8 +1693,6 @@
   .point-metadata summary,
   .point-metadata dt,
   .point-metadata dd,
-  .active-field-row,
-  .active-field-row strong,
   .timeline-now span,
   .timeline-now strong,
   .timeline-now small,

@@ -180,11 +180,6 @@ export function WeatherExplorer() {
         dataStatus={dataStatus}
       />
 
-      <div className="synthetic-warning" role="note">
-        <strong>DATA SOURCE</strong>
-        <span>NOAA GFS via Open-Meteo · тасарвал demo fallback</span>
-        <a className="synthetic-warning__meta" href="https://open-meteo.com/en/docs/gfs-api" target="_blank" rel="noreferrer">CC BY 4.0 · албан ёсны сэрэмжлүүлэг биш</a>
-      </div>
       <span className="sr-only" data-weather-status={dataStatus} aria-live="polite">
         {dataStatus === "live" ? "GFS өгөгдөл шинэчлэгдсэн" : dataStatus === "loading" ? "GFS өгөгдөл ачаалж байна" : "Demo fallback ашиглаж байна"}
       </span>
@@ -268,7 +263,6 @@ export function WeatherExplorer() {
               sample={selectedSample}
               timeStep={timeStep}
               metadata={provider.metadata}
-              activeLayer={activeLayerDefinition}
               expanded={pointPanelOpen}
               onExpandedChange={setPointPanelOpen}
             />

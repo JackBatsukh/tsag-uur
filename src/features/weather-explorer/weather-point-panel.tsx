@@ -3,7 +3,6 @@ import {
   WIND_DIRECTION_LABELS_MN,
 } from "@/features/weather-data";
 import type {
-  WeatherLayerDefinition,
   WeatherMetadata,
   WeatherSample,
   WeatherTimeStep,
@@ -34,7 +33,6 @@ interface WeatherPointPanelProps {
   readonly sample: WeatherSample | null;
   readonly timeStep: WeatherTimeStep;
   readonly metadata: WeatherMetadata;
-  readonly activeLayer: WeatherLayerDefinition;
   readonly expanded: boolean;
   readonly onExpandedChange: (expanded: boolean) => void;
 }
@@ -43,7 +41,6 @@ export function WeatherPointPanel({
   sample,
   timeStep,
   metadata,
-  activeLayer,
   expanded,
   onExpandedChange,
 }: WeatherPointPanelProps) {
@@ -138,11 +135,6 @@ export function WeatherPointPanel({
           </dd>
         </div>
       </dl>
-
-      <div className="active-field-row">
-        <span>Идэвхтэй давхарга</span>
-        <strong>{activeLayer.labelMn}</strong>
-      </div>
 
       <details className="point-metadata">
         <summary>Өгөгдөл ба хүчинтэй хугацаа</summary>
