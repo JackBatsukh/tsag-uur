@@ -2,123 +2,226 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  assessAgriculturalRisks,
-  buildHarvestAdvisory,
-  buildIrrigationAdvisory,
-  rankHarvestWeatherWindows,
-  sumForecastPrecipitation,
-} from "../src/features/farmer-mode/advisory-engine.ts";
+  buildFarmAdvice,
+  frostAdvice,
+  harvestAdvice,
+  irrigationAdvice,
+  isOffSeason,
+  plantingAdvice,
+  sprayAdvice,
+  windHailAdvice,
+} from "../src/features/farmer-mode/farm-advisory.ts";
+import { FARM_DAILY_VARIABLES, FARM_HOURLY_VARIABLES, normalizeOpenMeteoFarm } from "../src/features/farmer-mode/farm-forecast.ts";
+import type { FarmForecast } from "../src/features/farmer-mode/farm-forecast.ts";
+import { deltaTC } from "../src/features/farmer-mode/farm-rules.ts";
 import {
-  CROP_CONFIG,
-  DEFAULT_FARM_FIELD,
-} from "../src/features/farmer-mode/config.ts";
-import {
-  FARMER_DEMO_SCENARIOS,
-  getFarmerDemoScenario,
-} from "../src/features/farmer-mode/demo-scenarios.ts";
-import {
-  createDefaultFarmerLocalState,
-  parseFarmerLocalState,
-  serializeFarmerLocalState,
+  FARMER_STORAGE_KEY,
+  migrateLegacyFarmerState,
+  parseFarmerState,
+  serializeFarmerState,
 } from "../src/features/farmer-mode/storage.ts";
 
-test("farmer scenarios contain seven contiguous forecast dates", () => {
-  for (const scenario of FARMER_DEMO_SCENARIOS) {
-    assert.equal(scenario.days.length, 7);
-    for (let index = 1; index < scenario.days.length; index += 1) {
-      const previous = Date.parse(`${scenario.days[index - 1]!.validDate}T00:00:00Z`);
-      const current = Date.parse(`${scenario.days[index]!.validDate}T00:00:00Z`);
-      assert.equal(current - previous, 86_400_000);
+// ---- Fixture: an Open-Meteo-shaped response built in the test ----
+
+interface DayInput {
+  readonly min?: number;
+  readonly max?: number;
+  readonly rain?: number;
+  readonly gust?: number;
+  readonly et0?: number;
+  readonly code?: number;
+  readonly soil?: number;
+}
+
+interface HourInput {
+  readonly t: number;
+  readonly rh: number;
+  readonly rain: number;
+  readonly wind: number;
+  readonly gust: number;
+}
+
+const FIRST_DATE = Date.UTC(2026, 5, 1); // June 1; days 0–6 past, 7–13 coming.
+const TODAY_INDEX = 7;
+const dateAt = (index: number) => new Date(FIRST_DATE + index * 86_400_000).toISOString().slice(0, 10);
+
+/** Calm, mild, dry midsummer day; hours default to good spraying weather in daylight. */
+const DEFAULT_DAY: Required<DayInput> = { min: 10, max: 24, rain: 0, gust: 6, et0: 4, code: 1, soil: 14 };
+const defaultHour = (hour: number): HourInput => ({ t: hour >= 8 && hour <= 18 ? 20 : 12, rh: 55, rain: 0, wind: 2.5, gust: 5 });
+
+function body(
+  days: readonly DayInput[] = [],
+  hourFn: (dayIndex: number, hour: number) => Partial<HourInput> = () => ({}),
+  nowHour = "06:00",
+) {
+  const dayList = Array.from({ length: 14 }, (_, index) => ({ ...DEFAULT_DAY, ...days[index] }));
+  const daily: Record<string, unknown[]> = { time: dayList.map((_, index) => dateAt(index)) };
+  const column = (pick: (day: Required<DayInput>, index: number) => unknown) => dayList.map(pick);
+  daily.temperature_2m_max = column((day) => day.max);
+  daily.temperature_2m_min = column((day) => day.min);
+  daily.precipitation_sum = column((day) => day.rain);
+  daily.precipitation_probability_max = column((day) => (day.rain > 0 ? 70 : 5));
+  daily.wind_speed_10m_max = column((day) => day.gust * 0.6);
+  daily.wind_gusts_10m_max = column((day) => day.gust);
+  daily.et0_fao_evapotranspiration = column((day) => day.et0);
+  daily.relative_humidity_2m_min = column(() => 40);
+  daily.weather_code = column((day) => day.code);
+  daily.sunrise = column((_, index) => `${dateAt(index)}T05:30`);
+  daily.sunset = column((_, index) => `${dateAt(index)}T21:00`);
+  const hourly: Record<string, unknown[]> = { time: [] };
+  for (const name of FARM_HOURLY_VARIABLES) hourly[name] = [];
+  dayList.forEach((day, dayIndex) => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const value = { ...defaultHour(hour), ...hourFn(dayIndex, hour) };
+      hourly.time!.push(`${dateAt(dayIndex)}T${String(hour).padStart(2, "0")}:00`);
+      hourly.temperature_2m!.push(value.t);
+      hourly.relative_humidity_2m!.push(value.rh);
+      hourly.precipitation!.push(value.rain);
+      hourly.wind_speed_10m!.push(value.wind);
+      hourly.wind_gusts_10m!.push(value.gust);
+      hourly.weather_code!.push(1);
+      hourly.soil_temperature_6cm!.push(day.soil);
+      hourly.soil_moisture_9_to_27cm!.push(0.25);
     }
-    assert.ok(scenario.days.every((day) => Date.parse(`${day.validDate}T00:00:00+08:00`) >= Date.parse(scenario.provenance.validFrom)));
-    assert.equal(scenario.provenance.dataKind, "synthetic");
+  });
+  return {
+    latitude: 49.48, longitude: 105.92, elevation: 685, timezone: "Asia/Ulaanbaatar",
+    current: { time: `${dateAt(TODAY_INDEX)}T${nowHour}` },
+    daily, hourly,
+  };
+}
+
+const forecast = (...args: Parameters<typeof body>): FarmForecast => normalizeOpenMeteoFarm(body(...args), "2026-06-08T00:00:00.000Z");
+/** Days input indexed from today (0 = today). */
+const coming = (overrides: Record<number, DayInput>): DayInput[] =>
+  Array.from({ length: 14 }, (_, index) => overrides[index - TODAY_INDEX] ?? {});
+const input = { cropType: "wheat", maturity: "unknown" } as const;
+
+// ---- Normalisation ----
+
+test("normalisation splits past and coming days and starts hours at now", () => {
+  const result = forecast([], () => ({}), "06:20");
+  assert.equal(result.today, dateAt(TODAY_INDEX));
+  assert.equal(result.days.filter((day) => day.past).length, 7);
+  assert.equal(result.days.filter((day) => !day.past).length, 7);
+  assert.equal(result.hours[0]?.time, `${dateAt(TODAY_INDEX)}T06:00`);
+  assert.equal(result.hours.length, 72);
+  assert.equal(result.days[0]?.soilTemp6cmC, 14, "daily mean of hourly soil temperature");
+});
+
+test("normalisation rejects a response missing a variable", () => {
+  for (const name of [FARM_DAILY_VARIABLES[0], FARM_HOURLY_VARIABLES[0]]) {
+    const broken = body();
+    delete (broken.daily as Record<string, unknown>)[name];
+    delete (broken.hourly as Record<string, unknown>)[name];
+    assert.throws(() => normalizeOpenMeteoFarm(broken, ""), /missing/);
   }
 });
 
-test("daily interval rainfall is summed once without cumulative double counting", () => {
-  const rainy = getFarmerDemoScenario("rainy-selenge");
-  const expected = rainy.days.reduce((total, day) => total + day.precipitationMm, 0);
-  assert.equal(sumForecastPrecipitation(rainy.days), expected);
-  assert.equal(sumForecastPrecipitation([{ ...rainy.days[0]!, precipitationMm: -1 }]), 0);
+// ---- Rules ----
+
+test("Delta T matches the Stull wet-bulb reference value", () => {
+  // Stull (2011): 20 °C, 50 % RH → wet bulb ≈ 13.7 °C.
+  assert.ok(Math.abs(deltaTC(20, 50) - 6.3) < 0.15, String(deltaTC(20, 50)));
 });
 
-test("crop configuration covers every required crop with distinct guidance", () => {
-  assert.deepEqual(
-    Object.keys(CROP_CONFIG).sort(),
-    ["cabbage", "carrot", "greenhouse-vegetables", "onion", "potato", "wheat"],
-  );
-  assert.equal(new Set(Object.values(CROP_CONFIG).map((crop) => crop.irrigationNoteMn)).size, 6);
-  assert.ok(Object.values(CROP_CONFIG).every((crop) => crop.supportedStages.includes("unknown")));
+test("frost: at or below 0 °C is avoid, 0–2 °C is watch, warmer is good", () => {
+  assert.equal(frostAdvice(forecast(coming({ 2: { min: -1 } }))).level, "avoid");
+  assert.equal(frostAdvice(forecast(coming({ 4: { min: 1.5 } }))).level, "watch");
+  assert.equal(frostAdvice(forecast()).level, "good");
+  assert.match(frostAdvice(forecast(coming({ 2: { min: -1 } }))).unknownsMn.join(" "), /2–4 °C/);
 });
 
-test("irrigation advisory never invents missing soil moisture", () => {
-  const dry = getFarmerDemoScenario("dry-central");
-  const advisory = buildIrrigationAdvisory(dry, DEFAULT_FARM_FIELD);
-  assert.equal(advisory.level, "insufficient");
-  assert.ok(advisory.missingInputsMn.includes("Хөрсний чийгийн бодит хэмжилт"));
-  assert.ok(advisory.supportingMeasurementsMn.some((item) => item.includes("хэмжилт оруулаагүй")));
-  assert.ok(advisory.uncertaintyMn.some((item) => item.includes("усны эзлэхүүний")));
+test("frozen soil all week is off-season for field work, not a fake recommendation", () => {
+  const winter = forecast(Array.from({ length: 14 }, () => ({ min: -27, max: -18, soil: -20, et0: 0.2 })));
+  assert.equal(isOffSeason(winter), true);
+  assert.equal(buildFarmAdvice(forecast(), input).length, 6, "in season: all six rules");
+  const advice = buildFarmAdvice(winter, input);
+  assert.deepEqual(advice.map((item) => item.id), ["season", "wind"]);
+  assert.equal(advice[0]?.level, "off-season");
+  for (const rule of [frostAdvice, sprayAdvice, irrigationAdvice]) assert.equal(rule(winter).level, "off-season");
+  assert.equal(plantingAdvice(winter, input).level, "off-season");
 });
 
-test("rainy scenario suggests reassessment rather than an irrigation order", () => {
-  const rainy = getFarmerDemoScenario("rainy-selenge");
-  const advisory = buildIrrigationAdvisory(rainy, {
-    ...DEFAULT_FARM_FIELD,
-    measuredSoilMoisturePercent: 31,
-  });
-  assert.equal(advisory.level, "watch");
-  assert.match(advisory.summaryMn, /дахин шалгана/);
-  assert.equal(advisory.isIllustrative, true);
+test("spray windows need light wind, moderate Delta T, daylight and no rain soon", () => {
+  const good = sprayAdvice(forecast());
+  assert.equal(good.level, "good");
+  assert.ok(good.windows.length >= 1);
+  for (const window of good.windows) {
+    const hour = Number(window.from.slice(11, 13));
+    assert.ok(hour >= 5 && hour < 21, `daylight only: ${window.from}`);
+  }
+  const windy = sprayAdvice(forecast([], () => ({ wind: 7, gust: 11 })));
+  assert.equal(windy.level, "avoid");
+  assert.match(windy.summaryMn, /салхитай/);
+  // Rain at 12:00 on today rules out 10:00–12:00 (rain within the next 2 h).
+  const rainy = sprayAdvice(forecast([], (day, hour) => (day === TODAY_INDEX && hour === 12 ? { rain: 0.6 } : {})));
+  const todayWindows = rainy.windows.filter((window) => window.from.startsWith(dateAt(TODAY_INDEX)));
+  for (const window of todayWindows) {
+    assert.ok(window.to < `${dateAt(TODAY_INDEX)}T10:00` || window.from > `${dateAt(TODAY_INDEX)}T12:00`, JSON.stringify(window));
+  }
 });
 
-test("harvest weather windows rank deterministically and keep maturity separate", () => {
-  const scenario = getFarmerDemoScenario("harvest-bulgan");
-  const first = rankHarvestWeatherWindows(scenario, DEFAULT_FARM_FIELD);
-  const second = rankHarvestWeatherWindows(scenario, DEFAULT_FARM_FIELD);
-  assert.equal(JSON.stringify(first), JSON.stringify(second));
-  assert.equal(first[0]?.maturityConfirmed, false);
-  assert.match(buildHarvestAdvisory(scenario, DEFAULT_FARM_FIELD).summaryMn, /боловсролт баталгаажаагүй/i);
-  const ready = buildHarvestAdvisory(scenario, {
-    ...DEFAULT_FARM_FIELD,
-    maturityObservation: "ready",
-  });
-  assert.ok(!ready.summaryMn.includes("баталгаажаагүй"));
+test("planting needs warm soil several days in a row; potato also needs no frost", () => {
+  const cold = forecast(coming({ 0: { soil: 4 }, 1: { soil: 4 }, 2: { soil: 9 }, 3: { soil: 9 }, 4: { soil: 9 }, 5: { soil: 9 }, 6: { soil: 9 } }));
+  const potato = plantingAdvice(cold, { cropType: "potato", maturity: "unknown" });
+  assert.equal(potato.level, "good");
+  assert.equal(potato.windows[0]?.from, dateAt(TODAY_INDEX + 2));
+  const frosty = forecast(coming({ 0: { soil: 9, min: -1 }, 1: { soil: 9, min: -1 }, 2: { soil: 9, min: -1 }, 3: { soil: 9, min: -1 }, 4: { soil: 9, min: -1 }, 5: { soil: 9, min: -1 }, 6: { soil: 9, min: -1 } }));
+  assert.equal(plantingAdvice(frosty, { cropType: "potato", maturity: "unknown" }).level, "avoid");
+  assert.equal(plantingAdvice(frosty, { cropType: "wheat", maturity: "unknown" }).level, "good");
+  assert.equal(plantingAdvice(forecast(), { cropType: "greenhouse-vegetables", maturity: "unknown" }).level, "unknown");
 });
 
-test("frost screen states the air-versus-plant temperature limitation", () => {
-  const scenario = getFarmerDemoScenario("frost-darhan");
-  const frost = assessAgriculturalRisks(scenario).find((risk) => risk.kind === "frost");
-  assert.ok(frost);
-  assert.equal(frost.level, "avoid");
-  assert.match(frost.explanationMn, /2 м-ийн/);
-  assert.match(frost.limitationMn, /Навч\/гадаргын температур/);
-  assert.match(frost.sourceMn, /FAO/);
+test("harvest keeps maturity as the farmer's call", () => {
+  const unsure = harvestAdvice(forecast(), input);
+  assert.equal(unsure.level, "watch");
+  assert.match(unsure.unknownsMn.join(" "), /боловсорсон/);
+  assert.equal(harvestAdvice(forecast(), { cropType: "wheat", maturity: "ready" }).level, "good");
+  const wet = Array.from({ length: 14 }, () => ({ rain: 8 }));
+  assert.equal(harvestAdvice(forecast(wet), { cropType: "wheat", maturity: "ready" }).level, "avoid");
 });
 
-test("synthetic farmer scenarios and provenance are deterministic", () => {
-  const first = JSON.stringify(FARMER_DEMO_SCENARIOS);
-  const second = JSON.stringify(FARMER_DEMO_SCENARIOS.map((scenario) => getFarmerDemoScenario(scenario.id)));
-  assert.equal(first, second);
-  assert.deepEqual(
-    new Set(FARMER_DEMO_SCENARIOS.map((scenario) => scenario.kind)),
-    new Set(["dry-week", "rainy-week", "frost-period", "strong-wind", "harvest-window"]),
-  );
-  assert.ok(FARMER_DEMO_SCENARIOS.every((scenario) => scenario.provenance.isSynthetic && !scenario.provenance.isScientificallyValidated));
+test("irrigation: wait for coming rain, flag a deficit, never claim field moisture", () => {
+  assert.equal(irrigationAdvice(forecast(coming({ 1: { rain: 6 } }))).level, "watch");
+  // Past week: ET₀ 4 mm/day × 7 = 28 mm, no rain → 28 mm deficit.
+  const dry = irrigationAdvice(forecast());
+  assert.equal(dry.level, "watch");
+  assert.match(dry.summaryMn, /28\.0 мм/);
+  const wetWeek = Array.from({ length: 14 }, (_, index) => (index < TODAY_INDEX ? { rain: 4 } : {}));
+  assert.equal(irrigationAdvice(forecast(wetWeek)).level, "good");
+  assert.match(dry.unknownsMn.join(" "), /бодит хөрсний чийг/);
 });
 
-test("local storage validation round-trips valid state and recovers corrupt state", () => {
-  const state = createDefaultFarmerLocalState();
-  const valid = parseFarmerLocalState(serializeFarmerLocalState(state));
-  assert.equal(valid.recovered, false);
-  assert.deepEqual(valid.state, state);
+test("damaging gusts are avoid; a hail weather code is only a watch", () => {
+  assert.equal(windHailAdvice(forecast(coming({ 3: { gust: 16 } }))).level, "avoid");
+  assert.equal(windHailAdvice(forecast(coming({ 3: { code: 96 } }))).level, "watch");
+  assert.equal(windHailAdvice(forecast()).level, "good");
+});
 
-  const malformed = parseFarmerLocalState("{not-json");
-  assert.equal(malformed.recovered, true);
-  assert.deepEqual(malformed.state, createDefaultFarmerLocalState());
+// ---- Storage ----
 
-  const invalid = JSON.parse(serializeFarmerLocalState(state));
-  invalid.field.measuredSoilMoisturePercent = 250;
-  const recovered = parseFarmerLocalState(JSON.stringify(invalid));
-  assert.equal(recovered.recovered, true);
-  assert.equal(recovered.state.field.measuredSoilMoisturePercent, null);
+test("farmer storage round-trips and drops invalid entries", () => {
+  const state = {
+    version: 2 as const,
+    fields: [{ id: "a", name: "Голын талбай", location: { latitude: 49.5, longitude: 106, label: "" }, cropType: "potato" as const, plantingDate: "2026-05-20", maturity: "unknown" as const }],
+    selectedFieldId: "a",
+    notes: [{ id: "n1", fieldId: "a", kind: "irrigation" as const, date: "2026-06-01", text: "20 мм усалсан" }],
+  };
+  assert.deepEqual(parseFarmerState(serializeFarmerState(state)).state, state);
+  const broken = parseFarmerState(JSON.stringify({ ...state, fields: [...state.fields, { id: "b", name: "", cropType: "rice" }] }));
+  assert.equal(broken.state.fields.length, 1);
+  assert.equal(broken.recovered, true);
+  assert.equal(parseFarmerState("{not json").recovered, true);
+  assert.equal(FARMER_STORAGE_KEY.endsWith("v2"), true);
+});
+
+test("v1 migration keeps a real field and notes but drops the untouched demo field", () => {
+  const note = { id: "n", kind: "harvest", date: "2026-06-01", text: "Хураасан" };
+  const demo = migrateLegacyFarmerState(JSON.stringify({ version: 1, field: { name: "Демо талбай", cropType: "wheat", location: { latitude: 49.48, longitude: 106.92 } }, notes: [note] }), () => "x");
+  assert.equal(demo?.fields.length, 0);
+  assert.equal(demo?.notes.length, 1);
+  const real = migrateLegacyFarmerState(JSON.stringify({ version: 1, field: { name: "Миний талбай", cropType: "potato", location: { latitude: 49.1, longitude: 105.2 }, maturityObservation: "ready", plantingDate: "2026-05-10" }, notes: [] }), () => "id1");
+  assert.deepEqual(real?.fields[0], { id: "id1", name: "Миний талбай", location: { latitude: 49.1, longitude: 105.2, label: "" }, cropType: "potato", plantingDate: "2026-05-10", maturity: "ready" });
+  assert.equal(migrateLegacyFarmerState(null, () => "x"), null);
 });

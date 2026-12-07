@@ -1,167 +1,136 @@
-import { DEFAULT_FARM_FIELD } from "./config.ts";
-import type {
-  CropGrowthStage,
-  CropMaturityObservation,
-  CropType,
-  FarmerLocalState,
-  FieldNote,
-  FieldNoteKind,
-  IrrigationMethod,
-  SoilType,
-} from "./types.ts";
+import { CROP_TYPES, MATURITY_VALUES, NOTE_KINDS } from "./config.ts";
+import type { FarmerLocalState, FarmField, FieldLocation, FieldNote } from "./types.ts";
 
-export const FARMER_LOCAL_STORAGE_KEY = "tsag-uur-farmer-local-state-v1";
+/**
+ * Farmer fields and notes live only in this browser's localStorage. v2 holds
+ * several fields; a v1 single field is migrated unless it was the untouched
+ * demo field.
+ */
+export const FARMER_STORAGE_KEY = "tsag-uur-farmer-v2";
+export const FARMER_LEGACY_STORAGE_KEY = "tsag-uur-farmer-local-state-v1";
 
-const CROP_TYPES: readonly CropType[] = ["wheat", "potato", "carrot", "cabbage", "onion", "greenhouse-vegetables"];
-const GROWTH_STAGES: readonly CropGrowthStage[] = ["unknown", "preparation", "planting", "emergence", "vegetative", "flowering", "yield-formation", "maturity", "harvest-ready"];
-const SOIL_TYPES: readonly SoilType[] = ["unknown", "sandy", "loam", "clay", "organic"];
-const IRRIGATION_METHODS: readonly IrrigationMethod[] = ["unknown", "none", "drip", "sprinkler", "furrow"];
-const MATURITY_VALUES: readonly CropMaturityObservation[] = ["unknown", "not-ready", "approaching", "ready"];
-const NOTE_KINDS: readonly FieldNoteKind[] = ["irrigation", "rainfall", "planting", "crop-condition", "harvest"];
+const LEGACY_DEMO_NAME = "Демо талбай";
+const MAX_FIELDS = 20;
+const MAX_NOTES = 500;
+
+export function createEmptyFarmerState(): FarmerLocalState {
+  return { version: 2, fields: [], selectedFieldId: null, notes: [] };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function optionalFiniteNumber(
-  value: unknown,
-  minimum: number,
-  maximum: number,
-): number | null | undefined {
-  if (value === null) return null;
-  return typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum
-    ? value
-    : undefined;
-}
-
-function optionalDate(value: unknown): string | null | undefined {
-  if (value === null) return null;
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
-    ? value
-    : undefined;
 }
 
 function includesValue<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === "string" && values.includes(value as T);
 }
 
-function validateNote(value: unknown): FieldNote | null {
-  if (!isRecord(value)) return null;
-  const noteDate = optionalDate(value.date);
-  if (
-    typeof value.id !== "string" ||
-    value.id.length < 1 ||
-    value.id.length > 100 ||
-    !includesValue(NOTE_KINDS, value.kind) ||
-    noteDate === undefined ||
-    noteDate === null ||
-    typeof value.text !== "string" ||
-    value.text.trim().length < 1 ||
-    value.text.length > 2_000
-  ) {
-    return null;
-  }
-  return { id: value.id, kind: value.kind, date: noteDate, text: value.text.trim() };
+function validDate(value: unknown): string | null {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
+    ? value
+    : null;
 }
 
-export function createDefaultFarmerLocalState(): FarmerLocalState {
+function validText(value: unknown, maxLength: number): string | null {
+  return typeof value === "string" && value.trim() && value.length <= maxLength ? value.trim() : null;
+}
+
+function validLocation(value: unknown): FieldLocation | null {
+  if (!isRecord(value)) return null;
+  const { latitude, longitude } = value;
+  if (typeof latitude !== "number" || typeof longitude !== "number") return null;
+  if (latitude < 41 || latitude > 52.5 || longitude < 87 || longitude > 120.5) return null;
+  return { latitude, longitude, label: typeof value.label === "string" ? value.label.slice(0, 200) : "" };
+}
+
+function validField(value: unknown): FarmField | null {
+  if (!isRecord(value)) return null;
+  const id = validText(value.id, 100);
+  const name = validText(value.name, 120);
+  if (!id || !name || !includesValue(CROP_TYPES, value.cropType)) return null;
   return {
-    version: 1,
-    field: {
-      ...DEFAULT_FARM_FIELD,
-      location: DEFAULT_FARM_FIELD.location ? { ...DEFAULT_FARM_FIELD.location } : null,
-    },
-    notes: [],
+    id,
+    name,
+    location: validLocation(value.location),
+    cropType: value.cropType,
+    plantingDate: validDate(value.plantingDate),
+    maturity: includesValue(MATURITY_VALUES, value.maturity) ? value.maturity : "unknown",
   };
+}
+
+function validNote(value: unknown): FieldNote | null {
+  if (!isRecord(value)) return null;
+  const id = validText(value.id, 100);
+  const date = validDate(value.date);
+  const text = validText(value.text, 2_000);
+  if (!id || !date || !text || !includesValue(NOTE_KINDS, value.kind)) return null;
+  return { id, fieldId: typeof value.fieldId === "string" ? value.fieldId : null, kind: value.kind, date, text };
 }
 
 export interface FarmerStorageParseResult {
   readonly state: FarmerLocalState;
+  /** Something stored could not be read and was dropped. */
   readonly recovered: boolean;
-  readonly messageMn: string;
 }
 
-export function parseFarmerLocalState(raw: string | null): FarmerStorageParseResult {
-  const fallback = createDefaultFarmerLocalState();
-  if (raw === null) {
-    return { state: fallback, recovered: false, messageMn: "Хадгалсан талбайн мэдээлэл байхгүй." };
-  }
-
+export function parseFarmerState(raw: string | null): FarmerStorageParseResult {
+  if (raw === null) return { state: createEmptyFarmerState(), recovered: false };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { state: fallback, recovered: true, messageMn: "Хадгалсан мэдээлэл гэмтсэн тул demo утгаар сэргээв." };
+    return { state: createEmptyFarmerState(), recovered: true };
   }
-  if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.field) || !Array.isArray(parsed.notes)) {
-    return { state: fallback, recovered: true, messageMn: "Хадгалсан мэдээллийн бүтэц тохирохгүй тул demo утгаар сэргээв." };
+  if (!isRecord(parsed) || parsed.version !== 2 || !Array.isArray(parsed.fields) || !Array.isArray(parsed.notes)) {
+    return { state: createEmptyFarmerState(), recovered: true };
   }
-
-  const field = parsed.field;
-  const areaHa = optionalFiniteNumber(field.areaHa, 0.01, 1_000_000);
-  const measuredSoilMoisturePercent = optionalFiniteNumber(field.measuredSoilMoisturePercent, 0, 100);
-  const measuredRainfallMm = optionalFiniteNumber(field.measuredRainfallMm, 0, 5_000);
-  const plantingDate = optionalDate(field.plantingDate);
-  const lastIrrigationDate = optionalDate(field.lastIrrigationDate);
-  let location: FarmerLocalState["field"]["location"] | undefined;
-  if (field.location === null) {
-    location = null;
-  } else if (isRecord(field.location)) {
-    const latitude = optionalFiniteNumber(field.location.latitude, 41.3, 52.2);
-    const longitude = optionalFiniteNumber(field.location.longitude, 87.5, 120);
-    if (typeof latitude === "number" && typeof longitude === "number") {
-      location = { latitude, longitude };
-    }
-  }
-
-  if (
-    typeof field.name !== "string" ||
-    field.name.trim().length < 1 ||
-    field.name.length > 120 ||
-    location === undefined ||
-    areaHa === undefined ||
-    plantingDate === undefined ||
-    !includesValue(CROP_TYPES, field.cropType) ||
-    !includesValue(GROWTH_STAGES, field.growthStage) ||
-    !includesValue(SOIL_TYPES, field.soilType) ||
-    !includesValue(IRRIGATION_METHODS, field.irrigationMethod) ||
-    lastIrrigationDate === undefined ||
-    measuredSoilMoisturePercent === undefined ||
-    measuredRainfallMm === undefined ||
-    !includesValue(MATURITY_VALUES, field.maturityObservation)
-  ) {
-    return { state: fallback, recovered: true, messageMn: "Талбайн мэдээллийн утга буруу тул demo утгаар сэргээв." };
-  }
-
-  const notes = parsed.notes.map(validateNote);
-  if (notes.some((note) => note === null)) {
-    return { state: fallback, recovered: true, messageMn: "Тэмдэглэлийн мэдээлэл буруу тул demo утгаар сэргээв." };
-  }
-
+  const fields = parsed.fields.slice(0, MAX_FIELDS).map(validField);
+  const notes = parsed.notes.slice(0, MAX_NOTES).map(validNote);
+  const keptFields = fields.filter((field): field is FarmField => field !== null);
+  const keptNotes = notes.filter((note): note is FieldNote => note !== null);
+  const selected = typeof parsed.selectedFieldId === "string" && keptFields.some((field) => field.id === parsed.selectedFieldId)
+    ? parsed.selectedFieldId
+    : keptFields[0]?.id ?? null;
   return {
-    state: {
-      version: 1,
-      field: {
-        name: field.name.trim(),
-        location,
-        areaHa,
-        cropType: field.cropType,
-        plantingDate,
-        growthStage: field.growthStage,
-        soilType: field.soilType,
-        irrigationMethod: field.irrigationMethod,
-        lastIrrigationDate,
-        measuredSoilMoisturePercent,
-        measuredRainfallMm,
-        maturityObservation: field.maturityObservation,
-      },
-      notes: notes as FieldNote[],
-    },
-    recovered: false,
-    messageMn: "Энэ browser-д хадгалсан талбайн мэдээллийг нээлээ.",
+    state: { version: 2, fields: keptFields, selectedFieldId: selected, notes: keptNotes },
+    recovered: keptFields.length !== parsed.fields.length || keptNotes.length !== parsed.notes.length,
   };
 }
 
-export function serializeFarmerLocalState(state: FarmerLocalState): string {
+/**
+ * Converts the v1 single-field state. The untouched demo field (its default
+ * name) is not carried over; notes are kept either way.
+ */
+export function migrateLegacyFarmerState(raw: string | null, newId: () => string): FarmerLocalState | null {
+  if (raw === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.field)) return null;
+  const legacy = parsed.field;
+  const notes = (Array.isArray(parsed.notes) ? parsed.notes : [])
+    .map((note) => validNote(isRecord(note) ? { ...note, fieldId: null } : note))
+    .filter((note): note is FieldNote => note !== null);
+  const name = validText(legacy.name, 120);
+  const fields: FarmField[] = [];
+  if (name && name !== LEGACY_DEMO_NAME && includesValue(CROP_TYPES, legacy.cropType)) {
+    fields.push({
+      id: newId(),
+      name,
+      location: validLocation(isRecord(legacy.location) ? { ...legacy.location, label: "" } : null),
+      cropType: legacy.cropType,
+      plantingDate: validDate(legacy.plantingDate),
+      maturity: legacy.maturityObservation === "ready" ? "ready"
+        : legacy.maturityObservation === "approaching" ? "approaching"
+          : legacy.maturityObservation === "not-ready" ? "not-ready" : "unknown",
+    });
+  }
+  return { version: 2, fields, selectedFieldId: fields[0]?.id ?? null, notes };
+}
+
+export function serializeFarmerState(state: FarmerLocalState): string {
   return JSON.stringify(state);
 }

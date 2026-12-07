@@ -6,7 +6,7 @@ import "../../features/farmer-mode/farmer.css";
 
 export const metadata: Metadata = {
   title: "Тариаланч горим",
-  description: "Усалгаа, ургац хураалт, хяруу, талбайн ажлын 7 хоногийн deterministic demo шийдвэрийн туслах.",
+  description: "Талбайн хяруу, шүршлэг, тариалалт, хураалт, усалгааны цаг агаарын зөвлөмж — Open-Meteo урьдчилсан төлөв дээр.",
 };
 
 export default function FarmerPage() {
