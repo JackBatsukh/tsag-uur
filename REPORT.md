@@ -181,3 +181,47 @@ working, used feature unless noted.
 - **Scores.** `/` 95, `/herder` 98, `/farmer` 97, all with CLS 0. These match Phase 4.
 - **Explorer cost.** Without a zone on the map, the explorer only reads a localStorage flag.
 
+## Phase 6 — bad-weather notifications
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| The herder "Мэдэгдэл" placeholder ("backend not configured") | Replaced by the real alert settings. |
+
+### Added
+
+- **`alert-rules.ts`.** All thresholds sit in one documented config, checked against the next 24 h of the Open-Meteo forecast. Each alert is labelled as a model estimate, not an official warning.
+  - **Road:** at least 0.5 cm of snow in an hour or 3 cm in 24 h. Ice: freezing-rain codes, or at least 0.2 mm of liquid rain at −6 to +0.5 °C. Fog: visibility under 1 km or the fog code, for at least 2 h. Dust: CAMS surface dust of 500 µg/m³ or more. Wind: gusts of 15 m/s or more.
+  - **Herder:** blizzard (snow with wind of 10 m/s or gusts of 15 m/s), cold of −35 °C or lower, a 10 °C drop from the same hour the day before, and gusts of 18 m/s or more.
+  - **Farmer:** frost (0 °C or lower, May–September only), the hail codes 96 and 99, heavy rain (10 mm in an hour or 25 mm in 24 h), and gusts of 15 m/s or more.
+- **In-app banner.** It appears in every mode for the saved location or the selected field. It is fixed in place, so it causes no layout shift. It loads only when a location is known and can be dismissed for the session.
+- **`/alerts` page.** The herder "Мэдэгдэл" screen shows the same content.
+  - Up to 3 places, each with its current alerts.
+  - Alert types grouped by audience.
+  - Explicit consent text, then the switch that turns push on or off.
+  - Honest messages for unsupported browsers, iPhones where the app is not added to the home screen, blocked permission, and a server that is not configured.
+- **Push backend.**
+  - **Storage.** Upstash Redis through its REST API, with no SDK. It stores only rounded points, place names, alert types and the push keys, and records expire after 90 days.
+  - **Check.** `POST /api/push/check` is protected by a timing-safe `CRON_SECRET` check. It dedupes each alert once per day, limits each subscription to 4 notifications a day, deletes subscriptions that return 404 or 410, and retries after temporary failures.
+  - **Schedule.** A GitHub Actions workflow runs the check every 15 minutes.
+  - **Service worker.** It handles `push` and `notificationclick`.
+- **PWA.** A manifest and icons generated from the brand mark, plus Apple web-app meta tags. iOS delivers Web Push only to an installed web app (iOS 16.4 and later).
+- **New dependency.** `web-push`, approved, with `@types/web-push`. `npm audit --omit=dev` reports 0 vulnerabilities.
+
+### Tested
+
+- **Unit tests.** 15 new tests: 11 for the rules and 4 for subscription parsing and the message.
+- **Live data.** Scanning a grid of Mongolia found two false alerts, and both rules were tightened:
+  - Road ice fired on −10 °C trace "drizzle".
+  - The cold snap fired on the normal Gobi day–night swing.
+- **End to end against local stand-ins** for Upstash and a push service: subscribe, unauthorized check, send, dedupe on the second run, 410 removal and unsubscribe all worked. The payloads were aes128gcm-encrypted with a VAPID header.
+
+### Not tested
+
+- A real phone receiving a notification. That needs the production keys and services.
+
+### Measured (production, Lighthouse mobile)
+
+- **Scores.** `/` 95, `/herder` 98, `/farmer` 97 (unchanged); `/alerts` 96–97 with accessibility 100. CLS is 0 everywhere.
+

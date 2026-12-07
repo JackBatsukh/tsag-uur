@@ -137,7 +137,18 @@ Task-first mobile home
 
 All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock estimate (`livestock-estimate.ts`) is deterministic: each archived hourly wind, converted from its meteorological “from” direction to downwind flow, moves the centre by a per-species drift (`livestock-species.ts`), and a Gaussian spread that grows with √t gives 50/80/95% rings (semi-axes σ·√(−2 ln(1−p))). The herder’s search radius caps the centre and clips the rings. The result is drawn on the main map as an SVG layer above the weather field, or as a tile-free schematic in Lite Mode. It never applies to people. See `HERDER_MODE_RESEARCH.md` and `HERDER_MODE_2_REPORT.md`.
 
-NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Real neighbour SMS or push delivery needs a delivery backend that is not built yet.
+NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Neighbour SMS delivery is still manual (the user opens their SMS app).
+
+### Weather alerts (Web Push)
+
+- **Rules.** `src/features/alerts/alert-rules.ts` holds every threshold (road, herder and farmer groups) and checks the next 24 h of the Open-Meteo forecast. Surface dust comes from the CAMS air-quality API. The cold-snap rule compares against the same hour a day earlier.
+- **In-app banner.** `/api/alerts` serves the same rules for one point, rounded to about 5 km and cached for 30 min. A fixed banner shows them in every mode, so alerts work without push.
+- **Subscriptions.** `/api/push/subscribe` stores the browser's push endpoint and keys, up to 3 points rounded to about 5 km with a place name, and the chosen alert types in Upstash Redis through its REST API. It is the only server-side user data. A record expires after 90 days unless a visit renews it; turning alerts off deletes it immediately.
+- **Delivery.** GitHub Actions (`.github/workflows/weather-alerts.yml`) calls `POST /api/push/check` every 15 minutes with `CRON_SECRET`. The check:
+  - groups points into multi-location Open-Meteo requests;
+  - sends each alert once per Ulaanbaatar day, and at most 4 notifications a day per subscription;
+  - drops subscriptions that the push service answers with 404 or 410.
+- **Configuration.** Without `VAPID_*` or `UPSTASH_*` set, the subscribe API says "not configured" and only the banner works.
 
 Future provider adapters should expose:
 
