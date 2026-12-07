@@ -9,6 +9,9 @@ import type {
   WeatherLayerId,
   WeatherUserMode,
 } from "@/features/weather-data";
+import { formatMnDateTimeShort } from "@/lib/format-mn";
+
+import type { WeatherDataStatus } from "./explorer-config";
 
 import { CloseIcon, InfoCircleIcon, LiteIcon } from "./explorer-icons";
 
@@ -27,8 +30,8 @@ interface ExplorerSidebarProps {
   readonly onLiteModeChange: (enabled: boolean) => void;
   readonly showWindParticles: boolean;
   readonly onWindParticlesChange: (enabled: boolean) => void;
-  readonly metadata: WeatherMetadata;
-  readonly dataStatus: "loading" | "live" | "fallback";
+  readonly metadata: WeatherMetadata | null;
+  readonly dataStatus: WeatherDataStatus;
 }
 
 export function ExplorerSidebar({
@@ -55,19 +58,6 @@ export function ExplorerSidebar({
         <button type="button" onClick={onClose} aria-label="Цэс хаах">
           <CloseIcon />
         </button>
-      </div>
-
-      <div className="sidebar-primary-action">
-        <Link href="/dashboard#model" onClick={onClose}>
-          <span className="sidebar-primary-action__icon" aria-hidden="true">
-            <InfoCircleIcon />
-          </span>
-          <span>
-            <strong>Өгөгдлийн дэлгэрэнгүй</strong>
-            <small>Эх сурвалж, загвар, шинэчлэгдсэн хугацаа</small>
-          </span>
-          <span className="sidebar-primary-action__arrow" aria-hidden="true">→</span>
-        </Link>
       </div>
 
       <div className="layer-list" role="group" aria-label="Өгөгдлийн давхарга">
@@ -126,7 +116,7 @@ export function ExplorerSidebar({
           <span className="toggle-row__icon toggle-row__icon--wind" aria-hidden="true">≈</span>
           <span>
             <strong>Салхи ба хур тунадасны хөдөлгөөн</strong>
-            <small>{metadata.isSynthetic ? "Synthetic U/V vector" : "GFS 10 м U/V vector"}</small>
+            <small>GFS загвар, 10 м өндөр</small>
           </span>
           <input
             type="checkbox"
@@ -141,10 +131,17 @@ export function ExplorerSidebar({
       <div className="sidebar-data-note" data-live={dataStatus === "live"}>
         <InfoCircleIcon />
         <p>
-          {dataStatus === "live" ? (
-            <><strong>NOAA GFS · Open-Meteo</strong> (CC BY 4.0). Албан ёсны сэрэмжлүүлэг биш.{metadata.sourceUrl ? <> <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">Эх сурвалж</a></> : null}</>
+          {metadata && (dataStatus === "live" || dataStatus === "stale") ? (
+            <>
+              <strong>{dataStatus === "live" ? "NOAA GFS · Open-Meteo" : `Хуучирсан мэдээ · ${formatMnDateTimeShort(metadata.generatedAt, "Asia/Ulaanbaatar")}`}</strong>
+              {dataStatus === "stale" ? "Шинэ мэдээ татагдсангүй. " : null}
+              CC BY 4.0. Албан ёсны сэрэмжлүүлэг биш.
+              {metadata.sourceUrl ? <> <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">Эх сурвалж</a></> : null}
+            </>
+          ) : dataStatus === "loading" ? (
+            <>Цаг агаарын мэдээ ачаалж байна…</>
           ) : (
-            <><strong>Demo өгөгдөл.</strong> Live өгөгдөл түр татагдсангүй; шийдвэрт бүү ашигла.</>
+            <><strong>Мэдээ татагдсангүй.</strong> Сүлжээгээ шалгаад дахин оролдоно уу.</>
           )}
         </p>
       </div>

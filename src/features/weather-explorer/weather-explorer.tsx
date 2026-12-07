@@ -11,7 +11,6 @@ import {
 
 import {
   OpenMeteoWeatherProvider,
-  syntheticWeatherProvider,
   WEATHER_LAYER_DEFINITIONS,
 } from "@/features/weather-data";
 import type {
@@ -19,10 +18,12 @@ import type {
   WeatherGridPayload,
   WeatherCoordinates,
   WeatherLayerId,
+  WeatherTimeStep,
 } from "@/features/weather-data";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 
-import { DEFAULT_DEMO_LOCATION } from "./explorer-config";
+import { DEFAULT_PLACE } from "./explorer-config";
+import type { WeatherDataStatus } from "./explorer-config";
 import { ExplorerHeader } from "./explorer-header";
 import { ExplorerSidebar } from "./explorer-sidebar";
 import { ForecastTimeline } from "./forecast-timeline";
@@ -32,7 +33,63 @@ import { WeatherPointPanel } from "./weather-point-panel";
 
 const LITE_MODE_STORAGE_KEY = "tsag-uur-lite-mode-v2";
 const LITE_MODE_CHANGE_EVENT = "tsag-uur-lite-mode-change";
-type WeatherDataStatus = "loading" | "live" | "fallback";
+const GRID_URL = "/api/weather-grid";
+// The last good grid is kept in the Cache API (not localStorage: ~300 KB of
+// JSON would block the main thread) so a failed refresh can still show real,
+// clearly dated data instead of nothing.
+const GRID_CACHE_NAME = "tsag-uur-weather-grid-v1";
+// A grid fetched longer ago than this is labelled stale even if the server
+// returned it without a warning.
+const STALE_AFTER_MS = 3 * 60 * 60 * 1_000;
+
+type WeatherData =
+  | { readonly status: "loading" }
+  | { readonly status: "error"; readonly message: string }
+  | { readonly status: "live" | "stale"; readonly provider: WeatherDataProvider };
+
+/** Stores the raw grid JSON once the browser is idle, off the first-paint path. */
+function cacheGridWhenIdle(json: string): void {
+  if (!("caches" in window)) return;
+  const write = () => {
+    void caches.open(GRID_CACHE_NAME)
+      .then((cache) => cache.put(GRID_URL, new Response(json, {
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      })))
+      .catch(() => {
+        // Storage full or blocked (private mode): the live grid still works.
+      });
+  };
+  if ("requestIdleCallback" in window) window.requestIdleCallback(write, { timeout: 10_000 });
+  else globalThis.setTimeout(write, 2_000);
+}
+
+async function readCachedGrid(): Promise<WeatherGridPayload | null> {
+  if (!("caches" in window)) return null;
+  try {
+    const cache = await caches.open(GRID_CACHE_NAME);
+    const response = await cache.match(GRID_URL);
+    if (!response) return null;
+    const body = await response.json() as WeatherGridPayload | { readonly error?: string };
+    return "grids" in body ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+function isOlderThanStaleLimit(payload: WeatherGridPayload): boolean {
+  const generatedAt = Date.parse(payload.metadata.generatedAt);
+  return !Number.isFinite(generatedAt) || Date.now() - generatedAt > STALE_AFTER_MS;
+}
+
+/** Index of the time step that is valid now (the latest one not in the future). */
+function currentTimeIndex(timeSteps: readonly WeatherTimeStep[]): number {
+  const now = Date.now();
+  let index = 0;
+  for (let candidate = 0; candidate < timeSteps.length; candidate += 1) {
+    if (Date.parse(timeSteps[candidate]!.validTime) <= now) index = candidate;
+  }
+  return index;
+}
 
 function subscribeToLiteMode(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -55,12 +112,12 @@ function getLiteModeSnapshot(): boolean {
 }
 
 export function WeatherExplorer() {
-  const [provider, setProvider] = useState<WeatherDataProvider>(syntheticWeatherProvider);
-  const [dataStatus, setDataStatus] = useState<WeatherDataStatus>("loading");
+  const [weatherData, setWeatherData] = useState<WeatherData>({ status: "loading" });
+  const [reloadToken, setReloadToken] = useState(0);
   const [activeLayer, setActiveLayer] = useState<WeatherLayerId>("temperature");
   const [activeTimeIndex, setActiveTimeIndex] = useState(0);
   const [selectedCoordinates, setSelectedCoordinates] =
-    useState<WeatherCoordinates>(DEFAULT_DEMO_LOCATION.coordinates);
+    useState<WeatherCoordinates>(DEFAULT_PLACE.coordinates);
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pointPanelOpen, setPointPanelOpen] = useState(true);
@@ -78,43 +135,52 @@ export function WeatherExplorer() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const loadLiveGrid = async () => {
+    const show = (payload: WeatherGridPayload, stale: boolean) => {
+      const liveProvider = new OpenMeteoWeatherProvider(payload);
+      startTransition(() => {
+        setWeatherData({ status: stale ? "stale" : "live", provider: liveProvider });
+        setActiveTimeIndex(currentTimeIndex(liveProvider.timeSteps));
+      });
+    };
+    const loadGrid = async () => {
       try {
-        const response = await fetch("/api/weather-grid", {
-          signal: controller.signal,
-        });
-        const body = await response.json() as WeatherGridPayload | { readonly error?: string };
-        if (!response.ok || !("grids" in body)) {
-          throw new Error("error" in body ? body.error : "Live grid татаж чадсангүй.");
-        }
-        const liveProvider = new OpenMeteoWeatherProvider(body);
-        startTransition(() => {
-          setProvider(liveProvider);
-          setActiveTimeIndex(0);
-          setDataStatus("live");
-        });
-      } catch (error) {
+        const response = await fetch(GRID_URL, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const servedStale = response.headers.has("Warning");
+        const json = await response.text();
+        const body = JSON.parse(json) as WeatherGridPayload | { readonly error?: string };
+        if (!("grids" in body)) throw new Error("Invalid grid payload");
+        show(body, servedStale || isOlderThanStaleLimit(body));
+        if (!servedStale) cacheGridWhenIdle(json);
+      } catch {
         if (controller.signal.aborted) return;
-        setDataStatus("fallback");
-        setMapStatusMessage(
-          error instanceof Error
-            ? `${error.message} Зохиомол demo grid түр ашиглаж байна.`
-            : "Live grid татаж чадсангүй. Зохиомол demo grid түр ашиглаж байна.",
-        );
+        const cached = await readCachedGrid();
+        if (controller.signal.aborted) return;
+        if (cached) {
+          show(cached, true);
+          return;
+        }
+        setWeatherData({
+          status: "error",
+          message: "Цаг агаарын мэдээ татагдсангүй. Сүлжээгээ шалгаад дахин оролдоно уу.",
+        });
       }
     };
-    void loadLiveGrid();
+    void loadGrid();
     return () => controller.abort();
-  }, []);
+  }, [reloadToken]);
 
-  const timeStep = provider.timeSteps[activeTimeIndex] ?? provider.timeSteps[0];
+  const provider = "provider" in weatherData ? weatherData.provider : null;
+  const dataStatus: WeatherDataStatus = weatherData.status;
+  const metadata = provider?.metadata ?? null;
+  const timeStep = provider ? provider.timeSteps[activeTimeIndex] ?? provider.timeSteps[0] : undefined;
   const activeLayerDefinition =
     WEATHER_LAYER_DEFINITIONS.find((layer) => layer.id === activeLayer) ??
     WEATHER_LAYER_DEFINITIONS[0];
   const layerPresentation = MAP_LAYER_PRESENTATION[activeLayer];
   const selectedSample = useMemo(
     () =>
-      timeStep
+      provider && timeStep
         ? provider.sample(
             selectedCoordinates.latitude,
             selectedCoordinates.longitude,
@@ -125,15 +191,16 @@ export function WeatherExplorer() {
   );
 
   useEffect(() => {
-    if (!isPlaying) return;
+    const stepCount = provider?.timeSteps.length ?? 0;
+    if (!isPlaying || stepCount === 0) return;
     const interval = window.setInterval(() => {
       if (document.hidden) return;
       setActiveTimeIndex((current) =>
-        current >= provider.timeSteps.length - 1 ? 0 : current + 1,
+        current >= stepCount - 1 ? 0 : current + 1,
       );
     }, 1_600);
     return () => window.clearInterval(interval);
-  }, [isPlaying, provider.timeSteps.length]);
+  }, [isPlaying, provider]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -157,14 +224,7 @@ export function WeatherExplorer() {
     [],
   );
 
-  if (!timeStep || !activeLayerDefinition) {
-    return (
-      <main className="explorer-fatal-state">
-        <h1>Demo өгөгдлийг эхлүүлж чадсангүй</h1>
-        <p>Weather provider-д цагийн алхам эсвэл давхаргын тодорхойлолт алга.</p>
-      </main>
-    );
-  }
+  if (!activeLayerDefinition) return null;
 
   const resolvedLiteMode = liteMode;
 
@@ -176,12 +236,17 @@ export function WeatherExplorer() {
 
       <ExplorerHeader
         onSelectCoordinates={handleCoordinateSelection}
-        metadata={provider.metadata}
         dataStatus={dataStatus}
+        generatedAt={metadata?.generatedAt ?? null}
       />
 
       <span className="sr-only" data-weather-status={dataStatus} aria-live="polite">
-        {dataStatus === "live" ? "GFS өгөгдөл шинэчлэгдсэн" : dataStatus === "loading" ? "GFS өгөгдөл ачаалж байна" : "Demo fallback ашиглаж байна"}
+        {{
+          live: "Цаг агаарын мэдээ шинэчлэгдлээ",
+          stale: "Шинэ мэдээ татагдсангүй, хуучирсан мэдээг харуулж байна",
+          loading: "Цаг агаарын мэдээ ачаалж байна",
+          error: "Цаг агаарын мэдээ татагдсангүй",
+        }[dataStatus]}
       </span>
 
       <div className="explorer-stage">
@@ -202,12 +267,12 @@ export function WeatherExplorer() {
           onLiteModeChange={updateLiteMode}
           showWindParticles={showWindParticles}
           onWindParticlesChange={setShowWindParticles}
-          metadata={provider.metadata}
+          metadata={metadata}
           dataStatus={dataStatus}
         />
 
         <div className="map-stage">
-          {!liteMode ? (
+          {!liteMode && provider && timeStep ? (
             <DynamicWeatherMap
               provider={provider}
               activeLayer={activeLayer}
@@ -219,14 +284,14 @@ export function WeatherExplorer() {
                 setMapStatusMessage(detail.message ?? "");
               }}
             />
-          ) : (
+          ) : liteMode ? (
             <LiteMap
               sample={selectedSample}
               activeLayer={activeLayerDefinition}
-              metadata={provider.metadata}
+              metadata={metadata}
               onEnableFullMap={() => updateLiteMode(false)}
             />
-          )}
+          ) : null}
 
           {liteMode ? (
             <div
@@ -241,10 +306,10 @@ export function WeatherExplorer() {
               {activeLayerDefinition.labelMn}
             </span>
             <span>·</span>
-            <span>{resolvedLiteMode ? "Lite" : dataStatus === "live" ? "GFS Live" : "Demo"}</span>
+            <span>{resolvedLiteMode ? "Lite" : { live: "GFS", stale: "Хуучирсан", loading: "…", error: "Мэдээгүй" }[dataStatus]}</span>
           </div>
 
-          {!resolvedLiteMode ? (
+          {!resolvedLiteMode && provider ? (
             <div className="layer-legend" aria-label={`${layerPresentation.labelMn} өнгөний тайлбар`}>
               <div className="layer-legend__heading">
                 <strong>{layerPresentation.labelMn}</strong>
@@ -259,26 +324,46 @@ export function WeatherExplorer() {
           ) : null}
 
           <div id="selected-weather-panel" className="point-panel-anchor" tabIndex={-1}>
-            <WeatherPointPanel
-              sample={selectedSample}
-              timeStep={timeStep}
-              metadata={provider.metadata}
-              expanded={pointPanelOpen}
-              onExpandedChange={setPointPanelOpen}
-            />
+            {metadata && timeStep ? (
+              <WeatherPointPanel
+                sample={selectedSample}
+                timeStep={timeStep}
+                metadata={metadata}
+                stale={dataStatus === "stale"}
+                expanded={pointPanelOpen}
+                onExpandedChange={setPointPanelOpen}
+              />
+            ) : (
+              <section className="point-panel point-panel--empty" role="status">
+                {weatherData.status === "error" ? (
+                  <div>
+                    <strong>{weatherData.message}</strong>
+                    <button type="button" className="data-retry" onClick={() => {
+                      setWeatherData({ status: "loading" });
+                      setReloadToken((token) => token + 1);
+                    }}>
+                      Дахин оролдох
+                    </button>
+                  </div>
+                ) : (
+                  <div><strong>Цаг агаарын мэдээ ачаалж байна…</strong></div>
+                )}
+              </section>
+            )}
           </div>
 
-          <ForecastTimeline
-            timeSteps={provider.timeSteps}
-            activeIndex={activeTimeIndex}
-            isPlaying={isPlaying}
-            onActiveIndexChange={(index) => {
-              setActiveTimeIndex(index);
-              setIsPlaying(false);
-            }}
-            onPlayingChange={setIsPlaying}
-            isSynthetic={provider.metadata.isSynthetic}
-          />
+          {provider ? (
+            <ForecastTimeline
+              timeSteps={provider.timeSteps}
+              activeIndex={activeTimeIndex}
+              isPlaying={isPlaying}
+              onActiveIndexChange={(index) => {
+                setActiveTimeIndex(index);
+                setIsPlaying(false);
+              }}
+              onPlayingChange={setIsPlaying}
+            />
+          ) : null}
 
           <MobileBottomNav
             sidebarOpen={sidebarOpen}

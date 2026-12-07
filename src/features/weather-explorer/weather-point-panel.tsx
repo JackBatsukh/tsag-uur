@@ -33,6 +33,8 @@ interface WeatherPointPanelProps {
   readonly sample: WeatherSample | null;
   readonly timeStep: WeatherTimeStep;
   readonly metadata: WeatherMetadata;
+  /** True when the grid is an older real grid, not a fresh fetch. */
+  readonly stale: boolean;
   readonly expanded: boolean;
   readonly onExpandedChange: (expanded: boolean) => void;
 }
@@ -41,6 +43,7 @@ export function WeatherPointPanel({
   sample,
   timeStep,
   metadata,
+  stale,
   expanded,
   onExpandedChange,
 }: WeatherPointPanelProps) {
@@ -64,14 +67,14 @@ export function WeatherPointPanel({
         <div className="point-panel__location">
           <MapPinIcon />
           <div>
-            <p>Сонгосон {metadata.isSynthetic ? "demo" : "forecast"} цэг</p>
+            <p>Сонгосон цэг</p>
             <h2 id="point-panel-title">
               {locationNameForCoordinates(sample.coordinates)}
             </h2>
           </div>
         </div>
         <div className="point-panel__actions">
-          <span className="synthetic-pill" data-live={!metadata.isSynthetic}>{metadata.isSynthetic ? "Synthetic" : "GFS · Open data"}</span>
+          <span className="data-pill" data-live={!stale}>{stale ? "Хуучирсан" : "GFS"}</span>
           <button
             type="button"
             className="point-panel__collapse"

@@ -2,25 +2,40 @@ import { useId, useState } from "react";
 import Link from "next/link";
 
 import { BrandMark } from "@/components/icons";
-import type { WeatherCoordinates, WeatherMetadata } from "@/features/weather-data";
+import type { WeatherCoordinates } from "@/features/weather-data";
+import { formatMnTime } from "@/lib/format-mn";
 
-import {
-  DEMO_LOCATIONS,
-  findDemoLocation,
-} from "./explorer-config";
+import { findKnownPlace, KNOWN_PLACES } from "./explorer-config";
+import type { WeatherDataStatus } from "./explorer-config";
 import { SearchIcon } from "./explorer-icons";
 
 interface ExplorerHeaderProps {
   readonly onSelectCoordinates: (coordinates: WeatherCoordinates) => void;
-  readonly metadata: WeatherMetadata;
-  readonly dataStatus: "loading" | "live" | "fallback";
+  readonly dataStatus: WeatherDataStatus;
+  /** ISO time the shown grid was fetched; null while nothing is loaded. */
+  readonly generatedAt: string | null;
+}
+
+function statusText(status: WeatherDataStatus, generatedAt: string | null) {
+  const time = generatedAt ? formatMnTime(generatedAt, "Asia/Ulaanbaatar") : "";
+  switch (status) {
+    case "live":
+      return { long: "NOAA GFS · Open-Meteo", short: "GFS", title: `Шинэчилсэн ${time}` };
+    case "stale":
+      return { long: `Хуучирсан · ${time}`, short: time, title: `Шинэ мэдээ татагдсангүй. ${time}-д татсан мэдээг харуулж байна.` };
+    case "loading":
+      return { long: "Ачаалж байна", short: "…", title: "Цаг агаарын мэдээ ачаалж байна" };
+    case "error":
+      return { long: "Мэдээ алга", short: "—", title: "Цаг агаарын мэдээ татагдсангүй" };
+  }
 }
 
 export function ExplorerHeader({
   onSelectCoordinates,
-  metadata,
   dataStatus,
+  generatedAt,
 }: ExplorerHeaderProps) {
+  const status = statusText(dataStatus, generatedAt);
   const listId = useId();
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
@@ -42,18 +57,18 @@ export function ExplorerHeader({
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          const location = findDemoLocation(query);
+          const location = findKnownPlace(query);
           if (!location) {
             setMessage("Жагсаалтад байгаа хотын нэрээс сонгоно уу.");
             return;
           }
           onSelectCoordinates(location.coordinates);
-          setMessage(`${location.name} demo цэгийг сонголоо.`);
+          setMessage(`${location.name} сонгогдлоо.`);
         }}
       >
         <SearchIcon />
         <label className="sr-only" htmlFor="location-search-input">
-          Demo байршил хайх
+          Байршил хайх
         </label>
         <input
           id="location-search-input"
@@ -64,7 +79,7 @@ export function ExplorerHeader({
           autoComplete="off"
         />
         <datalist id={listId}>
-          {DEMO_LOCATIONS.map((location) => (
+          {KNOWN_PLACES.map((location) => (
             <option key={location.id} value={location.name}>
               {location.administrativeArea}
             </option>
@@ -79,11 +94,11 @@ export function ExplorerHeader({
       <div
         className="dataset-status"
         data-live={dataStatus === "live"}
-        title={dataStatus === "live" ? metadata.source : "Live forecast ачаалж байна эсвэл түр тасарсан"}
+        title={status.title}
       >
         <span aria-hidden="true" />
-        <span className="dataset-status__long">{dataStatus === "live" ? "NOAA GFS · Open data" : dataStatus === "loading" ? "Forecast loading" : "Demo fallback"}</span>
-        <span className="dataset-status__short">{dataStatus === "live" ? "GFS" : dataStatus === "loading" ? "…" : "Demo"}</span>
+        <span className="dataset-status__long">{status.long}</span>
+        <span className="dataset-status__short">{status.short}</span>
       </div>
 
     </header>

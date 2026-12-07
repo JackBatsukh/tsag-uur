@@ -10,7 +10,8 @@ interface LiteMapProps {
   readonly sample: WeatherSample | null;
   readonly activeLayer: WeatherLayerDefinition;
   readonly initializing?: boolean;
-  readonly metadata: WeatherMetadata;
+  /** null while the first real grid is loading or failed to load. */
+  readonly metadata: WeatherMetadata | null;
   readonly onEnableFullMap: () => void;
 }
 
@@ -56,7 +57,9 @@ export function LiteMap({
           MapLibre, OpenStreetMap tile болон wind animation ачаалаагүй. Текстэн цаг агаарын мэдээлэл хэвийн ажиллана.
         </p>
         <p className="lite-map__freshness">
-          Шинэчилсэн: <time dateTime={metadata.generatedAt}>{formatUlaanbaatarTimestamp(metadata.generatedAt)}</time>
+          {metadata ? (
+            <>Шинэчилсэн: <time dateTime={metadata.generatedAt}>{formatUlaanbaatarTimestamp(metadata.generatedAt)}</time></>
+          ) : "Цаг агаарын мэдээ ачаалж байна…"}
           {sample ? (
             <> · Хүчинтэй: <time dateTime={sample.validTime}>{formatUlaanbaatarTimestamp(sample.validTime)}</time></>
           ) : null} ULAT
@@ -66,7 +69,7 @@ export function LiteMap({
             <MapPinIcon />
             <span>
               {sample.coordinates.latitude.toFixed(3)}° N, {sample.coordinates.longitude.toFixed(3)}° E
-              <small>{activeLayer.labelMn} · {metadata.isSynthetic ? "demo" : "GFS"}</small>
+              <small>{activeLayer.labelMn} · GFS</small>
             </span>
           </div>
         ) : null}

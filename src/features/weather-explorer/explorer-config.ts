@@ -1,13 +1,25 @@
 import type { WeatherCoordinates } from "@/features/weather-data";
 
-export interface DemoLocation {
+/**
+ * live: fresh grid from /api/weather-grid. stale: the server or the browser
+ * cache served an older real grid (shown with its fetch time). There is no
+ * synthetic fallback: with no real grid the explorer says so.
+ */
+export type WeatherDataStatus = "loading" | "live" | "stale" | "error";
+
+/**
+ * Aimag centres and major cities used by the location search until the
+ * shared place gazetteer (Phase 2) replaces this list. Coordinates are the
+ * real town centres.
+ */
+export interface KnownPlace {
   readonly id: string;
   readonly name: string;
   readonly administrativeArea: string;
   readonly coordinates: WeatherCoordinates;
 }
 
-export const DEMO_LOCATIONS: readonly DemoLocation[] = [
+export const KNOWN_PLACES: readonly KnownPlace[] = [
   {
     id: "ulaanbaatar",
     name: "Улаанбаатар",
@@ -52,11 +64,11 @@ export const DEMO_LOCATIONS: readonly DemoLocation[] = [
   },
 ] as const;
 
-export const DEFAULT_DEMO_LOCATION = DEMO_LOCATIONS[0];
+export const DEFAULT_PLACE = KNOWN_PLACES[0];
 
-export function findDemoLocation(query: string): DemoLocation | undefined {
+export function findKnownPlace(query: string): KnownPlace | undefined {
   const normalized = query.trim().toLocaleLowerCase("mn-MN");
-  return DEMO_LOCATIONS.find(
+  return KNOWN_PLACES.find(
     (location) =>
       location.name.toLocaleLowerCase("mn-MN") === normalized ||
       location.administrativeArea.toLocaleLowerCase("mn-MN") === normalized,
@@ -66,7 +78,7 @@ export function findDemoLocation(query: string): DemoLocation | undefined {
 export function locationNameForCoordinates(
   coordinates: WeatherCoordinates,
 ): string {
-  const match = DEMO_LOCATIONS.find((location) => {
+  const match = KNOWN_PLACES.find((location) => {
     const latitudeDistance = Math.abs(
       location.coordinates.latitude - coordinates.latitude,
     );
@@ -75,5 +87,5 @@ export function locationNameForCoordinates(
     );
     return latitudeDistance < 0.03 && longitudeDistance < 0.03;
   });
-  return match?.name ?? "Сонгосон demo цэг";
+  return match?.name ?? "Сонгосон цэг";
 }
