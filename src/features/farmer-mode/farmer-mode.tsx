@@ -229,7 +229,6 @@ export function FarmerMode() {
           <Link href="/">Цаг агаар</Link>
           <Link href="/herder">Малчин</Link>
           <Link href="/farmer" aria-current="page">Тариаланч</Link>
-          <Link href="/dashboard">Текстэн самбар</Link>
         </nav>
         <label className="farmer-lite-toggle">
           <span>Lite</span>
