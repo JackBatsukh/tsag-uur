@@ -62,3 +62,38 @@ working, used feature unless noted.
   - SOS: adds the nearest-place name next to the full-precision coordinates and stores nothing.
   - Livestock: map clicks are named too.
 - No external geocoding service; no new dependency.
+
+## Phase 3 — one shell, Mongolian copy, accessibility
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| Three separate headers (explorer brand bar, herder green header with "Ерөнхий зураг", farmer nav + "Lite" checkbox) | Replaced by one shared `AppBar`. |
+| Explorer sidebar "Хэрэглэгчийн горим" grid, `WEATHER_MODE_DEFINITIONS` / `WeatherUserMode` | The mode switcher now lives in the top bar. |
+| Herder bottom-nav "Газрын зураг" link | It duplicated "Иргэн" in the switcher. Replaced by **SOS**, so help is one tap away on every herder screen. |
+| Herder report "Хяналтын төлөв" list (Draft / Submitted / Verified …) | It described a moderation workflow that does not exist. |
+| Lite map "Low-bandwidth view" eyebrow and the MapLibre/tile wording | English and technical. |
+| Old header and coordinate CSS | Dead. |
+
+### Changed
+
+- **`src/components/app-bar.tsx`**: the same top bar in all modes.
+  - It contains the brand, the Иргэн / Малчин / Тариаланч switcher and the mode's own tools: search on Иргэн, the offline notice on Малчин, the Хөнгөн горим switch on Тариаланч.
+  - Links to other modes are not prefetched.
+- **375 px explorer, Lite Mode.** The panels no longer float over the text.
+  - The page is one scrolling column: the static notice first, then the point panel, then the timeline.
+  - This order keeps CLS at 0.
+- **375 px explorer, full map.** The legend and map controls sit above the taller timeline.
+- **Herder.** The page bottom clears the fixed nav.
+- **Copy.**
+  - "Lite Mode" → "Хөнгөн горим".
+  - The English labels Provider, Grid, ULAT, live, backend, moderation, Browser push, MapLibre, WebGL and Best Match were replaced with Mongolian. Source names stay as proper nouns.
+- **Text size.** Every font size below 12 px was raised to 12 px: 31 in the explorer, 26 in herder, 48 in farmer, plus the MapLibre scale and attribution.
+- **Touch targets.** Controls were raised to 44 px: the point-panel collapse, timeline buttons and slider, sidebar close, search buttons, the metadata `<details>`, SOS offline help and the skip link.
+
+### Measured (production, Lighthouse mobile)
+
+- **`/`:** performance 95–96, accessibility 100, CLS 0.
+- **`/herder`:** performance 98, accessibility 100.
+- **`/farmer`:** accessibility 93. The remaining contrast and target issues are in the demo body that Phase 4 replaces.
