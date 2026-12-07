@@ -12,12 +12,14 @@ import "./weather-map.css";
 
 import type { WeatherGrid, WeatherLayerId } from "@/features/weather-data";
 
+import { AreaOverlayRenderer } from "./area-overlay";
 import { createBasemapStyle } from "./basemap-config";
 import {
   WeatherOverlayRenderer,
   WindParticleRenderer,
 } from "./canvas-weather-layer";
 import type {
+  MapAreaOverlay,
   MapEngineStatus,
   MapStatusDetail,
   WeatherMapProps,
@@ -31,6 +33,31 @@ function trailToneForLayer(layer: WeatherLayerId): "light" | "dark" {
 }
 const INITIAL_ZOOM = 4.1;
 
+/**
+ * Draws the overlay and, when it is new, frames it clear of the floating
+ * panels (point panel on top / left, timeline and nav at the bottom).
+ */
+function applyAreaOverlay(
+  map: MapLibreMap,
+  renderer: AreaOverlayRenderer,
+  overlay: MapAreaOverlay | null,
+  framedKey: { current: string | null },
+): void {
+  renderer.setData(overlay);
+  if (!overlay || overlay.key === framedKey.current) return;
+  framedKey.current = overlay.key;
+  const bounds = renderer.bounds();
+  if (!bounds) return;
+  const phone = map.getContainer().clientWidth < 896;
+  map.fitBounds(bounds, {
+    padding: phone
+      ? { top: 110, bottom: 340, left: 30, right: 30 }
+      : { top: 70, bottom: 150, left: 320, right: 340 },
+    maxZoom: 10,
+    duration: 600,
+  });
+}
+
 export function WeatherMap({
   provider,
   activeLayer,
@@ -41,10 +68,15 @@ export function WeatherMap({
   showWindParticles = true,
   className,
   onMapStatusChange,
+  areaOverlay = null,
 }: WeatherMapProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<HTMLCanvasElement>(null);
+  const areaSvgRef = useRef<SVGSVGElement>(null);
+  const areaRendererRef = useRef<AreaOverlayRenderer | null>(null);
+  const areaOverlayRef = useRef<MapAreaOverlay | null>(areaOverlay);
+  const framedAreaKeyRef = useRef<string | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<MapLibreMarker | null>(null);
   const overlayRendererRef = useRef<WeatherOverlayRenderer | null>(null);
@@ -126,6 +158,9 @@ export function WeatherMap({
           map,
           overlayRef.current,
         );
+        if (areaSvgRef.current) {
+          areaRendererRef.current = new AreaOverlayRenderer(map, areaSvgRef.current);
+        }
         map.touchZoomRotate.disableRotation();
         map.addControl(
           new maplibre.NavigationControl({
@@ -156,6 +191,9 @@ export function WeatherMap({
           if (disposed || !particlesRef.current) return;
           scheduleOverlay();
           publishStatus({ status: "ready" });
+          if (areaRendererRef.current && areaOverlayRef.current) {
+            applyAreaOverlay(map, areaRendererRef.current, areaOverlayRef.current, framedAreaKeyRef);
+          }
 
           const initializeWind = () => {
             windIdleHandle = null;
@@ -199,6 +237,7 @@ export function WeatherMap({
             overlayRendererRef.current?.followMap();
             windRendererRef.current?.followMap();
           });
+          areaRendererRef.current?.schedule();
         });
         map.on("moveend", () => {
           if (followFrame !== null) {
@@ -211,6 +250,7 @@ export function WeatherMap({
         });
         map.on("resize", () => {
           scheduleOverlay();
+          areaRendererRef.current?.schedule();
           windRendererRef.current?.resize();
         });
         map.on("click", (event) => {
@@ -310,12 +350,23 @@ export function WeatherMap({
       windRendererRef.current = null;
       overlayRendererRef.current?.dispose();
       overlayRendererRef.current = null;
+      areaRendererRef.current?.dispose();
+      areaRendererRef.current = null;
+      framedAreaKeyRef.current = null;
       markerRef.current?.remove();
       markerRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
     };
   }, [liteMode]);
+
+  useEffect(() => {
+    areaOverlayRef.current = areaOverlay;
+    const map = mapRef.current;
+    if (map && areaRendererRef.current && map.loaded()) {
+      applyAreaOverlay(map, areaRendererRef.current, areaOverlay, framedAreaKeyRef);
+    }
+  }, [areaOverlay]);
 
   useEffect(() => {
     activeLayerRef.current = activeLayer;
@@ -382,6 +433,7 @@ export function WeatherMap({
       <div ref={hostRef} className="weather-map__basemap" />
       <canvas ref={overlayRef} className="weather-map__overlay" aria-hidden="true" />
       <canvas ref={particlesRef} className="weather-map__particles" aria-hidden="true" />
+      <svg ref={areaSvgRef} className="weather-map__area" aria-hidden="true" />
 
       {status !== "ready" ? (
         <div className={`map-state map-state--${status}`} role="status" aria-label={status === "loading" ? "Газрын зураг ачаалж байна" : undefined}>

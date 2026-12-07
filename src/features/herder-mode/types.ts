@@ -66,7 +66,18 @@ export interface MissingLivestockDraft {
   /** Nearest-place name for the coordinates; empty = resolve on display. */
   readonly lastSeenPlaceLabel?: string;
   readonly observedDirectionDegrees: string;
+  /** Search radius in km; empty = the species default. */
   readonly maxSearchKm: string;
+  /** Earlier sightings, oldest first; the current one is lastSeen*. */
+  readonly previousSightings?: readonly LivestockSighting[];
+}
+
+export interface LivestockSighting {
+  /** datetime-local value, as typed by the herder. */
+  readonly time: string;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly label: string;
 }
 
 export interface LivestockWeatherAnalysis {

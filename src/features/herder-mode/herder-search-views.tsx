@@ -1,20 +1,35 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
-import { labelForPoint, LocationPicker } from "@/features/location/location-picker";
+import { LocationPicker } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 
-import { DynamicLivestockSearchMap } from "./dynamic-livestock-search-map";
-import { compassLabelMn, simulateLivestockProbability } from "./livestock-probability";
+import { estimateLivestockArea } from "./livestock-estimate";
+import { setLivestockOnMap } from "./livestock-map-flag";
+import {
+  LIVESTOCK_ASSUMPTIONS_MN,
+  LivestockLegend,
+  LivestockSchematic,
+  estimateHeadline,
+} from "./livestock-schematic";
+import { LIVESTOCK_SPECIES, MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
+import {
+  fetchLivestockWeather,
+  lastSeenPoint,
+  radiusKm,
+  saveLivestockDraft,
+  useLivestockDraft,
+  useLivestockWeather,
+  weatherKey,
+} from "./livestock-store";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import { buildLivestockMessage, manualSmsHref, validateLivestockShare, validateMissingPersonDraft } from "./safety";
-import type { HerderCoordinates, HerderView, LivestockSearchPayload, MissingLivestockDraft, MissingPersonDraft } from "./types";
+import type { HerderView, MissingLivestockDraft, MissingPersonDraft } from "./types";
 
-const LIVESTOCK_KEY = "tsag-uur-herder-v2-livestock";
 const PERSON_KEY = "tsag-uur-herder-v2-person";
-const EMPTY_LIVESTOCK: MissingLivestockDraft = { species: "Хонь", count: "", lastSeenTime: "", lastSeenPlace: "", directionNote: "", lastSeenLatitude: "", lastSeenLongitude: "", observedDirectionDegrees: "", maxSearchKm: "15" };
 const EMPTY_PERSON: MissingPersonDraft = { identifyingDescription: "", lastKnownPlace: "", lastSeenTime: "", weatherNote: "", coordinatorContact: "", authorizationConfirmed: false, vulnerablePerson: false };
 
 function restore<Value>(key: string, fallback: Value): Value {
@@ -22,16 +37,10 @@ function restore<Value>(key: string, fallback: Value): Value {
   catch { return fallback; }
 }
 
-function validCoordinatePair(latitude: number, longitude: number): boolean {
-  return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
-    && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
-}
-
-async function requestHistory(draft: MissingLivestockDraft): Promise<LivestockSearchPayload> {
-  const response = await fetch(`/api/livestock-search?lat=${Number(draft.lastSeenLatitude)}&lon=${Number(draft.lastSeenLongitude)}&lastSeen=${encodeURIComponent(new Date(draft.lastSeenTime).toISOString())}`, { cache: "no-store" });
-  const body = await response.json() as LivestockSearchPayload | { readonly error?: string };
-  if (!response.ok || !("analysis" in body)) throw new Error("error" in body ? body.error : "Архив татаж чадсангүй.");
-  return body;
+/** Current local time as a datetime-local value. */
+function nowLocalInput(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 const DIRECTION_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
@@ -46,100 +55,112 @@ const DIRECTION_OPTIONS: readonly { readonly value: string; readonly label: stri
   { value: "315", label: "Баруун хойд" },
 ];
 
-/** Draft fields that change the weather archive request; others only re-run the local model. */
-const ARCHIVE_FIELDS: readonly (keyof MissingLivestockDraft)[] = ["lastSeenLatitude", "lastSeenLongitude", "lastSeenTime"];
-
 function LivestockView({ contacts, onBack }: { readonly contacts: string; readonly onBack: () => void }) {
-  const [draft, setDraft] = useState<MissingLivestockDraft>(EMPTY_LIVESTOCK);
+  const draft = useLivestockDraft();
+  const weather = useLivestockWeather();
   const [preview, setPreview] = useState(false);
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [status, setStatus] = useState("");
-  const [search, setSearch] = useState<LivestockSearchPayload | null>(null);
   const [searching, setSearching] = useState(false);
-  useEffect(() => { const timer = window.setTimeout(() => setDraft(restore(LIVESTOCK_KEY, EMPTY_LIVESTOCK)), 0); return () => window.clearTimeout(timer); }, []);
   const trustedCount = contacts.split(/[,\n]/).filter((value) => value.trim()).length;
   const message = useMemo(() => buildLivestockMessage(draft), [draft]);
-  // Species, heading and distance only re-run the local simulation (~30 ms).
-  const probability = useMemo(() => search ? simulateLivestockProbability({
-    origin: search.location,
-    hours: search.hourly,
-    species: draft.species,
-    maxSearchKm: Number(draft.maxSearchKm),
-    observedDirectionDegrees: draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null,
-  }) : null, [draft.maxSearchKm, draft.observedDirectionDegrees, draft.species, search]);
+  const species = speciesByLabel(draft.species);
+  const radius = radiusKm(draft);
+  const previousSightings = draft.previousSightings ?? [];
+  const origin = lastSeenPoint(draft);
+  const currentKey = weatherKey(draft);
+  const observedBearing = draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null;
+  // Analytic and instant: species, heading and radius re-run it locally.
+  // `currentKey` pins the sighting point and time the weather belongs to.
+  const estimate = useMemo(() => {
+    if (!weather || weather.key !== currentKey) return null;
+    const [latitude, longitude] = weather.key.split(",").map(Number);
+    return estimateLivestockArea({
+      origin: { latitude: latitude ?? Number.NaN, longitude: longitude ?? Number.NaN },
+      hours: weather.hours,
+      speciesLabel: draft.species,
+      radiusKm: radius,
+      observedBearingDegrees: observedBearing,
+    });
+  }, [currentKey, draft.species, observedBearing, radius, weather]);
 
-  const persist = (next: MissingLivestockDraft) => {
-    try { window.localStorage.setItem(LIVESTOCK_KEY, JSON.stringify(next)); }
-    catch { setStatus("Нооргийг энэ төхөөрөмжид хадгалж чадсангүй."); }
-  };
-  const update = <Key extends keyof MissingLivestockDraft>(key: Key, value: MissingLivestockDraft[Key]) => {
-    const next = { ...draft, [key]: value };
-    setDraft(next);
+  const save = (next: MissingLivestockDraft) => {
+    if (!saveLivestockDraft(next)) setStatus("Нооргийг энэ төхөөрөмжид хадгалж чадсангүй.");
     setPreview(false);
-    if (ARCHIVE_FIELDS.includes(key)) setSearch(null);
-    persist(next);
   };
-  const analyze = async (target: MissingLivestockDraft = draft) => {
-    const latitude = Number(target.lastSeenLatitude);
-    const longitude = Number(target.lastSeenLongitude);
-    if (!target.lastSeenLatitude.trim() || !target.lastSeenLongitude.trim() || !validCoordinatePair(latitude, longitude)) {
-      setStatus("Сүүлд харсан газраа сонгоно уу: «Миний байршил», газрын нэр эсвэл газрын зураг.");
+  const update = <Key extends keyof MissingLivestockDraft>(key: Key, value: MissingLivestockDraft[Key]) => save({ ...draft, [key]: value });
+
+  const analyze = async () => {
+    if (!lastSeenPoint(draft)) {
+      setStatus("Сүүлд харсан газраа сонгоно уу: «Миний байршил» эсвэл газрын нэр.");
       return;
     }
-    if (!Number.isFinite(Date.parse(target.lastSeenTime))) { setStatus("Сүүлд харсан огноо, цагаа оруулна уу."); return; }
+    const time = Date.parse(draft.lastSeenTime);
+    if (!Number.isFinite(time)) { setStatus("Сүүлд харсан огноо, цагаа оруулна уу."); return; }
+    const previous = previousSightings[previousSightings.length - 1];
+    if (previous && time <= Date.parse(previous.time)) {
+      setStatus("Шинэ мэдээний цаг өмнөх мэдээнээс хойш байх ёстой.");
+      return;
+    }
     setSearching(true); setStatus("");
-    try { setSearch(await requestHistory(target)); }
-    catch (reason) { setStatus(reason instanceof Error ? reason.message : "Архив татаж чадсангүй."); }
+    try { await fetchLivestockWeather(draft); }
+    catch (reason) { setStatus(reason instanceof Error ? reason.message : "Цаг агаарын архив татаж чадсангүй."); }
     finally { setSearching(false); }
   };
-  const lastSeen: PickedLocation | null = useMemo(() => {
-    const latitude = Number(draft.lastSeenLatitude);
-    const longitude = Number(draft.lastSeenLongitude);
-    if (!draft.lastSeenLatitude.trim() || !validCoordinatePair(latitude, longitude)) return null;
-    return { latitude, longitude, label: draft.lastSeenPlaceLabel ?? "", source: "map" };
-  }, [draft.lastSeenLatitude, draft.lastSeenLongitude, draft.lastSeenPlaceLabel]);
+
+  const lastSeen: PickedLocation | null = origin
+    ? { ...origin, label: draft.lastSeenPlaceLabel ?? "", source: "map" }
+    : null;
   const changeLastSeen = (value: PickedLocation | null) => {
-    const next = {
+    save({
       ...draft,
       lastSeenLatitude: value ? value.latitude.toFixed(5) : "",
       lastSeenLongitude: value ? value.longitude.toFixed(5) : "",
       lastSeenPlaceLabel: value?.label ?? "",
-    };
-    setDraft(next); setSearch(null); setPreview(false); persist(next); setStatus("");
+    });
+    setStatus("");
   };
-  const moveLastSeen = (point: HerderCoordinates) => {
-    const next = { ...draft, lastSeenLatitude: point.latitude.toFixed(5), lastSeenLongitude: point.longitude.toFixed(5), lastSeenPlaceLabel: "" };
-    setDraft(next); persist(next);
-    // Name the new point for the message once the place list answers.
-    void labelForPoint(point).then((label) => setDraft((current) => {
-      if (current.lastSeenLatitude !== next.lastSeenLatitude || current.lastSeenLongitude !== next.lastSeenLongitude) return current;
-      const named = { ...current, lastSeenPlaceLabel: label };
-      persist(named);
-      return named;
-    }));
-    void analyze(next);
+
+  // A newer sighting becomes the origin; the old one stays on the map.
+  const addSighting = () => {
+    if (!origin || !Number.isFinite(Date.parse(draft.lastSeenTime))) return;
+    save({
+      ...draft,
+      previousSightings: [...previousSightings, {
+        time: draft.lastSeenTime,
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        label: draft.lastSeenPlaceLabel ?? "",
+      }].slice(-5),
+      lastSeenTime: nowLocalInput(),
+      lastSeenLatitude: "",
+      lastSeenLongitude: "",
+      lastSeenPlaceLabel: "",
+      observedDirectionDegrees: "",
+    });
+    setStatus("Шинээр харсан газар, цагаа оруулаад дахин тооцоолно уу.");
   };
+  const clearSightings = () => { save({ ...draft, previousSightings: [] }); setStatus("Өмнөх мэдээг арилгалаа."); };
+
   const prepare = () => { const nextErrors = validateLivestockShare(draft, trustedCount); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
   const copyMessage = () => {
     void navigator.clipboard.writeText(message)
       .then(() => setStatus("Мессеж хуулсан. Хүргэлт баталгаажаагүй."))
       .catch(() => setStatus("Автоматаар хуулж чадсангүй. Текстийг гараар хуулна уу."));
   };
-  const core = probability?.contours[0];
-  const wide = probability?.contours[1];
-  const formatArea = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)} км²`;
 
   return <>
     <ScreenHeading title="Алга болсон мал" description="Хаана байж болохыг тооцож, итгэлтэй хүмүүстээ мэдэгдэнэ." onBack={onBack} />
     <section className="form-card">
+      {previousSightings.length ? <p className="sighting-note">Өмнө {previousSightings.length} удаа харсан. Тооцоо хамгийн сүүлийн мэдээнээс эхэлнэ. <button type="button" className="text-button" onClick={clearSightings}>Өмнөх мэдээг арилгах</button></p> : null}
       <div className="form-grid">
-        <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}><option>Хонь</option><option>Ямаа</option><option>Адуу</option><option>Үхэр</option><option>Сарлаг</option><option>Тэмээ</option></select></label>
+        <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}>{LIVESTOCK_SPECIES.map((item) => <option key={item.id}>{item.labelMn}</option>)}</select></label>
         <label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
-        <label><span>Сүүлд харсан цаг</span><input type="datetime-local" value={draft.lastSeenTime} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
+        <label><span>{previousSightings.length ? "Шинээр харсан цаг" : "Сүүлд харсан цаг"}</span><input type="datetime-local" value={draft.lastSeenTime} max={nowLocalInput()} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
         <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-        <div className="wide"><LocationPicker label="Сүүлд харсан газар" value={lastSeen} onChange={changeLastSeen} hint={search ? "Газрын зураг дээр дарж засаж болно." : undefined} /></div>
-        <label><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
-        <label><span>Хайх дээд зай (км)</span><input inputMode="numeric" min="1" max="100" type="number" value={draft.maxSearchKm} onChange={(event) => update("maxSearchKm", event.target.value)} /></label>
+        <div className="wide"><LocationPicker label={previousSightings.length ? "Шинээр харсан газар" : "Сүүлд харсан газар"} value={lastSeen} onChange={changeLastSeen} hint="Үндсэн газрын зураг дээр дарж ч засаж болно." /></div>
+        <label className="wide"><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
+        <label className="range-field wide"><span>Хайх дээд зай: <strong>{radius} км</strong></span><input type="range" min={MIN_RADIUS_KM} max={MAX_RADIUS_KM} step="1" value={radius} onChange={(event) => update("maxSearchKm", event.target.value)} aria-valuetext={`${radius} километр`} /><small>{species.labelMn}-нд санал болгох: {species.defaultRadiusKm} км{draft.maxSearchKm ? <> · <button type="button" className="text-button" onClick={() => update("maxSearchKm", "")}>Буцаах</button></> : null}</small></label>
         <label className="wide"><span>Зүс, им, онцлог</span><textarea rows={2} value={draft.directionNote} onChange={(event) => update("directionNote", event.target.value)} placeholder="Улаан будагтай, хар толгойтой..." /></label>
       </div>
       <div className="button-row">
@@ -150,20 +171,32 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       {status ? <p className="action-status" role="status">{status}</p> : null}
     </section>
 
-    {search && probability && core && wide ? <section className="analysis-card probability-card" aria-labelledby="probability-title">
+    {estimate ? <section className="analysis-card probability-card" aria-labelledby="probability-title">
       <div className="probability-card__head">
         <DataBadge kind="forecast">Тооцоолсон таамаглал</DataBadge>
-        <h2 id="probability-title">Хамгийн магадлалтай: <strong>{probability.peak.distanceKm < 0.5 ? "сүүлд харсан газрын ойролцоо" : `${probability.peak.distanceKm.toFixed(1)} км, ${compassLabelMn(probability.peak.bearingDegrees)} зүгт`}</strong></h2>
+        <h2 id="probability-title">Хамгийн магадлалтай: <strong>{estimateHeadline(estimate)}</strong></h2>
       </div>
-      <DynamicLivestockSearchMap location={search.location} result={probability} onSelectLocation={moveLastSeen} />
+      <div className="probability-card__visual">
+        <LivestockSchematic estimate={estimate} previousSightings={previousSightings} />
+        <LivestockLegend estimate={estimate} hasPrevious={previousSightings.length > 0} />
+      </div>
+      <div className="button-row">
+        <Link className="primary-button" href="/" prefetch={false} onClick={() => setLivestockOnMap(true)}><SpriteIcon name="location" />Үндсэн газрын зураг дээр харах</Link>
+        <button className="secondary-button" type="button" onClick={addSighting}>Дахин харсан бол нэмэх</button>
+      </div>
       <dl>
-        <div><dt>50% магадлалтай бүс</dt><dd>{formatArea(core.areaKm2)}</dd></div>
-        <div><dt>80% магадлалтай бүс</dt><dd>{formatArea(wide.areaKm2)}</dd></div>
-        <div><dt>Өнгөрсөн хугацаа</dt><dd>{probability.hoursSimulated} цаг{probability.stormHours ? ` · ${probability.stormHours} шуургатай` : ""}</dd></div>
-        <div><dt>Хамгийн хүчтэй салхи</dt><dd>{search.analysis.strongestWindMps.toFixed(1)} м/с</dd></div>
-        <div><dt>Цас · тунадас</dt><dd>{search.analysis.totalSnowfallCm.toFixed(1)} см · {search.analysis.totalPrecipitationMm.toFixed(1)} мм</dd></div>
+        <div><dt>Өнгөрсөн хугацаа</dt><dd>{estimate.hours} цаг</dd></div>
+        <div><dt>Салхинд туугдсан</dt><dd>{estimate.driftHours ? `${estimate.driftHours} цаг · ~${estimate.windDriftKm} км` : "Үгүй"}</dd></div>
+        <div><dt>Хамгийн хүчтэй салхи</dt><dd>{estimate.strongestWindMps} м/с</dd></div>
+        <div><dt>Цас</dt><dd>{estimate.snowfallCm} см</dd></div>
       </dl>
-      <p className="probability-card__note">Өнгөрсөн цагийн салхи, цас болон малын төрлөөр мал хэрхэн явж болохыг 1500 удаа загварчилсан. Газрын бартаа, ус, хашаа тооцоогүй тул мөр, нутгийн мэдлэгээ давуу гэж үзээрэй. Газрын зураг дээр дарж сүүлд харсан цэгийг засна.</p>
+      {estimate.limitedByRadius ? <p className="probability-card__note">Тооцоолсон бүс таны {estimate.limit.radiusKm} км хязгаараас давсан тул хязгаараар таслав. Мал үүнээс цааш явсан байж болно.</p> : null}
+      <details className="probability-card__details">
+        <summary>Яаж тооцсон, юуг шалгах вэ</summary>
+        <p>Сүүлд харсан цагаас хойших цаг бүрийн салхи, цасыг (Open-Meteo загвар) ашиглан {species.labelMn} салхи {species.driftStartWindMps} м/с-ээс хүчтэй үед салхины уруу туугдана гэж тооцсон. Тархалт нь хугацааны квадрат язгуураар өснө. Санамсаргүй тоо ашиглаагүй: ижил өгөгдөл үргэлж ижил хариу өгнө.</p>
+        <p className="advice-unknowns-title">Өөрөө шалгах зүйлс:</p>
+        <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
+      </details>
     </section> : null}
 
     {preview ? <section className="preview-card">

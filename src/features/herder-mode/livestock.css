@@ -1,0 +1,221 @@
+/* Missing-livestock estimate: schematic, legend and map overlay colours. */
+.livestock-schematic {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid #d5ded8;
+  border-radius: 0.8rem;
+}
+
+.livestock-schematic__bg { fill: #f3f6f2; }
+
+.livestock-limit {
+  fill: none;
+  stroke: #66747a;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.livestock-ring { stroke-linejoin: round; }
+.livestock-ring--95 { fill: rgba(245, 165, 36, 0.18); stroke: #c2410c; stroke-width: 1.2; stroke-dasharray: 4 4; }
+.livestock-ring--80 { fill: rgba(234, 88, 12, 0.22); stroke: #c2410c; stroke-width: 1.5; }
+.livestock-ring--50 { fill: rgba(185, 28, 28, 0.3); stroke: #7f1d1d; stroke-width: 2; }
+
+.livestock-path,
+.livestock-sightings-line {
+  fill: none;
+  stroke: #1d4f3a;
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+.livestock-sightings-line { stroke: #66747a; }
+
+.livestock-origin,
+.livestock-previous {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.livestock-origin { fill: #1d4f3a; }
+.livestock-previous { fill: #66747a; }
+
+.livestock-schematic__north path { fill: #24323a; }
+
+.livestock-schematic text {
+  fill: #24323a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.livestock-schematic__wind path { fill: #0c5f8a; stroke: #0c5f8a; }
+
+.livestock-schematic__scale path {
+  fill: none;
+  stroke: #24323a;
+  stroke-width: 2;
+}
+
+.livestock-legend {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  list-style: none;
+}
+
+.livestock-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.livestock-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 0.8rem;
+  border-radius: 0.25rem;
+}
+
+.livestock-swatch--95 { border: 1.5px dashed #c2410c; background: rgba(245, 165, 36, 0.25); }
+.livestock-swatch--80 { border: 1.5px solid #c2410c; background: rgba(234, 88, 12, 0.35); }
+.livestock-swatch--50 { border: 2px solid #7f1d1d; background: rgba(185, 28, 28, 0.45); }
+.livestock-swatch--origin,
+.livestock-swatch--previous { width: 0.8rem; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #9aa8ad; }
+.livestock-swatch--origin { background: #1d4f3a; }
+.livestock-swatch--previous { background: #66747a; }
+.livestock-swatch--limit { height: 0; border-top: 2px dashed #66747a; border-radius: 0; }
+
+.livestock-wind-arrow {
+  flex: 0 0 auto;
+  color: #0c5f8a;
+}
+
+.livestock-assumptions {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* Card on the main map (inside the point-panel anchor). */
+.livestock-anchor {
+  position: absolute;
+  top: 3.6rem;
+  right: 0.85rem;
+  z-index: 14;
+  width: 18.5rem;
+}
+
+.livestock-map-card {
+  max-height: calc(100vh - 16rem);
+  overflow-y: auto;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #e3b48f;
+  border-left: 0.3rem solid #c2410c;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 14px 38px rgba(17, 49, 67, 0.18);
+  color: #1f2d33;
+}
+
+.livestock-map-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.livestock-map-card__badge {
+  color: #8a3a0c;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.livestock-map-card h2 {
+  margin: 0.15rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.livestock-map-card h2 strong {
+  display: block;
+  color: #7f1d1d;
+}
+
+.livestock-map-card__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+}
+
+.livestock-map-card button,
+.livestock-map-card a {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.6rem;
+  border: 1px solid #d3dde2;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #1d4f3a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.livestock-map-card__body {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.livestock-map-card__text,
+.livestock-map-card__hint,
+.livestock-map-card__status {
+  margin: 0;
+  color: #4a5a61;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.livestock-map-card__status:empty { display: none; }
+
+.livestock-map-card__text a { min-height: 0; padding: 0; border: 0; text-decoration: underline; }
+
+.livestock-map-card__details { font-size: 0.8125rem; }
+.livestock-map-card__details summary { display: flex; min-height: 2.75rem; align-items: center; color: #1d4f3a; cursor: pointer; font-weight: 750; }
+
+.livestock-map-card__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (max-width: 56rem) {
+  /* Above the timeline; the colour legend and zoom buttons make room. */
+  .livestock-anchor {
+    top: auto;
+    right: 0.55rem;
+    bottom: calc(13.6rem + env(safe-area-inset-bottom));
+    left: 0.55rem;
+    width: auto;
+  }
+
+  .livestock-map-card { max-height: 38vh; }
+  .map-stage[data-livestock="true"] > .layer-legend,
+  .map-stage[data-livestock="true"] .maplibregl-ctrl-bottom-right { display: none; }
+
+  .map-stage[data-lite="true"] > .livestock-anchor { position: static; flex: 0 0 auto; order: 4; }
+  .map-stage[data-lite="true"] .livestock-map-card { max-height: none; overflow: visible; }
+}

@@ -50,6 +50,17 @@
   z-index: 4;
 }
 
+/* Estimated search zone: above the field and particles, never interactive. */
+.weather-map__area {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
 .weather-map .maplibregl-canvas {
   outline: none;
 }

@@ -33,6 +33,25 @@ export type MapWeatherDataProvider = Pick<
   "contains" | "getGrid"
 >;
 
+export type MapLonLat = readonly [number, number];
+
+/**
+ * An estimated area drawn above the weather field (the missing-livestock
+ * search zone). Coordinates are [lon, lat]; rings go from the largest
+ * probability to the smallest or any order, each with its probability.
+ */
+export interface MapAreaOverlay {
+  /** The map re-frames when this changes (a new sighting or settings). */
+  readonly key: string;
+  readonly rings: readonly { readonly probability: number; readonly polygon: readonly MapLonLat[] }[];
+  /** The search-radius circle. */
+  readonly limit: readonly MapLonLat[];
+  /** Estimated centre over time, from the sighting. */
+  readonly path: readonly MapLonLat[];
+  readonly origin: MapLonLat;
+  readonly previous: readonly MapLonLat[];
+}
+
 export interface WeatherMapProps {
   readonly provider: MapWeatherDataProvider;
   readonly activeLayer: WeatherLayerId;
@@ -44,6 +63,7 @@ export interface WeatherMapProps {
   readonly showWindParticles?: boolean;
   readonly className?: string;
   readonly onMapStatusChange?: (detail: MapStatusDetail) => void;
+  readonly areaOverlay?: MapAreaOverlay | null;
 }
 
 export type WeatherGridSampler = (

@@ -26,6 +26,8 @@ export function HerderMode() {
     const restoreTimer = window.setTimeout(() => {
       setOnline(navigator.onLine);
       setContacts(window.localStorage.getItem(CONTACTS_KEY) ?? "");
+      // Deep link from the main map, e.g. /herder#livestock.
+      if (window.location.hash === "#livestock") setView("livestock");
     }, 0);
     const updateOnline = () => setOnline(navigator.onLine);
     window.addEventListener("online", updateOnline);

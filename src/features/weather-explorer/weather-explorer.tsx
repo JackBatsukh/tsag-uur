@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   startTransition,
   useCallback,
@@ -23,7 +24,9 @@ import type {
 import { useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { saveLocation, useSavedLocation } from "@/features/location/saved-location";
+import { useLivestockOnMap } from "@/features/herder-mode/livestock-map-flag";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
+import type { MapAreaOverlay } from "@/features/map";
 
 import { DEFAULT_LOCATION } from "./explorer-config";
 import type { WeatherDataStatus } from "./explorer-config";
@@ -33,6 +36,12 @@ import { ForecastTimeline } from "./forecast-timeline";
 import { LiteMap } from "./lite-map";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { WeatherPointPanel } from "./weather-point-panel";
+
+// Loaded only when a herder put a missing-livestock estimate on the map.
+const LivestockMapCard = dynamic(
+  () => import("@/features/herder-mode/livestock-map-card").then((module) => module.LivestockMapCard),
+  { ssr: false },
+);
 
 const LITE_MODE_STORAGE_KEY = "tsag-uur-lite-mode-v2";
 const LITE_MODE_CHANGE_EVENT = "tsag-uur-lite-mode-change";
@@ -131,7 +140,7 @@ export function WeatherExplorer() {
   const placeName = useResolvedLabel(selectedCoordinates, selectedLocation.label);
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [pointPanelOpen, setPointPanelOpen] = useState(true);
+  const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const liteMode = useSyncExternalStore(
     subscribeToLiteMode,
     getLiteModeSnapshot,
@@ -143,6 +152,11 @@ export function WeatherExplorer() {
   );
   const [showWindParticles, setShowWindParticles] = useState(true);
   const [mapStatusMessage, setMapStatusMessage] = useState("");
+  const livestockShown = useLivestockOnMap();
+  const [areaOverlay, setAreaOverlay] = useState<MapAreaOverlay | null>(null);
+  // Until the user opens or folds it, the point panel starts folded while a
+  // livestock estimate is on the map, so the zone is not hidden behind it.
+  const pointPanelOpen = panelChoice ?? !livestockShown;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -231,14 +245,14 @@ export function WeatherExplorer() {
   const handleCoordinateSelection = useCallback(
     (coordinates: WeatherCoordinates) => {
       setPickedLocation({ ...coordinates, label: "", source: "map" });
-      setPointPanelOpen(true);
+      setPanelChoice(true);
     },
     [],
   );
 
   const handleLocationSelection = useCallback((location: PickedLocation) => {
     setPickedLocation(location);
-    setPointPanelOpen(true);
+    setPanelChoice(true);
     if (location.source === "device" || location.source === "search") saveLocation(location, location.label);
   }, []);
 
@@ -289,7 +303,7 @@ export function WeatherExplorer() {
           dataStatus={dataStatus}
         />
 
-        <div className="map-stage" data-lite={resolvedLiteMode}>
+        <div className="map-stage" data-lite={resolvedLiteMode} data-livestock={livestockShown}>
           {!liteMode && provider && timeStep ? (
             <DynamicWeatherMap
               provider={provider}
@@ -298,6 +312,7 @@ export function WeatherExplorer() {
               selectedCoordinates={selectedCoordinates}
               onSelectCoordinates={handleCoordinateSelection}
               showWindParticles={showWindParticles}
+              areaOverlay={livestockShown ? areaOverlay : null}
               onMapStatusChange={(detail) => {
                 setMapStatusMessage(detail.message ?? "");
               }}
@@ -350,7 +365,7 @@ export function WeatherExplorer() {
                 placeName={placeName}
                 stale={dataStatus === "stale"}
                 expanded={pointPanelOpen}
-                onExpandedChange={setPointPanelOpen}
+                onExpandedChange={setPanelChoice}
               />
             ) : (
               <section className="point-panel point-panel--empty" role="status">
@@ -371,6 +386,16 @@ export function WeatherExplorer() {
             )}
           </div>
 
+          {livestockShown ? (
+            <div className="livestock-anchor">
+              <LivestockMapCard
+                liteMode={resolvedLiteMode}
+                tappedPoint={selectedLocation.source === "map" ? selectedCoordinates : null}
+                onOverlayChange={setAreaOverlay}
+              />
+            </div>
+          ) : null}
+
           {provider ? (
             <ForecastTimeline
               timeSteps={provider.timeSteps}
@@ -389,7 +414,7 @@ export function WeatherExplorer() {
             pointPanelOpen={pointPanelOpen}
             liteMode={resolvedLiteMode}
             onLayersToggle={() => setSidebarOpen((current) => !current)}
-            onPointPanelToggle={() => setPointPanelOpen((current) => !current)}
+            onPointPanelToggle={() => setPanelChoice(!pointPanelOpen)}
             onLiteModeToggle={() => updateLiteMode(!resolvedLiteMode)}
           />
 
