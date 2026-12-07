@@ -20,9 +20,12 @@ import type {
   WeatherLayerId,
   WeatherTimeStep,
 } from "@/features/weather-data";
+import { useResolvedLabel } from "@/features/location/location-picker";
+import type { PickedLocation } from "@/features/location/location-picker";
+import { saveLocation, useSavedLocation } from "@/features/location/saved-location";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 
-import { DEFAULT_PLACE } from "./explorer-config";
+import { DEFAULT_LOCATION } from "./explorer-config";
 import type { WeatherDataStatus } from "./explorer-config";
 import { ExplorerHeader } from "./explorer-header";
 import { ExplorerSidebar } from "./explorer-sidebar";
@@ -116,8 +119,16 @@ export function WeatherExplorer() {
   const [reloadToken, setReloadToken] = useState(0);
   const [activeLayer, setActiveLayer] = useState<WeatherLayerId>("temperature");
   const [activeTimeIndex, setActiveTimeIndex] = useState(0);
-  const [selectedCoordinates, setSelectedCoordinates] =
-    useState<WeatherCoordinates>(DEFAULT_PLACE.coordinates);
+  // What the user picked here, else their saved location, else Ulaanbaatar.
+  const savedLocation = useSavedLocation();
+  const [pickedLocation, setPickedLocation] = useState<PickedLocation | null>(null);
+  const selectedLocation: PickedLocation = pickedLocation
+    ?? (savedLocation ? { ...savedLocation, source: "saved" } : DEFAULT_LOCATION);
+  const selectedCoordinates = useMemo<WeatherCoordinates>(
+    () => ({ latitude: selectedLocation.latitude, longitude: selectedLocation.longitude }),
+    [selectedLocation.latitude, selectedLocation.longitude],
+  );
+  const placeName = useResolvedLabel(selectedCoordinates, selectedLocation.label);
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pointPanelOpen, setPointPanelOpen] = useState(true);
@@ -216,13 +227,20 @@ export function WeatherExplorer() {
     if (enabled) setIsPlaying(false);
   }, []);
 
+  // Map clicks inspect a point; they do not change the user's saved location.
   const handleCoordinateSelection = useCallback(
     (coordinates: WeatherCoordinates) => {
-      setSelectedCoordinates(coordinates);
+      setPickedLocation({ ...coordinates, label: "", source: "map" });
       setPointPanelOpen(true);
     },
     [],
   );
+
+  const handleLocationSelection = useCallback((location: PickedLocation) => {
+    setPickedLocation(location);
+    setPointPanelOpen(true);
+    if (location.source === "device" || location.source === "search") saveLocation(location, location.label);
+  }, []);
 
   if (!activeLayerDefinition) return null;
 
@@ -235,7 +253,7 @@ export function WeatherExplorer() {
       </a>
 
       <ExplorerHeader
-        onSelectCoordinates={handleCoordinateSelection}
+        onSelectLocation={handleLocationSelection}
         dataStatus={dataStatus}
         generatedAt={metadata?.generatedAt ?? null}
       />
@@ -329,6 +347,7 @@ export function WeatherExplorer() {
                 sample={selectedSample}
                 timeStep={timeStep}
                 metadata={metadata}
+                placeName={placeName}
                 stale={dataStatus === "stale"}
                 expanded={pointPanelOpen}
                 onExpandedChange={setPointPanelOpen}

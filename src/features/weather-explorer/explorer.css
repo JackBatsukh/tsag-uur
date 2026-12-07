@@ -112,16 +112,54 @@
   color: #6a8290;
 }
 
-.location-search input {
-  min-width: 0;
+.location-search .loc-search {
   height: 100%;
-  flex: 1;
+}
+
+.location-search .loc-search input {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   padding: 0 0.7rem;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--explorer-ink);
-  font-size: 0.8125rem;
+  font-size: 1rem; /* 16 px keeps iOS from zooming on focus */
+}
+
+.location-search .loc-search__panel {
+  top: calc(100% + 0.45rem);
+}
+
+.location-search__locate {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem !important;
+}
+
+.location-search__locate svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.location-search__status {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  background: #10303f;
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.location-search__status:empty {
+  display: none;
 }
 
 .location-search input::placeholder {

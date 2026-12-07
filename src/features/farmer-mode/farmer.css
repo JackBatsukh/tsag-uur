@@ -1,4 +1,5 @@
 .farmer-app {
+  --loc-accent: #2e6b45;
   --farmer-ink: #18251d;
   --farmer-muted: #657269;
   --farmer-green: #2e6b45;
@@ -172,11 +173,9 @@
 .farmer-field-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(17rem, 0.6fr); gap: 1rem; align-items: start; }
 .farmer-field-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .farmer-field-form label, .field-note-form label, .farmer-map-controls label { display: flex; min-width: 0; flex-direction: column; gap: 0.3rem; }
-.farmer-field-form label > span, .field-note-form label > span, .farmer-map-controls label > span, .field-location-inputs legend { color: #47554b; font-size: 0.67rem; font-weight: 800; }
+.farmer-field-form label > span, .field-note-form label > span, .farmer-map-controls label > span { color: #47554b; font-size: 0.67rem; font-weight: 800; }
 .farmer-field-form input, .farmer-field-form select, .farmer-field-form textarea, .field-note-form input, .field-note-form select, .field-note-form textarea { width: 100%; min-height: 2.75rem; padding: 0.65rem 0.72rem; border: 1px solid #cfd8cf; border-radius: 0.65rem; background: #fff; color: var(--farmer-ink); }
 .field-form-wide { grid-column: 1 / -1; }
-.field-location-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; padding: 0.8rem; border: 1px solid var(--farmer-line); border-radius: 0.75rem; }
-.field-location-inputs small { grid-column: 1 / -1; color: var(--farmer-muted); font-size: 0.62rem; }
 .field-form-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .farmer-primary-button, .farmer-danger-button, .field-note-form button, .farmer-lite-map button { min-height: 2.75rem; padding: 0.65rem 0.85rem; border-radius: 0.65rem; cursor: pointer; font-size: 0.7rem; font-weight: 800; }
 .farmer-primary-button, .field-note-form button { border: 1px solid var(--farmer-green); background: var(--farmer-green); color: #fff; }
@@ -377,8 +376,6 @@
   .farmer-scenario-panel, .farmer-overview, .farmer-forecast, .farmer-advisory-section, .farmer-risk-section, .farmer-field-section, .farmer-map-section, .farmer-planner-section, .farmer-trust-section { margin-top: 0.75rem; padding: 0.85rem; border-radius: 0.9rem; }
   .farmer-risk-grid, .farmer-field-form, .provenance-strip { grid-template-columns: 1fr; }
   .field-form-wide { grid-column: auto; }
-  .field-location-inputs { grid-template-columns: 1fr; }
-  .field-location-inputs small { grid-column: auto; }
   .provenance-strip div { border-right: 0; border-bottom: 1px solid var(--farmer-line); }
   .field-summary-card { display: block; }
   .field-note-form { grid-template-columns: 1fr; }

@@ -8,7 +8,6 @@ import type {
   WeatherTimeStep,
 } from "@/features/weather-data";
 
-import { locationNameForCoordinates } from "./explorer-config";
 import { ChevronIcon, InfoCircleIcon, MapPinIcon } from "./explorer-icons";
 
 const oneDecimal = new Intl.NumberFormat("mn-MN", {
@@ -33,6 +32,8 @@ interface WeatherPointPanelProps {
   readonly sample: WeatherSample | null;
   readonly timeStep: WeatherTimeStep;
   readonly metadata: WeatherMetadata;
+  /** Nearest-place name for the selected point; empty while it resolves. */
+  readonly placeName: string;
   /** True when the grid is an older real grid, not a fresh fetch. */
   readonly stale: boolean;
   readonly expanded: boolean;
@@ -43,6 +44,7 @@ export function WeatherPointPanel({
   sample,
   timeStep,
   metadata,
+  placeName,
   stale,
   expanded,
   onExpandedChange,
@@ -69,7 +71,7 @@ export function WeatherPointPanel({
           <div>
             <p>Сонгосон цэг</p>
             <h2 id="point-panel-title">
-              {locationNameForCoordinates(sample.coordinates)}
+              {placeName || `${sample.coordinates.latitude.toFixed(2)}, ${sample.coordinates.longitude.toFixed(2)}`}
             </h2>
           </div>
         </div>

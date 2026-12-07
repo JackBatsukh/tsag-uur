@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { BrandMark } from "@/components/icons";
+import { LocationPicker } from "@/features/location/location-picker";
 import { DynamicWeatherMap } from "@/features/map";
 import { formatMnCalendarDay } from "@/lib/format-mn";
 import {
@@ -360,7 +361,7 @@ export function FarmerMode() {
               <label><span>Хэмжсэн хөрсний чийг · %</span><input type="number" min="0" max="100" step="0.1" value={field.measuredSoilMoisturePercent ?? ""} placeholder="Мэдрэгчгүй бол хоосон" onChange={(event) => updateField("measuredSoilMoisturePercent", parseOptionalNumber(event.target.value))} /></label>
               <label><span>Хэмжсэн бороо · мм</span><input type="number" min="0" step="0.1" value={field.measuredRainfallMm ?? ""} placeholder="Ажиглалтгүй бол хоосон" onChange={(event) => updateField("measuredRainfallMm", parseOptionalNumber(event.target.value))} /></label>
               <label className="field-form-wide"><span>Ургацын болцын ажиглалт</span><select value={field.maturityObservation} onChange={(event) => updateField("maturityObservation", event.target.value as CropMaturityObservation)}>{Object.entries(MATURITY_LABELS_MN).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <fieldset className="field-location-inputs field-form-wide"><legend>Байршил</legend><label><span>Өргөрөг</span><input type="number" min="41.3" max="52.2" step="0.001" value={field.location?.latitude ?? ""} onChange={(event) => updateField("location", { latitude: Number(event.target.value), longitude: field.location?.longitude ?? 106.92 })} /></label><label><span>Уртраг</span><input type="number" min="87.5" max="120" step="0.001" value={field.location?.longitude ?? ""} onChange={(event) => updateField("location", { latitude: field.location?.latitude ?? 47.58, longitude: Number(event.target.value) })} /></label><small>Доорх MapLibre зураг дээр дарж сонгож болно. Кадастрын хил биш.</small></fieldset>
+              <div className="field-form-wide"><LocationPicker label="Талбайн байршил" value={field.location ? { ...field.location, label: "", source: "map" } : null} onChange={(value) => updateField("location", value ? { latitude: value.latitude, longitude: value.longitude } : null)} hint="Доорх газрын зураг дээр дарж сонгож болно. Кадастрын хил биш." /></div>
               <div className="field-form-actions field-form-wide"><button type="button" className="farmer-primary-button" onClick={saveLocalState}>Энэ browser-д хадгалах</button><button type="button" className="farmer-danger-button" onClick={resetLocalState}>Local мэдээллийг устгах</button></div>
               {storageMessage ? <p className="field-form-message field-form-wide" role="status">{storageMessage}</p> : null}
             </form>

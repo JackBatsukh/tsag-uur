@@ -1,16 +1,18 @@
-import { useId, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 
 import { BrandMark } from "@/components/icons";
-import type { WeatherCoordinates } from "@/features/weather-data";
+import { SpriteIcon } from "@/components/sprite-icon";
+import { deviceErrorMessage, locateDevice, PlaceSearchBox } from "@/features/location/location-picker";
+import type { PickedLocation } from "@/features/location/location-picker";
+import { placeTitle } from "@/features/location/places";
 import { formatMnTime } from "@/lib/format-mn";
 
-import { findKnownPlace, KNOWN_PLACES } from "./explorer-config";
 import type { WeatherDataStatus } from "./explorer-config";
 import { SearchIcon } from "./explorer-icons";
 
 interface ExplorerHeaderProps {
-  readonly onSelectCoordinates: (coordinates: WeatherCoordinates) => void;
+  readonly onSelectLocation: (location: PickedLocation) => void;
   readonly dataStatus: WeatherDataStatus;
   /** ISO time the shown grid was fetched; null while nothing is loaded. */
   readonly generatedAt: string | null;
@@ -31,14 +33,33 @@ function statusText(status: WeatherDataStatus, generatedAt: string | null) {
 }
 
 export function ExplorerHeader({
-  onSelectCoordinates,
+  onSelectLocation,
   dataStatus,
   generatedAt,
 }: ExplorerHeaderProps) {
   const status = statusText(dataStatus, generatedAt);
-  const listId = useId();
-  const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
+  const [locating, setLocating] = useState(false);
+  const messageTimer = useRef(0);
+  // Messages (errors included) stay visible long enough to read, then clear.
+  const showMessage = (text: string) => {
+    window.clearTimeout(messageTimer.current);
+    setMessage(text);
+    if (text) messageTimer.current = window.setTimeout(() => setMessage(""), 8_000);
+  };
+  const locate = async () => {
+    setLocating(true);
+    showMessage("Байршил тодорхойлж байна…");
+    try {
+      const { value, message: done } = await locateDevice();
+      onSelectLocation(value);
+      showMessage(done);
+    } catch (error) {
+      showMessage(deviceErrorMessage(error));
+    } finally {
+      setLocating(false);
+    }
+  };
 
   return (
     <header className="explorer-header">
@@ -52,44 +73,26 @@ export function ExplorerHeader({
         </span>
       </Link>
 
-      <form
-        className="location-search"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const location = findKnownPlace(query);
-          if (!location) {
-            setMessage("Жагсаалтад байгаа хотын нэрээс сонгоно уу.");
-            return;
-          }
-          onSelectCoordinates(location.coordinates);
-          setMessage(`${location.name} сонгогдлоо.`);
-        }}
-      >
+      <div className="location-search" role="search">
         <SearchIcon />
         <label className="sr-only" htmlFor="location-search-input">
-          Байршил хайх
+          Сум, аймаг хайх
         </label>
-        <input
-          id="location-search-input"
-          list={listId}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Хот, байршил хайх"
-          autoComplete="off"
+        <PlaceSearchBox
+          inputId="location-search-input"
+          className="location-search__box"
+          placeholder="Сум, аймаг хайх"
+          onMessage={showMessage}
+          onPick={(place) => {
+            onSelectLocation({ latitude: place.latitude, longitude: place.longitude, label: placeTitle(place), source: "search" });
+            showMessage("");
+          }}
         />
-        <datalist id={listId}>
-          {KNOWN_PLACES.map((location) => (
-            <option key={location.id} value={location.name}>
-              {location.administrativeArea}
-            </option>
-          ))}
-        </datalist>
-        <button type="submit">Хайх</button>
-        <span className="sr-only" aria-live="polite">
-          {message}
-        </span>
-      </form>
+        <button type="button" className="location-search__locate" onClick={() => void locate()} disabled={locating} aria-label="Миний байршил" title="Миний байршил">
+          <SpriteIcon name="location" />
+        </button>
+        <p className="location-search__status" role="status" aria-live="polite">{message}</p>
+      </div>
 
       <div
         className="dataset-status"
