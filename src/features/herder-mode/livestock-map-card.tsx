@@ -7,8 +7,8 @@ import { labelForPoint } from "@/features/location/location-picker";
 import type { MapAreaOverlay } from "@/features/map";
 
 import { estimateLivestockArea } from "./livestock-estimate";
-import type { LivestockEstimate } from "./livestock-estimate";
 import { setLivestockOnMap } from "./livestock-map-flag";
+import { livestockOverlay } from "./livestock-overlay";
 import {
   LIVESTOCK_ASSUMPTIONS_MN,
   LivestockLegend,
@@ -23,21 +23,9 @@ import {
   useLivestockWeather,
   weatherKey,
 } from "./livestock-store";
-import type { LivestockSighting } from "./types";
 
 /** Weather older than this gets a "recalculate to now" prompt. */
 const REFRESH_AFTER_MS = 60 * 60 * 1_000;
-
-function toOverlay(estimate: LivestockEstimate, previous: readonly LivestockSighting[], key: string): MapAreaOverlay {
-  return {
-    key: `${key}|${estimate.limit.radiusKm}`,
-    rings: estimate.rings,
-    limit: estimate.limit.polygon,
-    path: estimate.path,
-    origin: [estimate.origin.longitude, estimate.origin.latitude],
-    previous: previous.map((sighting) => [sighting.longitude, sighting.latitude] as const),
-  };
-}
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -82,7 +70,7 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
     });
   }, [draft.species, key, observedBearing, radius, weather]);
   const overlay = useMemo(
-    () => (estimate && key ? toOverlay(estimate, previous, key) : null),
+    () => (estimate && key ? livestockOverlay(estimate, previous, key) : null),
     [estimate, key, previous],
   );
 

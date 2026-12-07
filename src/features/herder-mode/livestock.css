@@ -219,3 +219,86 @@
   .map-stage[data-lite="true"] > .livestock-anchor { position: static; flex: 0 0 auto; order: 4; }
   .map-stage[data-lite="true"] .livestock-map-card { max-height: none; overflow: visible; }
 }
+
+/* Colour map of the search zone on the herder screen. */
+.livestock-visual-toggle {
+  display: inline-flex;
+  margin-top: 1rem;
+  border: 1px solid #c9d6cd;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.livestock-visual-toggle button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  background: #fff;
+  color: #24323a;
+  font: inherit;
+  cursor: pointer;
+}
+.livestock-visual-toggle button[aria-pressed="true"] {
+  background: #1d4f3a;
+  color: #fff;
+  font-weight: 700;
+}
+.probability-card__visual[data-visual="map"] {
+  grid-template-columns: 1fr;
+}
+.livestock-area-map {
+  position: relative;
+  height: 26rem;
+  overflow: hidden;
+  border: 1px solid #d5ded8;
+  border-radius: 0.8rem;
+  background: #eef1ec;
+}
+.livestock-area-map--loading {
+  display: grid;
+  place-items: center;
+  color: #4b585e;
+  font-size: 0.875rem;
+}
+/* Compound selector: maplibre-gl.css sets .maplibregl-map to relative. */
+.livestock-area-map__host,
+.livestock-area-map__host.maplibregl-map {
+  position: absolute;
+  inset: 0;
+}
+.herder-app svg.livestock-area-map__overlay,
+.livestock-area-map__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.livestock-area-map__recentre {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 3;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid #c9d6cd;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1d4f3a;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+.livestock-centre {
+  margin: 0.75rem 0 0;
+  color: #3e4f46;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.livestock-centre a { margin-left: 0.25rem; color: #1d4f3a; font-weight: 700; text-decoration: underline; }
+@media (max-width: 48rem) {
+  .livestock-area-map { height: 21rem; }
+}

@@ -11,7 +11,9 @@ export const OSM_ATTRIBUTION =
  * production capacity. Keep this isolated so university-hosted vector tiles
  * can replace it without changing the map component.
  */
-export function createBasemapStyle(): StyleSpecification {
+export function createBasemapStyle(
+  { colour = false }: { readonly colour?: boolean } = {},
+): StyleSpecification {
   return {
     version: 8,
     sources: {
@@ -29,10 +31,12 @@ export function createBasemapStyle(): StyleSpecification {
         id: "osm-basemap",
         type: "raster",
         source: "osm",
-        // Neutral greyscale base: the weather field is multiplied on top
-        // (see weather-map.css), so colours stay true and roads, borders and
-        // labels remain readable through it.
-        paint: {
+        // Neutral greyscale base under the weather field, which is multiplied
+        // on top (see weather-map.css) so its colours stay true and roads,
+        // borders and labels remain readable through it. Maps without a
+        // weather field (the livestock search) keep OSM's own colours, which
+        // show rivers, forest and terrain a herder can recognise.
+        paint: colour ? { "raster-opacity": 1 } : {
           "raster-opacity": 1,
           "raster-saturation": -1,
           "raster-contrast": 0.12,

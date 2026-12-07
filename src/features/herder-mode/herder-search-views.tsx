@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
 import { LocationPicker } from "@/features/location/location-picker";
@@ -9,6 +10,7 @@ import type { PickedLocation } from "@/features/location/location-picker";
 
 import { estimateLivestockArea } from "./livestock-estimate";
 import { setLivestockOnMap } from "./livestock-map-flag";
+import { livestockOverlay } from "./livestock-overlay";
 import {
   LIVESTOCK_ASSUMPTIONS_MN,
   LivestockLegend,
@@ -28,6 +30,18 @@ import {
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import { buildLivestockMessage, manualSmsHref, validateLivestockShare, validateMissingPersonDraft } from "./safety";
 import type { HerderView, MissingLivestockDraft, MissingPersonDraft } from "./types";
+
+// MapLibre loads only once an estimate exists, never with the herder page.
+const LivestockAreaMap = dynamic(() => import("./livestock-area-map"), {
+  ssr: false,
+  loading: () => <div className="livestock-area-map livestock-area-map--loading" role="status">Газрын зураг ачаалж байна…</div>,
+});
+
+/** Save-Data phones start on the tile-free sketch. */
+function prefersSketch(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+}
 
 const PERSON_KEY = "tsag-uur-herder-v2-person";
 const EMPTY_PERSON: MissingPersonDraft = { identifyingDescription: "", lastKnownPlace: "", lastSeenTime: "", weatherNote: "", coordinatorContact: "", authorizationConfirmed: false, vulnerablePerson: false };
@@ -62,11 +76,13 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [status, setStatus] = useState("");
   const [searching, setSearching] = useState(false);
+  const [visual, setVisual] = useState<"map" | "sketch">(() => (prefersSketch() ? "sketch" : "map"));
+  const mapFailed = useCallback(() => setVisual("sketch"), []);
   const trustedCount = contacts.split(/[,\n]/).filter((value) => value.trim()).length;
   const message = useMemo(() => buildLivestockMessage(draft), [draft]);
   const species = speciesByLabel(draft.species);
   const radius = radiusKm(draft);
-  const previousSightings = draft.previousSightings ?? [];
+  const previousSightings = useMemo(() => draft.previousSightings ?? [], [draft.previousSightings]);
   const origin = lastSeenPoint(draft);
   const currentKey = weatherKey(draft);
   const observedBearing = draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null;
@@ -83,6 +99,10 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       observedBearingDegrees: observedBearing,
     });
   }, [currentKey, draft.species, observedBearing, radius, weather]);
+  const overlay = useMemo(
+    () => (estimate && currentKey ? livestockOverlay(estimate, previousSightings, currentKey) : null),
+    [estimate, currentKey, previousSightings],
+  );
 
   const save = (next: MissingLivestockDraft) => {
     if (!saveLivestockDraft(next)) setStatus("Нооргийг энэ төхөөрөмжид хадгалж чадсангүй.");
@@ -176,13 +196,23 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <DataBadge kind="forecast">Тооцоолсон таамаглал</DataBadge>
         <h2 id="probability-title">Хамгийн магадлалтай: <strong>{estimateHeadline(estimate)}</strong></h2>
       </div>
-      <div className="probability-card__visual">
-        <LivestockSchematic estimate={estimate} previousSightings={previousSightings} />
+      <div className="livestock-visual-toggle" role="group" aria-label="Харах хэлбэр">
+        <button type="button" aria-pressed={visual === "map"} onClick={() => setVisual("map")}>Газрын зураг</button>
+        <button type="button" aria-pressed={visual === "sketch"} onClick={() => setVisual("sketch")}>Схем</button>
+      </div>
+      <div className="probability-card__visual" data-visual={visual}>
+        {visual === "map" && overlay
+          ? <LivestockAreaMap overlay={overlay} onFail={mapFailed} />
+          : <LivestockSchematic estimate={estimate} previousSightings={previousSightings} />}
         <LivestockLegend estimate={estimate} hasPrevious={previousSightings.length > 0} />
       </div>
+      <p className="livestock-centre">
+        Бүсийн төв: <strong>{estimate.centre.latitude.toFixed(4)}, {estimate.centre.longitude.toFixed(4)}</strong>{" "}
+        <a href={`https://www.google.com/maps/search/?api=1&query=${estimate.centre.latitude.toFixed(5)},${estimate.centre.longitude.toFixed(5)}`} target="_blank" rel="noopener noreferrer">Утасны газрын зурагт нээх</a>
+      </p>
       <div className="button-row">
-        <Link className="primary-button" href="/" prefetch={false} onClick={() => setLivestockOnMap(true)}><SpriteIcon name="location" />Үндсэн газрын зураг дээр харах</Link>
         <button className="secondary-button" type="button" onClick={addSighting}>Дахин харсан бол нэмэх</button>
+        <Link className="secondary-button" href="/" prefetch={false} onClick={() => setLivestockOnMap(true)}><SpriteIcon name="location" />Цаг агаарын газрын зураг дээр харах</Link>
       </div>
       <dl>
         <div><dt>Өнгөрсөн хугацаа</dt><dd>{estimate.hours} цаг</dd></div>
