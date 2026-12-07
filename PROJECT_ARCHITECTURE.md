@@ -116,8 +116,8 @@ Do not create empty directories solely to match this target tree.
 
 Farmer Mode never claims field soil moisture, crop maturity, irrigation depth,
 or official warnings. Every card lists the forecast values it used and what it
-cannot see. See
-`FARMER_MODE_RESEARCH.md` for primary sources and the FAO-56-compatible future boundary.
+cannot see. Primary sources (FAO-56, GRDC spray guidance) are cited next to
+each threshold in `farm-rules.ts`.
 
 ### 6.2 Herder Mode 2.0 data flow
 
@@ -135,7 +135,7 @@ Task-first mobile home
   -> community report: local Draft state pending moderation backend
 ```
 
-All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock estimate (`livestock-estimate.ts`) is deterministic: each archived hourly wind, converted from its meteorological “from” direction to downwind flow, moves the centre by a per-species drift (`livestock-species.ts`), and a Gaussian spread that grows with √t gives 50/80/95% rings (semi-axes σ·√(−2 ln(1−p))). The herder’s search radius caps the centre and clips the rings. The result is drawn on the main map as an SVG layer above the weather field, or as a tile-free schematic in Lite Mode. It never applies to people. See `HERDER_MODE_RESEARCH.md` and `HERDER_MODE_2_REPORT.md`.
+All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock estimate (`livestock-estimate.ts`) is deterministic: each archived hourly wind, converted from its meteorological “from” direction to downwind flow, moves the centre by a per-species drift (`livestock-species.ts`), and a Gaussian spread that grows with √t gives 50/80/95% rings (semi-axes σ·√(−2 ln(1−p))). The herder’s search radius caps the centre and clips the rings. The result is drawn on the main map as an SVG layer above the weather field, or as a tile-free schematic in Lite Mode. It never applies to people.
 
 NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. `/api/fire-hotspots` merges three VIIRS products (Suomi NPP, NOAA-20, NOAA-21) for the last 48 h, keeps detections inside Mongolia's outline (Natural Earth 1:50m, simplified) plus 25 km, and caches for 15 min (a stale copy up to 3 h if FIRMS fails). The herder screen sorts them by distance from the user, names the nearest soum and shows each detection's age. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Neighbour SMS delivery is still manual (the user opens their SMS app).
 

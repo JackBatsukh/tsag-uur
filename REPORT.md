@@ -261,3 +261,29 @@ working, used feature unless noted.
 
 - **Lighthouse mobile.** `/` 95, `/herder` 98, `/farmer` 96–97, all with CLS 0.
 
+
+## Clean-up and performance check
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| Three Lighthouse HTML reports at the repo root (~1.9 MB) | One-off measurement output from November; not source. |
+| `PERFORMANCE_REPORT.md`, `docs/performance/LIGHTHOUSE_REPORT.md` | Old measurements of code that no longer exists. Current numbers are listed per phase in this file. |
+| `HERDER_MODE_RESEARCH.md`, `HERDER_MODE_2_REPORT.md`, `FARMER_MODE_RESEARCH.md` | They described typed coordinates, the Monte Carlo search and the synthetic farmer demo, all since replaced. Current behaviour is in `PROJECT_ARCHITECTURE.md`; the sources for each threshold sit next to it in the code. |
+| `WebVitalsReporter` | Its endpoint was never built, yet its ~4 KB of `web-vitals` code shipped on every page. |
+
+### Measured (production build, Lighthouse 12.8 with simulated slow 4G)
+
+| | Mobile | Desktop |
+| --- | --- | --- |
+| `/herder` | 98 | 100 |
+| `/farmer` | 97 | 100 |
+| `/` | 93–95 | 98–99 |
+
+- **Blocking: JavaScript.** With JavaScript blocked, `/herder` scores 100 with an LCP of 1.36 s. With it, the React and Next.js runtime (~117 KB gzip, the same on every page) adds about 1 s to the simulated mobile LCP. The text is painted at 0.44 s in the real trace.
+- **Not adopted: inlined CSS** (`experimental.inlineCss`). It improved FCP but made TBT less stable, and the average mobile score did not rise.
+- **Scores far below these** usually come from three measurement conditions rather than the build:
+  - `npm run dev`, which ships React's development build and HMR;
+  - browser extensions, as seen with Edge;
+  - the Vercel preview toolbar.

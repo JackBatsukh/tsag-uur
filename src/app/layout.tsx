@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
-import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 
 export const metadata: Metadata = {
   title: {
@@ -38,16 +37,11 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const webVitalsEndpoint = process.env.NEXT_PUBLIC_WEB_VITALS_ENDPOINT;
-
   return (
     <html lang="mn">
       <body>
         {children}
         <ServiceWorkerRegistration />
-        {webVitalsEndpoint?.startsWith("/") ? (
-          <WebVitalsReporter endpoint={webVitalsEndpoint} />
-        ) : null}
       </body>
     </html>
   );
