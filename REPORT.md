@@ -225,3 +225,39 @@ working, used feature unless noted.
 
 - **Scores.** `/` 95, `/herder` 98, `/farmer` 97 (unchanged); `/alerts` 96–97 with accessibility 100. CLS is 0 everywhere.
 
+## Phase 7 — NASA FIRMS fires
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| The rectangle-only FIRMS request with one satellite and 24 h | A rectangle around Mongolia also covers Inner Mongolia and Buryatia, so foreign fires showed as Mongolian. One satellite misses passes. The list had no age or distance. |
+| `normalizeFirmsCsv` and the fire types in the herder module | Moved to `src/features/fire/firms.ts`, together with the new fields. |
+
+### Added
+
+- **`src/features/fire/mongolia-outline.ts`.** Mongolia from Natural Earth 1:50m admin-0 (public domain), simplified to 216 points (about 3 km). It is 4 KB and used on the server only.
+- **`firms.ts`.**
+  - The CSV parser now also reads FRP and day/night.
+  - It detects FIRMS error answers that arrive as HTTP 200 with plain text (for example "Invalid MAP_KEY.").
+  - `isNearMongolia`: inside the outline or within 25 km of the border.
+  - Mongolian age text ("3 цагийн өмнө") and confidence labels.
+- **`/api/fire-hotspots`.**
+  - Three VIIRS products over 48 h, merged, deduplicated, filtered and sorted newest first.
+  - 15 min cache, with a copy up to 3 h old marked stale if FIRMS fails.
+  - Clear messages for a missing key, a wrong key, a partial failure (one satellite missing) and a complete failure.
+- **Herder "Гал түймэр" screen.**
+  - Distance from the user's location (device, place search or saved), with filters of 50/100/200/500 km or all of Mongolia and 6/24/48 h.
+  - A summary such as "2 дулааны цэг · хамгийн ойр нь 36 км баруун хойд".
+  - Each detection shows the nearest soum, distance and direction, age and local time, confidence, FRP, day/night and the satellite.
+  - Without a key the filters are hidden and the screen says why.
+- **Tests.** 4 new tests: the parser, error answers, the border filter (Ulaanbaatar, Zamyn-Üüd and Kyakhta are kept; Beijing, Irkutsk, Ürümqi and Inner Mongolia are dropped), and the age and confidence wording.
+
+### Not tested
+
+- **Real FIRMS data.** No MAP_KEY was available, so the list UI was checked with a fixture injected by the test tool, not by the app.
+
+### Measured
+
+- **Lighthouse mobile.** `/` 95, `/herder` 98, `/farmer` 96–97, all with CLS 0.
+
