@@ -124,7 +124,7 @@ cannot see. See
 ```text
 Task-first mobile home
   -> SOS: explicit call/copy/share/SMS actions; no automatic dispatch
-  -> missing livestock: browser-local draft + trusted-contact gate
+  -> missing livestock: browser-local draft + trusted-contact gate + analytic search zone on the main map
        -> up to 168 hours of archived model weather
        -> explainable downwind influence + user-sized search sectors
        -> MapLibre search map loaded only after explicit request
@@ -135,7 +135,7 @@ Task-first mobile home
   -> community report: local Draft state pending moderation backend
 ```
 
-All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock workflow converts each archived hourly wind from its meteorological “from” direction to downwind flow and displays ordered inspection hypotheses rather than probabilities. Search distance is entered by the herder; it is not inferred as animal travel distance. See `HERDER_MODE_RESEARCH.md` and `HERDER_MODE_2_REPORT.md`.
+All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock estimate (`livestock-estimate.ts`) is deterministic: each archived hourly wind, converted from its meteorological “from” direction to downwind flow, moves the centre by a per-species drift (`livestock-species.ts`), and a Gaussian spread that grows with √t gives 50/80/95% rings (semi-axes σ·√(−2 ln(1−p))). The herder’s search radius caps the centre and clips the rings. The result is drawn on the main map as an SVG layer above the weather field, or as a tile-free schematic in Lite Mode. It never applies to people. See `HERDER_MODE_RESEARCH.md` and `HERDER_MODE_2_REPORT.md`.
 
 NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Real neighbour SMS or push delivery needs a delivery backend that is not built yet.
 
@@ -234,7 +234,7 @@ All chosen core frameworks/libraries are free/open source. Running infrastructur
 - **ADR-011:** Farmer field coordinates, configuration, and notes remain browser-local until a reviewed privacy and consent design exists.
 - **ADR-012:** Agricultural advisory results must separate weather-suitable windows from agronomic readiness; FAO-56 water-balance outputs remain unavailable until required inputs and validation exist.
 - **ADR-013:** Open-Meteo is a temporary, zero-account Herder Mode forecast adapter. It is not an official Mongolian warning feed and can later be replaced behind the route boundary by validated university WRF products.
-- **ADR-014:** Missing-livestock areas are ordered inspection hypotheses, not probability surfaces. Weather influence uses recent archived model data; reported direction and search distance remain explicit herder inputs.
+- **ADR-014:** Missing-livestock areas come from a transparent analytic model (no randomness), labelled as an estimate with the assumptions a herder must check. Weather influence uses recent archived model data; the observed heading and search radius remain explicit herder inputs. Wind is never used to guess where a missing person is.
 - **ADR-015:** The public explorer temporarily samples NOAA GFS through the Open-Meteo GFS API into a coarse 21×11/24-hour grid. It is a cached, attributed forecast adapter—not an observation or official warning source—There is no synthetic fallback in the explorer.
 - **ADR-016:** Herder Mode 2.0 is task-first. Emergency, search, fire, road, report, and profile views are dynamically loaded only after explicit user navigation.
 - **ADR-017:** Sensitive Herder drafts remain browser-local until authenticated storage, moderation, retention, deletion, and abuse controls are implemented. Service Worker routes never cache `/api/*` responses.

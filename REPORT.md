@@ -130,3 +130,54 @@ working, used feature unless noted.
 
 - **`/farmer` (Lighthouse mobile):** performance 97, accessibility 100 (was 93), CLS 0. JS is 181 KB, down from 191.
 - **With a saved field:** CLS 0. Notes render only after the forecast settles, so the arriving cards never push them down; an earlier build measured 0.49.
+
+## Phase 5 — deterministic missing-livestock estimate on the main map
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| `livestock-probability.ts` (seeded Monte Carlo, 1 500 simulated animals, marching-squares contours) and its test | The requirement is a deterministic, transparent model. The new one gives the same kind of answer with a formula the herder can read, in under a millisecond. |
+| `livestock-search-map.tsx` and its dynamic wrapper (a second MapLibre map inside the herder screen) | The estimate now lives on the main map. The herder screen shows a tile-free schematic, so it loads no map code. |
+| The number field for the search distance (one 15 km default for every species) | Replaced by a slider with per-species defaults. Old drafts that still hold the untouched 15 km move to the species default. |
+
+### Added
+
+- **`livestock-species.ts`.** One commented config for all six species:
+  - default search radius;
+  - grazing spread (km²/h);
+  - the wind speed at which drift starts, the drift per m/s above it, and a maximum;
+  - walking speed along a heading the herder saw.
+  - Shared constants: snow boost, sighting uncertainty and drift uncertainty.
+- **`livestock-estimate.ts`.** A drifting 2-D Gaussian with no randomness:
+  - The centre moves downwind hour by hour once the wind passes the species threshold, faster while snow falls.
+  - A seen heading adds movement that fades over about 3 h.
+  - The spread grows with √t, plus a share of the drifted distance along and across the drift.
+  - It draws 50/80/95% rings with semi-axes σ·√(−2 ln(1−p)).
+  - The herder's radius caps the centre and clips the rings, and the UI says when that happened.
+- **Main map.**
+  - The Herder screen's "Үндсэн газрын зураг дээр харах" link puts the zone on `/`.
+  - The zone is an SVG layer above the weather field showing the rings, the search circle, the last-seen and earlier sightings, and the hourly path.
+  - It comes with a legend card that includes a wind arrow.
+  - Tapping the map and pressing "Сонгосон цэгийг сүүлд харсан газар болгох" moves the sighting and recalculates.
+  - The card code loads only when a zone is shown.
+- **Lite Mode.** The same card shows a north-up SVG schematic (rings, radius, sightings, scale bar, wind arrow) with no tiles.
+- **Newer sightings.** "Дахин харсан бол нэмэх" keeps the old point (up to 5) and starts the estimate from the new one.
+- **Assumptions to check** are listed under every estimate: terrain, water, fences, habits, the ~10–25 km model wind, and unvalidated speeds.
+- **Tests.** 11 tests in `livestock-estimate.test.ts` cover:
+  - the ring formula, calm growth with √t, and an exact 16 km storm drift;
+  - the snow boost and drift cap;
+  - horses versus sheep, and a seen heading;
+  - radius clipping, nesting and determinism, and shifting winds;
+  - the species config.
+- **Unchanged.** "Хүн хайх" still never guesses a person's location from wind.
+
+### Fixed along the way
+
+- **Herder text.** Bold weights of 800–900 with the Arial stack fell back to Arial Black on Windows, which drew Cyrillic in a serif fallback. Herder weights are now capped at 700.
+
+### Measured (production, Lighthouse mobile)
+
+- **Scores.** `/` 95, `/herder` 98, `/farmer` 97, all with CLS 0. These match Phase 4.
+- **Explorer cost.** Without a zone on the map, the explorer only reads a localStorage flag.
+
