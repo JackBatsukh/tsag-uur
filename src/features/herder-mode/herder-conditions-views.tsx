@@ -3,13 +3,14 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
+import { FireHotspotsPanel } from "@/features/fire/fire-hotspots-panel";
 import { labelForPoint, LocationPicker, useMyLocation } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
-import { formatMnDateTimeMedium, formatMnDateTimeShort, formatMnTime } from "@/lib/format-mn";
+import { formatMnDateTimeShort, formatMnTime } from "@/lib/format-mn";
 
 import { forecastWindowFromTime, weatherCodeLabelMn } from "./forecast-utils";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
-import type { FireHotspotPayload, HerderForecastPayload, HerderView } from "./types";
+import type { HerderForecastPayload, HerderView } from "./types";
 
 async function requestForecast(latitude: number, longitude: number): Promise<HerderForecastPayload> {
   const response = await fetch(`/api/herder-forecast?lat=${latitude}&lon=${longitude}`, { cache: "no-store" });
@@ -19,20 +20,14 @@ async function requestForecast(latitude: number, longitude: number): Promise<Her
 }
 
 function FireView({ onBack }: { readonly onBack: () => void }) {
-  const [payload, setPayload] = useState<FireHotspotPayload | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/fire-hotspots").then(async (response) => { const body = await response.json() as FireHotspotPayload; if (!response.ok) throw new Error(body.messageMn); if (active) setPayload(body); }).catch((reason: unknown) => active && setError(reason instanceof Error ? reason.message : "Мэдээлэл татаж чадсангүй."));
-    return () => { active = false; };
-  }, []);
   return <>
-    <ScreenHeading title="Гал түймрийн мэдээлэл" description="Хиймэл дагуулын дулааны цэг ба албан ёсны баталгааг ялгана" onBack={onBack} />
-    <Notice tone="danger" icon="fire"><strong>Гал харвал 101.</strong> NASA FIRMS-ийн цэг нь дулаан илрүүлэлт; батлагдсан түймэр эсвэл яг хил хязгаар биш.</Notice>
-    <section className="data-card"><div className="data-card__header"><div><DataBadge kind="satellite">Хиймэл дагуулын өгөгдөл</DataBadge><h2>NASA FIRMS · VIIRS SNPP NRT</h2></div><a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noreferrer">Эх сурвалж</a></div>
-      {!payload && !error ? <p className="loading-row">Мэдээлэл шалгаж байна…</p> : null}{error ? <p className="form-errors" role="alert">{error}</p> : null}
-      {payload ? <><p className="source-message">{payload.messageMn}</p><p className="timestamp">Сүүлд шалгасан: {formatMnDateTimeMedium(payload.fetchedAt)}</p>{payload.hotspots.length ? <ul className="hotspot-list">{payload.hotspots.slice(0, 50).map((hotspot) => <li key={hotspot.id}><span className="hotspot-dot" /><div><strong>{hotspot.latitude.toFixed(3)}, {hotspot.longitude.toFixed(3)}</strong><small>{formatMnDateTimeMedium(hotspot.detectedAt, "UTC")} UTC · Итгэлцүүр {hotspot.confidence}</small></div></li>)}</ul> : null}</> : null}
-    </section><aside className="trust-strip"><SpriteIcon name="info" /><p>Хуучирсан өгөгдлийг шинэ гэж харуулахгүй. FIRMS хүсэлт нь Монголын хил бус, улсыг хамарсан тэгш өнцөгт бүс тул хөрш улсын цэг орж болно. Монголын албан ёсны галын анхааруулгын эх сурвалж холбогдоогүй.</p></aside>
+    <ScreenHeading title="Гал түймрийн мэдээлэл" description="Хиймэл дагуулын дулааны цэг, танаас хэр хол, хэзээ илэрсэн" onBack={onBack} />
+    <Notice tone="danger" icon="fire"><strong>Гал харвал 101.</strong> NASA FIRMS-ийн цэг нь хиймэл дагуулын дулааны илрүүлэлт (~375 м); батлагдсан түймэр эсвэл түүний хил биш.</Notice>
+    <section className="data-card">
+      <div className="data-card__header"><div><DataBadge kind="satellite">Хиймэл дагуулын өгөгдөл</DataBadge><h2>NASA FIRMS · VIIRS (3 хиймэл дагуул)</h2></div><a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noreferrer">Эх сурвалж</a></div>
+      <FireHotspotsPanel />
+    </section>
+    <aside className="trust-strip"><SpriteIcon name="info" /><p>Хиймэл дагуул өдөрт хэд хэдэн удаа дайрч өнгөрдөг тул үүлтэй үед болон өнгөрөлтийн хооронд гал илрэхгүй байж болно. Монголын хил ба хилээс 25 км доторх цэгийг харуулна. Мэдээ нь өнгөрөлтөөс ~3 цагийн дотор шинэчлэгддэг. Монголын албан ёсны галын анхааруулгын эх сурвалж холбогдоогүй.</p></aside>
   </>;
 }
 

@@ -157,7 +157,18 @@
 .timestamp { color: var(--muted); font-size: 0.75rem; }
 .hotspot-list { display: grid; gap: .5rem; padding: 0; margin: 1rem 0 0; list-style: none; }
 .hotspot-list li { display: flex; align-items: center; gap: .7rem; padding: .65rem; border-radius: .65rem; background: #faf3ef; }
-.hotspot-dot { width: .75rem; height: .75rem; border-radius: 50%; background: #ce4a2c; box-shadow: 0 0 0 4px rgba(206,74,44,.13); }
+.hotspot-list li > div { display: grid; min-width: 0; gap: .15rem; }
+.hotspot-list strong { font-size: .875rem; }
+.hotspot-list small, .hotspot-distance { color: #5a4a40; font-size: .75rem; line-height: 1.45; }
+.hotspot-distance { color: #7a2810; font-weight: 700; }
+.fire-panel { margin-top: 1rem; }
+.fire-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .75rem; }
+.fire-filters label { display: grid; gap: .3rem; color: #3a4940; font-size: .75rem; font-weight: 700; }
+.fire-filters select { width: 100%; min-height: 2.75rem; padding: 0 .6rem; border: 1px solid #c4cec7; border-radius: .65rem; background: #fff; font: inherit; font-size: .9375rem; }
+.fire-summary { margin: 1rem 0 0; font-size: .9375rem; }
+.fire-summary strong { color: #a3300f; }
+.fire-more { margin-top: .75rem; width: 100%; }
+.hotspot-dot { flex: 0 0 auto; width: .75rem; height: .75rem; border-radius: 50%; background: #ce4a2c; box-shadow: 0 0 0 4px rgba(206,74,44,.13); }
 .hotspot-list strong, .hotspot-list small { display: block; }
 .hotspot-list strong { font-size: .75rem; }
 .hotspot-list small { margin-top: .2rem; color: var(--muted); font-size: 0.75rem; }
