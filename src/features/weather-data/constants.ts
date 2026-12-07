@@ -156,7 +156,6 @@ export const WEATHER_MODE_DEFINITIONS: readonly WeatherModeDefinition[] =
     { id: "citizen", labelMn: "Иргэн", available: true },
     { id: "herder", labelMn: "Малчин", available: true },
     { id: "agriculture", labelMn: "Тариаланч", available: true },
-    { id: "researcher", labelMn: "Судлаач", available: false },
   ] satisfies readonly WeatherModeDefinition[]);
 
 export const WEATHER_CONDITION_CODE: Readonly<

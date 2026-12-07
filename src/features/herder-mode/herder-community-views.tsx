@@ -57,9 +57,8 @@ function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: str
     } catch { setStatus("Локал мэдээллийг бүрэн устгаж чадсангүй. Browser-ийн site data тохиргоог шалгана уу."); }
   };
   return <>
-    <ScreenHeading title="Миний хэсэг" description="Итгэлтэй хүмүүс, интеграц, локал өгөгдлийн хяналт" onBack={onBack} />
+    <ScreenHeading title="Миний хэсэг" description="Итгэлтэй хүмүүс, энэ төхөөрөмж дээрх мэдээлэл" onBack={onBack} />
     <section className="form-card"><div className="section-title"><span><SpriteIcon name="person" /></span><div><h2>Итгэлтэй хүмүүс</h2><p>Дугаар эсвэл нэрийг таслалаар тусгаарлана. Автоматаар мессеж илгээхгүй.</p></div></div><label><span>Холбоо барих хүмүүс</span><textarea value={contacts} onChange={(event) => { setContacts(event.target.value); setStatus(""); }} placeholder="9911xxxx — гэр бүл, 8811xxxx — багийн хүн" /></label><button className="primary-button" type="button" onClick={saveContacts}>Энэ төхөөрөмжид хадгалах</button></section>
-    <section className="integration-list"><h2>Интеграцийн төлөв</h2><article><SpriteIcon name="message" /><div><strong>Verify.mn баталгаажуулалт</strong><p>API түлхүүр, серверийн session урсгал тохируулаагүй. Verify.mn нь гадагш SMS цацах үйлчилгээ биш.</p></div><DataBadge kind="local">Тохируулаагүй</DataBadge></article><article><SpriteIcon name="bell" /><div><strong>Push / outbound SMS</strong><p>Хүргэлтийн provider ба backend холбогдоогүй. Manual share л идэвхтэй.</p></div><DataBadge kind="local">Тохируулаагүй</DataBadge></article></section>
     <section className="danger-zone"><h2>Локал өгөгдөл</h2><p>Herder Mode-ийн ноорог, итгэлтэй хүмүүсийн мэдээллийг устгана. Буцаах боломжгүй.</p><div className="button-row"><button type="button" onClick={clearLocal}>{confirmClear ? "Тийм, бүрмөсөн устгах" : "Миний локал өгөгдлийг устгах"}</button>{confirmClear ? <button type="button" onClick={() => { setConfirmClear(false); setStatus("Устгалтыг цуцаллаа."); }}>Цуцлах</button> : null}</div></section>{status ? <p className="action-status" role="status">{status}</p> : null}
   </>;
 }

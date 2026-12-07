@@ -56,8 +56,7 @@ export type WeatherGridFieldKey =
 export type WeatherUserMode =
   | "citizen"
   | "herder"
-  | "agriculture"
-  | "researcher";
+  | "agriculture";
 
 export interface WeatherCoordinates {
   readonly latitude: number;

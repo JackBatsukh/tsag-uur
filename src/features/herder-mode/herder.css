@@ -106,7 +106,7 @@
 .emergency-numbers span { font-size: .75rem; font-weight: 750; }
 .emergency-numbers small { color: #a05558; font-size: .66rem; }
 
-.form-card, .preview-card, .analysis-card, .data-card, .hourly-card, .planner-card, .state-guide, .integration-list, .danger-zone { margin-top: 1rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(34,58,46,.04); }
+.form-card, .preview-card, .analysis-card, .data-card, .hourly-card, .planner-card, .state-guide, .danger-zone { margin-top: 1rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(34,58,46,.04); }
 .section-title { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 .section-title > span { display: grid; width: 2.4rem; height: 2.4rem; flex: 0 0 auto; place-items: center; border-radius: .7rem; background: var(--mint); color: var(--green); font-weight: 900; }
 .section-title h2 { margin: 0 0 .2rem; font-size: 1rem; }
@@ -144,7 +144,7 @@
 .success-card { display: flex; align-items: flex-start; gap: .8rem; margin-top: 1rem; padding: 1rem; border: 1px solid #b9dec9; border-radius: .85rem; background: #eff9f3; color: #245a40; }
 .success-card strong { font-size: .82rem; }
 .success-card p { margin: .25rem 0 0; font-size: .72rem; line-height: 1.5; }
-.planner-card h2, .state-guide h2, .integration-list h2, .danger-zone h2 { font-size: 1rem; }
+.planner-card h2, .state-guide h2, .danger-zone h2 { font-size: 1rem; }
 .planner-card ol { padding-left: 1.2rem; color: #3e4f46; font-size: .76rem; line-height: 1.7; }
 .muted-note, .state-guide p { margin-bottom: 0; color: var(--muted); font-size: .72rem; line-height: 1.55; }
 
@@ -215,8 +215,6 @@
 .state-guide > div { display: flex; flex-wrap: wrap; gap: .4rem; }
 .state-guide > div span { padding: .4rem .55rem; border-radius: .45rem; background: #f0f2f0; color: #5a665f; font-size: .62rem; font-weight: 780; }
 .state-guide > div span:first-child { background: #e9e4f2; color: #63527e; }
-.integration-list article { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .9rem 0; border-top: 1px solid var(--line); }
-.integration-list article p { margin: .25rem 0 0; color: var(--muted); font-size: .7rem; line-height: 1.45; }
 .danger-zone { border-color: #ecc8ca; background: #fffafa; }
 .danger-zone p { color: var(--muted); font-size: .75rem; }
 .danger-zone button { min-height: 2.75rem; padding: 0 .85rem; border: 1px solid #b53d42; border-radius: .65rem; background: #fff; color: #9a3035; cursor: pointer; font-size: .72rem; font-weight: 800; }
@@ -267,7 +265,7 @@
   .icon-button { width: 2.75rem; height: 2.75rem; }
   .emergency-numbers { grid-template-columns: 1fr 1fr; gap: .55rem; }
   .emergency-numbers a { min-height: 5.5rem; }
-  .form-card, .preview-card, .analysis-card, .data-card, .hourly-card, .planner-card, .state-guide, .integration-list, .danger-zone { padding: .9rem; border-radius: .85rem; }
+  .form-card, .preview-card, .analysis-card, .data-card, .hourly-card, .planner-card, .state-guide, .danger-zone { padding: .9rem; border-radius: .85rem; }
   /* Two short fields per row keeps the form to one screen on phones. */
   .form-grid { grid-template-columns: 1fr 1fr; gap: .65rem; }
   .form-grid .wide { grid-column: 1 / -1; }
@@ -284,8 +282,6 @@
   .data-card__header { align-items: stretch; flex-direction: column; }
   .location-bar { grid-template-columns: 1fr 1fr; padding: .7rem; }
   .weather-now > div > strong { font-size: 4rem; }
-  .integration-list article { grid-template-columns: auto 1fr; }
-  .integration-list .data-badge { grid-column: 2; justify-self: start; }
 }
 
 @media (max-width: 23rem) {

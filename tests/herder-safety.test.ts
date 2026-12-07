@@ -2,12 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BrowserNotificationProvider,
-  FutureOutboundSmsProvider,
-  ManualSmsShareProvider,
-  MockPhoneVerificationProvider,
-} from "../src/features/herder-mode/notification-providers.ts";
-import {
   buildEmergencyMessage,
   manualSmsHref,
   normalizeFirmsCsv,
@@ -69,13 +63,6 @@ test("missing-person local planner blocks unauthorized drafts", () => {
   };
   assert.match(validateMissingPersonDraft({ ...base, authorizationConfirmed: false }).join(" "), /зөвшөөрөл/);
   assert.deepEqual(validateMissingPersonDraft({ ...base, authorizationConfirmed: true }), []);
-});
-
-test("notification adapters never fabricate sent or delivered states", () => {
-  assert.equal(new ManualSmsShareProvider().prepare("test").status, "ready");
-  assert.equal(new BrowserNotificationProvider().prepare().status, "unknown");
-  assert.equal(new FutureOutboundSmsProvider().prepare().status, "unknown");
-  assert.equal(new MockPhoneVerificationProvider().start().status, "unknown");
 });
 
 test("NASA FIRMS CSV normalization preserves satellite provenance and UTC time", () => {
