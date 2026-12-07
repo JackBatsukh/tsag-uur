@@ -1,0 +1,39 @@
+# Runs the push-alert check every 15 minutes (free on GitHub Actions; the
+# Vercel Hobby plan only allows a daily cron). GitHub may start scheduled
+# runs a few minutes late and pauses them after 60 days without repository
+# activity. Repository secrets used:
+#   ALERTS_APP_URL   production URL, e.g. https://tsag-uur.vercel.app
+#   CRON_SECRET      same value as the Vercel env var CRON_SECRET
+#   VERCEL_AUTOMATION_BYPASS_SECRET  only if Deployment Protection is on
+name: Weather alerts
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: weather-alerts
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the alert check
+        env:
+          APP_URL: ${{ secrets.ALERTS_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "ALERTS_APP_URL or CRON_SECRET is not set; skipping."
+            exit 0
+          fi
+          extra=()
+          if [ -n "$BYPASS" ]; then extra=(-H "x-vercel-protection-bypass: $BYPASS"); fi
+          curl -fsS --max-time 90 -X POST "$APP_URL/api/push/check" \
+            -H "Authorization: Bearer $CRON_SECRET" "${extra[@]}"
