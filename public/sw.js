@@ -1,11 +1,14 @@
-/* Tsag-uur bounded offline shell. No API, map tile, or location caching. */
-const VERSION = "tsag-uur-v3";
+/* Tsag-uur bounded offline shell. No API, map tile, or user-location caching.
+   The public place-name list (/data/places-mn.json) is cached so place search
+   works offline. */
+const VERSION = "tsag-uur-v4";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline";
 const MAX_STATIC_ENTRIES = 80;
 const MAX_PAGE_ENTRIES = 8;
 const PUBLIC_SHELL_PAGES = ["/offline", "/herder"];
+const PLACES_URL = "/data/places-mn.json";
 
 async function trim(cacheName, maximum) {
   const cache = await caches.open(cacheName);
@@ -22,8 +25,8 @@ self.addEventListener("install", (event) => {
       await pageCache.put(request, response.clone());
       return response.text();
     }));
-    const assets = responses.flatMap((html) => [...html.matchAll(/["'](\/_next\/static\/[^"']+)["']/g)]
-      .map((match) => match[1]).filter(Boolean));
+    const assets = [PLACES_URL, ...responses.flatMap((html) => [...html.matchAll(/["'](\/_next\/static\/[^"']+)["']/g)]
+      .map((match) => match[1]).filter(Boolean))];
     if (assets.length) {
       const staticCache = await caches.open(STATIC_CACHE);
       await staticCache.addAll([...new Set(assets)]);
@@ -83,7 +86,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/_next/image") ||
-    url.pathname === "/icons.svg"
+    url.pathname === "/icons.svg" ||
+    url.pathname === PLACES_URL
   ) {
     event.respondWith(cacheFirstStatic(request));
   }

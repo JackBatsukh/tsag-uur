@@ -1,0 +1,173 @@
+/* Shared location picker. Colours follow the host mode through
+   --loc-accent; touch targets are at least 44 px, text at least 14 px. */
+.loc-picker {
+  --loc-accent-color: var(--loc-accent, #1d5f78);
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.loc-picker__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.loc-picker__value {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #b9c5ca;
+  border: 1px solid color-mix(in srgb, var(--loc-accent-color) 35%, transparent);
+  border-radius: 0.75rem;
+  background: #f3f7f8;
+  background: color-mix(in srgb, var(--loc-accent-color) 7%, #fff);
+}
+
+.loc-picker__value > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--loc-accent-color);
+}
+
+.loc-picker__value strong,
+.loc-picker__value small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.loc-picker__value strong {
+  font-size: 0.95rem;
+}
+
+.loc-picker__value small {
+  margin-top: 0.1rem;
+  color: #4f5d63;
+  font-size: 0.875rem;
+}
+
+.loc-picker__value button,
+.loc-picker__locate {
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--loc-accent-color);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--loc-accent-color);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.loc-picker__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.loc-picker__locate {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--loc-accent-color);
+  color: #fff;
+}
+
+.loc-picker__locate:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.loc-picker__locate svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.loc-search {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.loc-search input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border: 1px solid #b9c5ca;
+  border-radius: 0.65rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem; /* 16 px keeps iOS from zooming on focus */
+}
+
+.loc-search input:focus-visible,
+.loc-picker button:focus-visible {
+  outline: 3px solid var(--loc-accent-color);
+  outline: 3px solid color-mix(in srgb, var(--loc-accent-color) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.loc-search__panel {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  left: 0;
+  z-index: 40;
+  overflow: hidden;
+  border: 1px solid #b9c5ca;
+  border-radius: 0.65rem;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(20, 40, 50, 0.16);
+}
+
+.loc-search__panel[hidden] {
+  display: none;
+}
+
+.loc-search__results {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.loc-search__results li {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.loc-search__results li[aria-selected="true"],
+.loc-search__results li:hover {
+  background: #e7eef0;
+  background: color-mix(in srgb, var(--loc-accent-color) 12%, #fff);
+}
+
+.loc-picker__hint,
+.loc-picker__status {
+  margin: 0;
+  color: #4f5d63;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.loc-picker__status:empty {
+  display: none;
+}
+
+.loc-search__credit {
+  margin: 0;
+  padding: 0.3rem 0.75rem 0.45rem;
+  border-top: 1px solid #e3e9eb;
+  color: #4f5d63;
+  font-size: 0.75rem;
+}
