@@ -9,7 +9,6 @@ import {
   sampleWindVector,
 } from "../src/features/weather-data/interpolation.ts";
 import { OpenMeteoWeatherProvider } from "../src/features/weather-data/open-meteo-weather-provider.ts";
-import { SyntheticWeatherProvider } from "../src/features/weather-data/synthetic-weather-provider.ts";
 import type {
   SerializedWeatherGridFields,
   WeatherGridPayload,
@@ -27,6 +26,36 @@ function fields(snowfall: readonly number[]): SerializedWeatherGridFields {
     hourlyPrecipitationMm: [0, 0.2, 0.4, 0.6],
     snowfallCm: snowfall,
     conditionCodes: [1, 2, 3, 3],
+  };
+}
+
+/**
+ * A 9×7 grid with smoothly varying, deterministic values, so the samplers
+ * are exercised across many cells and conditions.
+ */
+function variedPayload(): WeatherGridPayload {
+  const base = payload();
+  const columns = 9;
+  const rows = 7;
+  const count = columns * rows;
+  const at = (fn: (column: number, row: number, step: number) => number, step: number) =>
+    Array.from({ length: count }, (_, index) => Math.round(fn(index % columns, Math.floor(index / columns), step) * 100) / 100);
+  const gridFields = (step: number): SerializedWeatherGridFields => ({
+    temperatureC: at((column, row) => -10 + column * 2 - row + step, step),
+    windUMps: at((column, row) => 6 * Math.sin(column / 2 + step) - row * 0.3, step),
+    windVMps: at((column, row) => 4 * Math.cos(row / 2 + step) + column * 0.2, step),
+    windSpeedMps: at((column, row) => Math.hypot(6 * Math.sin(column / 2 + step) - row * 0.3, 4 * Math.cos(row / 2 + step) + column * 0.2), step),
+    windDirectionDegrees: at((column, row) => (column * 40 + row * 25 + step * 10) % 360, step),
+    relativeHumidityPercent: at((column, row) => 40 + column * 3 + row * 2, step),
+    pressureHpa: at((column, row) => 1000 + column + row, step),
+    hourlyPrecipitationMm: at((column, row) => ((column + row + step) % 4 === 0 ? 0.8 : 0), step),
+    snowfallCm: at((column, row) => ((column * row + step) % 5 === 0 ? 0.4 : 0), step),
+    conditionCodes: at((column, row) => (column + row + step) % 4, step),
+  });
+  return {
+    ...base,
+    metadata: { ...base.metadata, gridColumns: columns, gridRows: rows, bounds: { west: 90, south: 42, east: 118, north: 52 } },
+    grids: base.timeSteps.map((timeStep, step) => ({ timeStep, fields: gridFields(step) })),
   };
 }
 
@@ -103,22 +132,10 @@ test("Open-Meteo provider rejects malformed grid lengths", () => {
   assert.throws(() => new OpenMeteoWeatherProvider(broken), /snowfallCm/);
 });
 
-test("synthetic point fast path matches full-grid interpolation exactly", () => {
-  const provider = new SyntheticWeatherProvider();
-  const latitude = 47.919;
-  const longitude = 106.918;
-  const fastSample = provider.sample(latitude, longitude, 0);
-
-  provider.getGrid(0);
-  const gridSample = provider.sample(latitude, longitude, 0);
-
-  assert.deepEqual(fastSample, gridSample);
-});
-
 test("particle sampler matches full grid sampling exactly", () => {
-  const provider = new SyntheticWeatherProvider();
+  const provider = new OpenMeteoWeatherProvider(variedPayload());
   const out = createParticleWeatherSample();
-  for (const timeIndex of [0, 6, 18]) {
+  for (const timeIndex of [0, 1]) {
     const grid = provider.getGrid(timeIndex);
     const { west, east, south, north } = grid.bounds;
     for (let step = 0; step < 400; step += 1) {
@@ -144,7 +161,7 @@ test("particle sampler matches full grid sampling exactly", () => {
 });
 
 test("wind-only sampler matches the full sampler's wind fields", () => {
-  const grid = new SyntheticWeatherProvider().getGrid(3);
+  const grid = new OpenMeteoWeatherProvider(variedPayload()).getGrid(1);
   const full = createParticleWeatherSample();
   const wind = createParticleWeatherSample();
   for (let step = 0; step < 200; step += 1) {

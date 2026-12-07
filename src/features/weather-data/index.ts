@@ -20,12 +20,7 @@ export {
   windComponentsFromDirection,
   windDirectionFromComponents,
 } from "./interpolation";
-export {
-  SyntheticWeatherProvider,
-  syntheticWeatherProvider,
-} from "./synthetic-weather-provider";
 export { OpenMeteoWeatherProvider } from "./open-meteo-weather-provider";
-export type { SyntheticWeatherProviderOptions } from "./synthetic-weather-provider";
 export type { ParticleWeatherSample } from "./interpolation";
 export type {
   WeatherBounds,

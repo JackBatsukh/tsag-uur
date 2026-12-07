@@ -7,7 +7,6 @@
  */
 
 export type WeatherDataKind =
-  | "synthetic"
   | "forecast"
   | "observation"
   | "historical-model";
@@ -121,7 +120,7 @@ export interface WeatherSample {
   readonly windDirectionDegrees: number;
   readonly windDirectionCardinal: WindDirectionCardinal;
   readonly relativeHumidityPercent: number;
-  /** Synthetic mean sea-level pressure, not station/surface pressure. */
+  /** Model mean sea-level pressure, not station/surface pressure. */
   readonly pressureHpa: number;
   readonly hourlyPrecipitationMm: number;
   readonly snowfallCm: number;
