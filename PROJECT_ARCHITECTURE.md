@@ -1,6 +1,6 @@
 # PROJECT_ARCHITECTURE.md — Tsag-uur
 
-**Status:** Phase 1 map-first frontend with a temporary live NOAA GFS/Open-Meteo grid, live-forecast Herder Mode, and Farmer Intelligence Mode demo implemented. University WRF ingestion and backend services are not implemented yet.
+**Status:** Phase 1 map-first frontend with a temporary live NOAA GFS/Open-Meteo grid, live-forecast Herder Mode, and Farmer Mode on a live Open-Meteo field forecast implemented. University WRF ingestion and backend services are not implemented yet.
 **Budget:** $0 incremental software/service spend for initial development.
 **Audience:** Citizens, Mongolian herders, researchers.
 **Purpose:** Turn meteorological model outputs into understandable forecasts, explainable risk context, and scientific exploration.
@@ -83,7 +83,7 @@ tsag-uur/
     features/
       herder-mode/       # live forecast comparison, pasture direction UI, local notes
       map/               # MapLibre adapter, base-map config, Canvas weather rendering
-      weather-data/      # provider contract, interpolation, deterministic demo dataset
+      weather-data/      # provider contract, interpolation
       weather-explorer/  # map-first UI, controls, timeline, Lite fallback
     lib/                 # typed utilities, API clients
     types/
@@ -99,21 +99,24 @@ Do not create empty directories solely to match this target tree.
 2. Select a known location or click a grid point -> interpolated point conditions and series.
 3. Change forecast valid time -> deterministic layer, wind, and point values update together.
 4. On a compact viewport's first visit or a data-saver connection, start in Lite Mode -> no MapLibre JavaScript or base-map tile requests; text/grid fallback remains useful and the user can explicitly enable the full map. A saved preference wins on later visits.
-5. Citizen, Herder, and Farmer modes are active. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode remains a non-operational demo.
+5. Citizen, Herder, and Farmer modes are active. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode gives rule-based advice from a live Open-Meteo field forecast; the rules are not validated against Mongolian field trials and the UI says so.
 
 ### 6.3 Farmer Mode data flow
 
 ```text
-Deterministic 7-day agricultural scenario
-  -> typed daily interval weather + provenance
-  -> local-only FarmField and FieldNote inputs
-  -> transparent irrigation / harvest-window / planting / risk screens
-  -> accessible cards and charts + shared MapLibre weather provider
+/api/farm-forecast?lat&lon (location rounded to ~1 km, 30 min cache, 6 h stale copy)
+  -> Open-Meteo forecast (Best Match): 7 past + 7 coming days, 72 h hourly,
+     ET₀, 6 cm soil temperature, 9–27 cm soil moisture, gusts, weather codes
+  -> normalizeOpenMeteoFarm (validates every series)
+  -> farm-advisory rules (thresholds and sources in farm-rules.ts):
+     frost, wind/hail, spray windows (GRDC Delta T), irrigation balance,
+     planting (soil temperature per crop), harvest days; frozen soil = off-season
+  -> cards with basis + unknowns, 7-day table; fields and notes stay local
 ```
 
-Farmer Mode never infers soil moisture, crop maturity, precipitation probability,
-ET₀, crop-water demand, irrigation depth, or official warnings. Its decision rules
-return explicit missing inputs, limitations, validity, and provenance. See
+Farmer Mode never claims field soil moisture, crop maturity, irrigation depth,
+or official warnings. Every card lists the forecast values it used and what it
+cannot see. See
 `FARMER_MODE_RESEARCH.md` for primary sources and the FAO-56-compatible future boundary.
 
 ### 6.2 Herder Mode 2.0 data flow

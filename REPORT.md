@@ -97,3 +97,36 @@ working, used feature unless noted.
 - **`/`:** performance 95–96, accessibility 100, CLS 0.
 - **`/herder`:** performance 98, accessibility 100.
 - **`/farmer`:** accessibility 93. The remaining contrast and target issues are in the demo body that Phase 4 replaces.
+
+## Phase 4 — Farmer mode on real Open-Meteo data
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| `demo-scenarios.ts` (5 fixed June 2026 scenarios), `advisory-engine.ts`, `weather-charts.tsx` | The farmer page ran entirely on invented weather. |
+| `SyntheticWeatherProvider` (575 lines) and its exports, the `"synthetic"` data kind | No user of it remains. The sampler tests now use a 9×7 fixture grid inside the test file. |
+| Farmer map section (MapLibre on synthetic data), the farmer "Lite" toggle, the farmer bottom nav and DEMO banner | The citizen map is the map. The farmer page loads no map code: 67 DOM nodes instead of 795. |
+| Field inputs the new rules do not use: soil type, irrigation method, growth stage, measured soil moisture/rain, area | A field that changes nothing is dead UI. Rules state these as unknowns instead. |
+
+### Added
+
+- **`/api/farm-forecast`.**
+  - It queries the Open-Meteo forecast (Best Match) for 7 past and 7 coming days, plus 72 h hourly data.
+  - It sends a location rounded to about 1 km, caches for 30 min, and serves a copy up to 6 h old labelled stale if a refresh fails.
+  - Points outside Mongolia are rejected.
+- **`farm-rules.ts`.** All thresholds live in one place, each with its source or reasoning:
+  - Frost: at or below 0 °C means avoid; 0–2 °C means watch.
+  - Spraying: wind of 3–15 km/h and a Delta T of 2–8 °C (GRDC), with no rain for 2 h.
+  - Planting: a minimum soil temperature per crop, three days in a row.
+  - Harvest: dry, calm days.
+  - Irrigation: the past-week ET₀ − rain balance and rain expected in the next 3 days.
+  - Gusts of 15 m/s or more. Hail is shown only as a model weather code.
+- **`farm-advisory.ts`.** Each card shows its level, a summary, the forecast values it used, and what it cannot know. When the soil is frozen all week, one off-season card replaces five identical ones.
+- **Several saved fields.** Each field has a name, crop, picked location, optional planting date and the farmer's own maturity check. The old v1 single field moves over automatically; the untouched demo field is dropped.
+- **Field notes** are kept, now per field.
+
+### Measured
+
+- **`/farmer` (Lighthouse mobile):** performance 97, accessibility 100 (was 93), CLS 0. JS is 181 KB, down from 191.
+- **With a saved field:** CLS 0. Notes render only after the forecast settles, so the arriving cards never push them down; an earlier build measured 0.49.
