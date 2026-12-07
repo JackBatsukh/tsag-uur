@@ -5,7 +5,9 @@ import { type FormEvent, useState } from "react";
 import { SpriteIcon } from "@/components/sprite-icon";
 import { clearSavedLocation, useSavedLocation } from "@/features/location/saved-location";
 
-import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
+import { AlertSettings } from "@/features/alerts/alert-settings";
+
+import { Notice, ScreenHeading } from "./herder-ui";
 import { validateCommunityReport } from "./safety";
 import type { CommunityReportDraft, HerderView } from "./types";
 
@@ -42,7 +44,7 @@ function ReportView({ onBack }: { readonly onBack: () => void }) {
 }
 
 function NotificationsView({ onBack }: { readonly onBack: () => void }) {
-  return <><ScreenHeading title="Мэдэгдэл" description="Зөвшөөрсөн эх сурвалж, бодит хүргэлтийн төлөв" onBack={onBack} /><section className="empty-state"><SpriteIcon name="bell" /><h2>Идэвхтэй мэдэгдэл алга</h2><p>Мэдэгдэл илгээх систем одоогоор тохируулаагүй. Хүргэсэн мэт хуурамч мэдэгдэл харуулахгүй.</p><DataBadge kind="local">Гараар шалгах горим</DataBadge></section><aside className="trust-strip"><SpriteIcon name="info" /><p>Ирээдүйд сэрэмжлүүлэг бүр эх сурвалж, шинэчилсэн цаг, зөвшөөрлийн төлөвтэй байна. Зохиомол өгөгдөл мэдэгдэл үүсгэхгүй.</p></aside></>;
+  return <><ScreenHeading title="Мэдэгдэл" description="Цасан шуурга, хахир хүйтэн, хүчтэй салхины анхааруулга" onBack={onBack} /><AlertSettings group="herder" /></>;
 }
 
 function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: string; readonly setContacts: (value: string) => void; readonly onBack: () => void }) {

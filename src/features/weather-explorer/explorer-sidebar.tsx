@@ -5,6 +5,8 @@ import type {
   WeatherMetadata,
   WeatherLayerId,
 } from "@/features/weather-data";
+import Link from "next/link";
+
 import { formatMnDateTimeShort } from "@/lib/format-mn";
 
 import type { WeatherDataStatus } from "./explorer-config";
@@ -101,6 +103,14 @@ export function ExplorerSidebar({
           <span className="toggle-control" aria-hidden="true" />
         </label>
       </div>
+
+      <Link className="sidebar-alerts-link" href="/alerts#road" prefetch={false}>
+        <span aria-hidden="true">!</span>
+        <span>
+          <strong>Цаг агаарын анхааруулга</strong>
+          <small>Цас, мөстөлт, манан, шуурга</small>
+        </span>
+      </Link>
 
       <div className="sidebar-data-note" data-live={dataStatus === "live"}>
         <InfoCircleIcon />

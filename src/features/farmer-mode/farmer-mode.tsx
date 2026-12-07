@@ -2,7 +2,10 @@
 
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import Link from "next/link";
+
 import { AppBar } from "@/components/app-bar";
+import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { LocationPicker, useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { formatMnCalendarDay, formatMnTime } from "@/lib/format-mn";
@@ -357,7 +360,10 @@ export function FarmerMode() {
       <a className="skip-link" href="#farmer-main">Үндсэн хэсэг рүү очих</a>
       <AppBar mode="farmer" />
       <main id="farmer-main" className="farmer-main">
-        <h1>Тариалангийн цаг агаар</h1>
+        <div className="farmer-title">
+          <h1>Тариалангийн цаг агаар</h1>
+          <Link className="farm-button" href="/alerts#farmer" prefetch={false}>Анхааруулга авах</Link>
+        </div>
         {recovered ? <p className="farm-status farm-status--error" role="status">Хадгалсан мэдээллийн зарим хэсэг гэмтсэн тул хаягдлаа.</p> : null}
 
         {state.fields.length ? (
@@ -413,6 +419,7 @@ export function FarmerMode() {
 
         {isClient && state.fields.length && (!field || showForm) ? clearAll : null}
       </main>
+      {field?.location ? <LazyAlertBanner group="farmer" point={field.location} placeLabel={field.name} /> : null}
     </div>
   );
 }

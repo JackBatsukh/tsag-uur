@@ -34,6 +34,20 @@
   padding: 1.25rem 0 3rem;
 }
 
+.farmer-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.farmer-title .farm-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .farmer-main h1 {
   margin: 0;
   font-size: clamp(1.5rem, 5vw, 2.1rem);

@@ -1,7 +1,7 @@
 /* Tsag-uur bounded offline shell. No API, map tile, or user-location caching.
    The public place-name list (/data/places-mn.json) is cached so place search
    works offline. */
-const VERSION = "tsag-uur-v4";
+const VERSION = "tsag-uur-v5";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline";
@@ -91,4 +91,32 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(cacheFirstStatic(request));
   }
+});
+
+/* Weather alerts (Web Push). The payload is { title, body, tag, url }. */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(self.registration.showNotification(data.title || "Tsag-uur: цаг агаарын анхааруулга", {
+    body: data.body || "",
+    tag: data.tag || "tsag-uur-alert",
+    renotify: true,
+    lang: "mn",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+    const open = windows.find((client) => client.url === target);
+    return open ? open.focus() : self.clients.openWindow(target);
+  }));
 });

@@ -1,0 +1,227 @@
+/* Weather alerts: settings screen and the in-app banner. Text ≥ 12 px, targets ≥ 44 px. */
+.alert-settings {
+  display: grid;
+  gap: 1rem;
+  color: #1c2b31;
+}
+
+.alert-notice,
+.alert-warning {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.alert-notice { border: 1px solid #c9dbe4; background: #eef5f8; }
+.alert-warning { border: 1px solid #ecd49e; background: #fff8e8; color: #5e430f; }
+.alert-notice a { color: #0c5f8a; text-decoration: underline; }
+
+.alert-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #d6e0e4;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.alert-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.alert-muted,
+.alert-status {
+  margin: 0;
+  color: #50626a;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.alert-status:empty { display: none; }
+
+.alert-places {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-places > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #e0e8eb;
+  border-radius: 0.75rem;
+}
+
+.alert-current {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  color: #7a2810;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.alert-group {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid #e0e8eb;
+  border-radius: 0.75rem;
+}
+
+.alert-group legend {
+  padding: 0 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.alert-group label,
+.alert-consent {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.alert-consent {
+  align-items: flex-start;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #e0e8eb;
+  border-radius: 0.75rem;
+  background: #fafcfc;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.alert-group input,
+.alert-consent input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  margin: 0.15rem 0 0;
+}
+
+.alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.alert-button,
+.alert-places button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid #9fb4bd;
+  border-radius: 0.7rem;
+  background: #fff;
+  color: #123b4d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.alert-button--primary {
+  border-color: #0c5f8a;
+  background: #0c5f8a;
+  color: #fff;
+}
+
+.alert-button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.alert-settings :focus-visible {
+  outline: 3px solid #0c5f8a;
+  outline-offset: 2px;
+}
+
+/* Banner: fixed so its arrival shifts nothing. Pages set --alert-bottom. */
+.alert-banner {
+  position: fixed;
+  right: 0.6rem;
+  bottom: var(--alert-bottom, 1rem);
+  left: 0.6rem;
+  z-index: 120;
+  display: flex;
+  max-width: 30rem;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-inline: auto;
+  padding: 0.7rem 0.6rem 0.7rem 0.8rem;
+  border: 1px solid #e9a77f;
+  border-left: 0.35rem solid #c2410c;
+  border-radius: 0.9rem;
+  background: #fff7f2;
+  box-shadow: 0 12px 32px rgba(40, 20, 10, 0.22);
+  color: #2a1a12;
+}
+
+.alert-banner__icon {
+  display: grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #c2410c;
+  color: #fff;
+  font-weight: 700;
+}
+
+.alert-banner__text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.15rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.alert-banner__text strong { font-size: 0.9375rem; }
+.alert-banner__text small { color: #6b4a3a; font-size: 0.75rem; }
+.alert-banner__text a { color: #8a2f08; text-decoration: underline; }
+
+.alert-banner button {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #5a3a2a;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.alerts-page {
+  min-height: 100vh;
+  background: #f4f7f8;
+}
+
+.alerts-page .app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+}
+
+.alerts-page__main {
+  display: grid;
+  gap: 0.75rem;
+  width: min(calc(100% - 1.5rem), 44rem);
+  margin-inline: auto;
+  padding: 1.25rem 0 3rem;
+}
+
+.alerts-page__main h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 5vw, 2rem);
+}

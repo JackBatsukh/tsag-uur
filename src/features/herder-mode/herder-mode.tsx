@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import { AppBar } from "@/components/app-bar";
 import { SpriteIcon } from "@/components/sprite-icon";
+import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
+import { useSavedLocation } from "@/features/location/saved-location";
 
 import { HerderHome } from "./herder-home";
 import type { HerderView } from "./types";
@@ -21,6 +23,7 @@ export function HerderMode() {
   const [view, setView] = useState<HerderView>("home");
   const [online, setOnline] = useState(true);
   const [contacts, setContacts] = useState("");
+  const savedLocation = useSavedLocation();
 
   useEffect(() => {
     const restoreTimer = window.setTimeout(() => {
@@ -53,6 +56,7 @@ export function HerderMode() {
       {view === "fire" || view === "weather" || view === "road" ? <ConditionsViews view={view} onBack={back} /> : null}
       {view === "report" || view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
     </main>
+    {savedLocation && view !== "notifications" ? <LazyAlertBanner group="herder" point={savedLocation} placeLabel={savedLocation.label} /> : null}
     <nav className="herder-bottom-nav" aria-label="Үндсэн цэс"><button className={view === "home" ? "active" : ""} type="button" onClick={() => openView("home")}><SpriteIcon name="home" /><span>Нүүр</span></button><button className={view === "sos" ? "active sos" : "sos"} type="button" onClick={() => openView("sos")}><SpriteIcon name="sos" /><span>SOS</span></button><button className={view === "notifications" ? "active" : ""} type="button" onClick={() => openView("notifications")}><SpriteIcon name="bell" /><span>Мэдэгдэл</span></button><button className={view === "profile" ? "active" : ""} type="button" onClick={() => openView("profile")}><SpriteIcon name="person" /><span>Миний хэсэг</span></button></nav>
   </div>;
 }

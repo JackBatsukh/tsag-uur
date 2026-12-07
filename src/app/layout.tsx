@@ -21,6 +21,8 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Tsag-uur" }],
   creator: "Tsag-uur",
+  appleWebApp: { capable: true, title: "Tsag-uur", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   formatDetection: {
     address: false,
     email: false,

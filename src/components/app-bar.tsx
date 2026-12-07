@@ -14,7 +14,8 @@ const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly 
 ];
 
 interface AppBarProps {
-  readonly mode: AppMode;
+  /** The active mode tab; omitted on pages shared by all modes. */
+  readonly mode?: AppMode;
   /** Brand action inside a single-page mode (e.g. Herder home); defaults to a link to "/". */
   readonly onBrandClick?: () => void;
   /** Mode-specific tools: search, status, toggles. */

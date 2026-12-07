@@ -24,6 +24,7 @@ import type {
 import { useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { saveLocation, useSavedLocation } from "@/features/location/saved-location";
+import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { useLivestockOnMap } from "@/features/herder-mode/livestock-map-flag";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 import type { MapAreaOverlay } from "@/features/map";
@@ -417,6 +418,8 @@ export function WeatherExplorer() {
             onPointPanelToggle={() => setPanelChoice(!pointPanelOpen)}
             onLiteModeToggle={() => updateLiteMode(!resolvedLiteMode)}
           />
+
+          {savedLocation ? <LazyAlertBanner group="road" point={savedLocation} placeLabel={savedLocation.label} /> : null}
 
           <p className="map-screenreader-status" aria-live="polite">
             {mapStatusMessage}

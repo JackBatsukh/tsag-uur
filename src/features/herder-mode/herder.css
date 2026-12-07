@@ -187,6 +187,7 @@
 .danger-zone p { color: var(--muted); font-size: .75rem; }
 .danger-zone button { min-height: 2.75rem; padding: 0 .85rem; border: 1px solid #b53d42; border-radius: .65rem; background: #fff; color: #9a3035; cursor: pointer; font-size: 0.75rem; font-weight: 700; }
 
+.herder-app { --alert-bottom: calc(max(.65rem, env(safe-area-inset-bottom)) + 4.9rem); }
 .herder-bottom-nav { position: fixed; right: 50%; bottom: max(.65rem, env(safe-area-inset-bottom)); z-index: 100; display: grid; width: min(calc(100% - 1rem), 30rem); grid-template-columns: repeat(4, 1fr); padding: .35rem; border: 1px solid rgba(19,73,53,.14); border-radius: 1rem; background: rgba(255,255,255,.96); box-shadow: 0 14px 40px rgba(18,53,39,.22); transform: translateX(50%); backdrop-filter: blur(14px); }
 .herder-bottom-nav button, .herder-bottom-nav a { display: flex; min-width: 0; min-height: 3.4rem; align-items: center; justify-content: center; flex-direction: column; gap: .2rem; padding: .25rem; border: 0; border-radius: .75rem; background: transparent; color: #66736b; cursor: pointer; font-size: 0.75rem; font-weight: 750; }
 .herder-bottom-nav .active { background: var(--mint); color: var(--green-dark); }
