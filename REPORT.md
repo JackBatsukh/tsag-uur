@@ -32,3 +32,33 @@ working, used feature unless noted.
 
 - **`SyntheticWeatherProvider`.** Still drives `/farmer`, which is rebuilt on real Open-Meteo data in Phase 4. It is deleted then, and its test usages move to small fixtures inside the test files.
 - **Herder "Мэдэгдэл" screen.** It honestly says no delivery backend exists. Phase 6 replaces it.
+
+## Phase 2 — device location instead of typed coordinates
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| Typed latitude/longitude fields: herder weather (2), road (4), SOS (2), livestock (2), farmer field (2) | People do not know their coordinates. Replaced by the shared location picker. |
+| Road "Хаанаас / Хаашаа" free-text names | Names now come from the picked places. |
+| `KNOWN_PLACES` (7 cities), `findKnownPlace`, `locationNameForCoordinates` in the explorer | Replaced by the full place list. |
+| `.location-bar`, `.coordinate-fields`, `.field-location-inputs` CSS | Dead with the fields above. |
+
+### Added
+
+- **`src/features/location/`**, one module for all modes:
+  - **Device location.** All failure cases have a Mongolian message: unsupported, not https, permission denied, no fix, timeout. A low-accuracy fix (over 2 km) is flagged.
+  - **Place search.** Searches in Cyrillic and also accepts о/у for ө/ү. It is an accessible combobox (arrow keys, Enter, Escape).
+  - **Nearest-place names**, for example "Тариат сумын төвөөс 10 км хойд · Архангай".
+  - **Saved location.** The user's own location, rounded to about 100 m, is kept in this device's localStorage only. It can be cleared in the picker and in Herder → Миний хэсэг.
+- **`public/data/places-mn.json`**: 354 places (Ulaanbaatar, 21 aimag centres, 323 soums, 9 UB districts). It is 5.3 KB gzipped.
+  - Built from GeoNames (CC BY 4.0) by `scripts/build-places.mjs`.
+  - Fetched only on first search or naming, never on page load.
+  - Cached by the service worker so search works offline.
+  - 55 soums without a Cyrillic name in GeoNames were spelled by hand, and UB district centres are approximate (±2 km).
+- **Behaviour per mode:**
+  - Explorer: starts at the saved location, has a locate button, and shows the place name in the point panel.
+  - Herder weather and road "from": start from the saved location.
+  - SOS: adds the nearest-place name next to the full-precision coordinates and stores nothing.
+  - Livestock: map clicks are named too.
+- No external geocoding service; no new dependency.
