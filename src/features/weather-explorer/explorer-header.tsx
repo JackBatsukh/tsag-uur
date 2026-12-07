@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
-import Link from "next/link";
 
-import { BrandMark } from "@/components/icons";
+import { AppBar } from "@/components/app-bar";
 import { SpriteIcon } from "@/components/sprite-icon";
 import { deviceErrorMessage, locateDevice, PlaceSearchBox } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
@@ -62,16 +61,7 @@ export function ExplorerHeader({
   };
 
   return (
-    <header className="explorer-header">
-      <Link className="explorer-brand" href="/" aria-label="Tsag-uur газрын зургийн нүүр">
-        <span className="explorer-brand__mark">
-          <BrandMark />
-        </span>
-        <span>
-          <strong>Tsag-uur</strong>
-          <small>Weather Intelligence</small>
-        </span>
-      </Link>
+    <AppBar mode="citizen" className="explorer-header">
 
       <div className="location-search" role="search">
         <SearchIcon />
@@ -104,6 +94,6 @@ export function ExplorerHeader({
         <span className="dataset-status__short">{status.short}</span>
       </div>
 
-    </header>
+    </AppBar>
   );
 }

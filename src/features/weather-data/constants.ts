@@ -2,7 +2,6 @@ import type {
   WeatherBounds,
   WeatherCondition,
   WeatherLayerDefinition,
-  WeatherModeDefinition,
   WeatherUnits,
   WindDirectionCardinal,
 } from "./types";
@@ -150,13 +149,6 @@ export const WEATHER_LAYER_DEFINITIONS: readonly WeatherLayerDefinition[] =
       ],
     },
   ] satisfies readonly WeatherLayerDefinition[]);
-
-export const WEATHER_MODE_DEFINITIONS: readonly WeatherModeDefinition[] =
-  Object.freeze([
-    { id: "citizen", labelMn: "Иргэн", available: true },
-    { id: "herder", labelMn: "Малчин", available: true },
-    { id: "agriculture", labelMn: "Тариаланч", available: true },
-  ] satisfies readonly WeatherModeDefinition[]);
 
 export const WEATHER_CONDITION_CODE: Readonly<
   Record<WeatherCondition, number>

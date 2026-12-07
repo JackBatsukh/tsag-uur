@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { BrandMark } from "@/components/icons";
+import { AppBar } from "@/components/app-bar";
 import { LocationPicker } from "@/features/location/location-picker";
 import { DynamicWeatherMap } from "@/features/map";
 import { formatMnCalendarDay } from "@/lib/format-mn";
@@ -221,21 +221,12 @@ export function FarmerMode() {
   return (
     <div className="farmer-app" id="top">
       <a className="skip-link" href="#farmer-main">Үндсэн агуулга руу алгасах</a>
-      <header className="farmer-header">
-        <Link className="farmer-brand" href="/" aria-label="Tsag-uur нүүр">
-          <span><BrandMark /></span>
-          <div><strong>Tsag-uur</strong><small>Farmer Intelligence</small></div>
-        </Link>
-        <nav aria-label="Үндсэн цэс">
-          <Link href="/">Цаг агаар</Link>
-          <Link href="/herder">Малчин</Link>
-          <Link href="/farmer" aria-current="page">Тариаланч</Link>
-        </nav>
-        <label className="farmer-lite-toggle">
-          <span>Lite</span>
+      <AppBar mode="farmer">
+        <label className="app-bar-toggle">
           <input type="checkbox" checked={liteMode} onChange={(event) => setSharedLiteMode(event.target.checked)} />
+          <span>Хөнгөн горим</span>
         </label>
-      </header>
+      </AppBar>
 
       <div className="farmer-demo-banner" role="note">
         <strong>DEMO</strong>

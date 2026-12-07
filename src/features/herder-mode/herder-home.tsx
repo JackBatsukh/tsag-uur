@@ -12,11 +12,10 @@ const ACTIONS: readonly { view: HerderView; icon: SpriteIconName; title: string;
   { view: "road", icon: "road", title: "Замын сэрэмжлүүлэг", description: "Хоёр цэгийн хоорондох төлөв", tone: "violet" },
 ];
 
-export function HerderHome({ online, openView }: { readonly online: boolean; readonly openView: (view: HerderView) => void }) {
+export function HerderHome({ openView }: { readonly openView: (view: HerderView) => void }) {
   return <>
     <section className="home-hero" aria-labelledby="herder-home-title">
       <h1 id="herder-home-title">Танд юу хэрэгтэй вэ?</h1>
-      {online ? null : <div className="network-pill is-offline" role="status"><span />Офлайн — дуудлага, ноорог ажиллана</div>}
     </section>
     <section className="quick-actions" aria-label="Үндсэн үйлдлүүд">{ACTIONS.map((action) => <button className={`action-card action-card--${action.tone}`} type="button" key={action.view} onClick={() => openView(action.view)}><span className="action-card__icon"><SpriteIcon name={action.icon} /></span><span><strong>{action.title}</strong><small>{action.description}</small></span><SpriteIcon className="action-card__arrow" name="arrow" /></button>)}</section>
     <button className="report-row" type="button" onClick={() => openView("report")}>

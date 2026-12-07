@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+
+import { SpriteIcon } from "@/components/sprite-icon";
+
+import "./app-bar.css";
+
+export type AppMode = "citizen" | "herder" | "farmer";
+
+const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string }[] = [
+  { mode: "citizen", href: "/", label: "Иргэн" },
+  { mode: "herder", href: "/herder", label: "Малчин" },
+  { mode: "farmer", href: "/farmer", label: "Тариаланч" },
+];
+
+interface AppBarProps {
+  readonly mode: AppMode;
+  /** Brand action inside a single-page mode (e.g. Herder home); defaults to a link to "/". */
+  readonly onBrandClick?: () => void;
+  /** Mode-specific tools: search, status, toggles. */
+  readonly children?: ReactNode;
+  readonly className?: string;
+}
+
+/**
+ * The one top bar shared by every mode: brand, mode switcher, then the
+ * mode's own tools. On phones the tools wrap to a second row.
+ */
+export function AppBar({ mode, onBrandClick, children, className = "" }: AppBarProps) {
+  const brand = (
+    <>
+      <span className="app-bar__mark"><SpriteIcon name="brand" /></span>
+      <span className="app-bar__name">Tsag-uur</span>
+    </>
+  );
+  return (
+    <header className={`app-bar ${className}`}>
+      {onBrandClick ? (
+        <button type="button" className="app-bar__brand" onClick={onBrandClick} aria-label="Tsag-uur — эхлэл">
+          {brand}
+        </button>
+      ) : (
+        <Link className="app-bar__brand" href="/" aria-label="Tsag-uur — цаг агаарын газрын зураг">
+          {brand}
+        </Link>
+      )}
+      <nav className="mode-nav" aria-label="Горим">
+        {MODES.map((item) => (
+          // No prefetch: weak phones should not download other modes in the background.
+          <Link key={item.mode} href={item.href} prefetch={false} aria-current={item.mode === mode ? "page" : undefined}>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+      {children ? <div className="app-bar__tools">{children}</div> : null}
+    </header>
+  );
+}

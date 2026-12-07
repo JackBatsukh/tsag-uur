@@ -5,7 +5,6 @@ export {
   WEATHER_CONDITION_CODE,
   WEATHER_CONDITION_LABELS_MN,
   WEATHER_LAYER_DEFINITIONS,
-  WEATHER_MODE_DEFINITIONS,
   WIND_DIRECTION_LABELS_MN,
 } from "./constants";
 export {
@@ -41,7 +40,6 @@ export type {
   WeatherLayerDefinition,
   WeatherLayerId,
   WeatherMetadata,
-  WeatherModeDefinition,
   WeatherPointForecast,
   SerializedWeatherGrid,
   SerializedWeatherGridFields,
@@ -50,7 +48,6 @@ export type {
   WeatherTimeSelector,
   WeatherTimeStep,
   WeatherUnits,
-  WeatherUserMode,
   WindDirectionCardinal,
 } from "./types";
 

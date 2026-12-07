@@ -204,7 +204,7 @@ svg {
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--color-accent-strong);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.13em;
   line-height: 1.2;
@@ -229,7 +229,7 @@ svg {
 
 .route-state__code {
   color: var(--color-error);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -321,4 +321,10 @@ svg {
     --color-line: #9dafba;
   }
 
+}
+
+/* MapLibre's own controls (scale, attribution) default to 10-11 px text. */
+.maplibregl-ctrl-scale,
+.maplibregl-ctrl-attrib {
+  font-size: 12px !important;
 }

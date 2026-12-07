@@ -289,7 +289,7 @@ export function WeatherExplorer() {
           dataStatus={dataStatus}
         />
 
-        <div className="map-stage">
+        <div className="map-stage" data-lite={resolvedLiteMode}>
           {!liteMode && provider && timeStep ? (
             <DynamicWeatherMap
               provider={provider}
@@ -324,7 +324,7 @@ export function WeatherExplorer() {
               {activeLayerDefinition.labelMn}
             </span>
             <span>·</span>
-            <span>{resolvedLiteMode ? "Lite" : { live: "GFS", stale: "Хуучирсан", loading: "…", error: "Мэдээгүй" }[dataStatus]}</span>
+            <span>{resolvedLiteMode ? "Хөнгөн" : { live: "GFS", stale: "Хуучирсан", loading: "…", error: "Мэдээгүй" }[dataStatus]}</span>
           </div>
 
           {!resolvedLiteMode && provider ? (

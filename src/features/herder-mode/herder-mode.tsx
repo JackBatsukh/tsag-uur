@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
+import { AppBar } from "@/components/app-bar";
 import { SpriteIcon } from "@/components/sprite-icon";
 
 import { HerderHome } from "./herder-home";
@@ -41,14 +41,16 @@ export function HerderMode() {
 
   return <div className="herder-app">
     <a className="skip-link" href="#herder-main">Үндсэн хэсэг рүү очих</a>
-    <header className="herder-header"><button className="brand-button" type="button" onClick={() => openView("home")} aria-label="Малчин горимын нүүр"><span className="brand-mark"><SpriteIcon name="brand" /></span><span><strong>Tsag-uur</strong><small>Малчин</small></span></button><div className={`header-network ${online ? "is-online" : "is-offline"}`}><span />{online ? "Сүлжээтэй" : "Офлайн"}</div><Link className="explorer-link" href="/" prefetch={false}><SpriteIcon name="map" />Ерөнхий зураг</Link></header>
+    <AppBar mode="herder" onBrandClick={() => openView("home")}>
+      {online ? null : <div className="network-pill is-offline" role="status"><span />Офлайн — дуудлага, ноорог ажиллана</div>}
+    </AppBar>
     <main id="herder-main" className="herder-main">
-      {view === "home" ? <HerderHome online={online} openView={openView} /> : null}
+      {view === "home" ? <HerderHome openView={openView} /> : null}
       {view === "sos" ? <SosView contacts={contacts} onBack={back} /> : null}
       {view === "livestock" || view === "person" ? <SearchViews view={view} contacts={contacts} onBack={back} /> : null}
       {view === "fire" || view === "weather" || view === "road" ? <ConditionsViews view={view} onBack={back} /> : null}
       {view === "report" || view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
     </main>
-    <nav className="herder-bottom-nav" aria-label="Үндсэн цэс"><button className={view === "home" ? "active" : ""} type="button" onClick={() => openView("home")}><SpriteIcon name="home" /><span>Нүүр</span></button><Link href="/" prefetch={false}><SpriteIcon name="map" /><span>Газрын зураг</span></Link><button className={view === "notifications" ? "active" : ""} type="button" onClick={() => openView("notifications")}><SpriteIcon name="bell" /><span>Мэдэгдэл</span></button><button className={view === "profile" ? "active" : ""} type="button" onClick={() => openView("profile")}><SpriteIcon name="person" /><span>Миний хэсэг</span></button></nav>
+    <nav className="herder-bottom-nav" aria-label="Үндсэн цэс"><button className={view === "home" ? "active" : ""} type="button" onClick={() => openView("home")}><SpriteIcon name="home" /><span>Нүүр</span></button><button className={view === "sos" ? "active sos" : "sos"} type="button" onClick={() => openView("sos")}><SpriteIcon name="sos" /><span>SOS</span></button><button className={view === "notifications" ? "active" : ""} type="button" onClick={() => openView("notifications")}><SpriteIcon name="bell" /><span>Мэдэгдэл</span></button><button className={view === "profile" ? "active" : ""} type="button" onClick={() => openView("profile")}><SpriteIcon name="person" /><span>Миний хэсэг</span></button></nav>
   </div>;
 }

@@ -53,11 +53,6 @@ export type WeatherGridFieldKey =
   | "relativeHumidityPercent"
   | "pressureHpa";
 
-export type WeatherUserMode =
-  | "citizen"
-  | "herder"
-  | "agriculture";
-
 export interface WeatherCoordinates {
   readonly latitude: number;
   readonly longitude: number;
@@ -203,12 +198,6 @@ export interface WeatherLayerDefinition {
   readonly unit: string;
   readonly valueRange: readonly [number, number];
   readonly colorStops: readonly WeatherColorStop[];
-}
-
-export interface WeatherModeDefinition {
-  readonly id: WeatherUserMode;
-  readonly labelMn: string;
-  readonly available: boolean;
 }
 
 /**

@@ -1,25 +1,15 @@
-import Link from "next/link";
-
 import {
   WEATHER_LAYER_DEFINITIONS,
-  WEATHER_MODE_DEFINITIONS,
 } from "@/features/weather-data";
 import type {
   WeatherMetadata,
   WeatherLayerId,
-  WeatherUserMode,
 } from "@/features/weather-data";
 import { formatMnDateTimeShort } from "@/lib/format-mn";
 
 import type { WeatherDataStatus } from "./explorer-config";
 
 import { CloseIcon, InfoCircleIcon, LiteIcon } from "./explorer-icons";
-
-const MODE_ROUTES: Partial<Record<WeatherUserMode, string>> = {
-  citizen: "/",
-  herder: "/herder",
-  agriculture: "/farmer",
-};
 
 interface ExplorerSidebarProps {
   readonly open: boolean;
@@ -82,27 +72,11 @@ export function ExplorerSidebar({
         ))}
       </div>
 
-      <div className="sidebar-section">
-        <p className="sidebar-section__label">Хэрэглэгчийн горим</p>
-        <div className="mode-grid">
-          {WEATHER_MODE_DEFINITIONS.filter((mode) => mode.available && MODE_ROUTES[mode.id]).map((mode) => (
-            <Link
-              key={mode.id}
-              href={MODE_ROUTES[mode.id] ?? "/"}
-              aria-current={mode.id === "citizen" ? "page" : undefined}
-              onClick={onClose}
-            >
-              {mode.labelMn}
-            </Link>
-          ))}
-        </div>
-      </div>
-
       <div className="sidebar-section sidebar-toggles">
         <label className="toggle-row">
           <span className="toggle-row__icon"><LiteIcon /></span>
           <span>
-            <strong>Lite Mode</strong>
+            <strong>Хөнгөн горим</strong>
             <small>Хурдан, бага дата зарцуулна</small>
           </span>
           <input
