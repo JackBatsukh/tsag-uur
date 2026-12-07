@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buildEmergencyMessage,
+  buildLivestockMessage,
   manualSmsHref,
   normalizeFirmsCsv,
   validateCommunityReport,
@@ -21,6 +22,11 @@ test("emergency preview is pure text and never claims automatic dispatch", () =>
   });
   assert.match(message, /SOS/);
   assert.match(message, /47\.91840, 106\.91770/);
+  assert.doesNotMatch(message, /Ойролцоо/);
+  assert.match(
+    buildEmergencyMessage({ category: "stranded", description: "", contactName: "", latitude: "48.2", longitude: "99.9", placeLabel: "Тариат сумын төвөөс 4 км зүүн" }),
+    /Ойролцоо: Тариат сумын төвөөс 4 км зүүн/,
+  );
   assert.match(message, /автоматаар илгээгээгүй/);
   assert.equal(manualSmsHref(message).startsWith("sms:?body="), true);
 });
@@ -50,6 +56,11 @@ test("livestock sharing requires explicit trusted contacts and essential details
   };
   assert.deepEqual(validateLivestockShare(draft, 1), []);
   assert.match(validateLivestockShare(draft, 0).join(" "), /итгэлтэй хүн/);
+  // A picked place alone is enough; the message names it.
+  const picked = { ...draft, lastSeenPlace: "", lastSeenPlaceLabel: "Тариат сумын төвөөс 6 км зүүн" };
+  assert.deepEqual(validateLivestockShare(picked, 1), []);
+  assert.match(buildLivestockMessage(picked), /Сүүлд харсан газар: Тариат сумын төвөөс 6 км зүүн/);
+  assert.match(validateLivestockShare({ ...picked, lastSeenPlaceLabel: "" }, 1).join(" "), /газраа сонгох/);
 });
 
 test("missing-person local planner blocks unauthorized drafts", () => {

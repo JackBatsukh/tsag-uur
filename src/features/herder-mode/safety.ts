@@ -34,6 +34,7 @@ export function buildEmergencyMessage(draft: EmergencyDraft): string {
   const longitude = parseCoordinate(draft.longitude, -180, 180);
   if (latitude !== null && longitude !== null) {
     lines.push(`Байршил: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
+    if (draft.placeLabel?.trim()) lines.push(`Ойролцоо: ${draft.placeLabel.trim()}`);
     lines.push(`Газрын зураг: https://www.openstreetmap.org/?mlat=${latitude.toFixed(5)}&mlon=${longitude.toFixed(5)}#map=12/${latitude.toFixed(5)}/${longitude.toFixed(5)}`);
   } else {
     lines.push("Байршил: оруулаагүй");
@@ -63,10 +64,15 @@ export function validateLivestockShare(
   const errors: string[] = [];
   const count = Number(draft.count);
   if (!Number.isInteger(count) || count < 1) errors.push("Алга болсон малын тоог оруулна уу.");
-  if (!draft.lastSeenPlace.trim()) errors.push("Сүүлд харсан газрыг оруулна уу.");
+  if (!lastSeenPlaceText(draft)) errors.push("Сүүлд харсан газраа сонгох эсвэл нутгийн нэрийг бичнэ үү.");
   if (!Number.isFinite(Date.parse(draft.lastSeenTime))) errors.push("Сүүлд харсан огноо, цагийг оруулна уу.");
   if (trustedContactCount < 1) errors.push("Дор хаяж нэг итгэлтэй хүнээ сонгоно уу.");
   return errors;
+}
+
+/** Local name and/or nearest-place description, e.g. "Хар-Ус — Тариат сумын төвөөс 6 км зүүн". */
+function lastSeenPlaceText(draft: MissingLivestockDraft): string {
+  return [draft.lastSeenPlace.trim(), draft.lastSeenPlaceLabel?.trim() ?? ""].filter(Boolean).join(" — ");
 }
 
 export function buildLivestockMessage(draft: MissingLivestockDraft): string {
@@ -74,7 +80,7 @@ export function buildLivestockMessage(draft: MissingLivestockDraft): string {
   const lines = [
     "АЛГА БОЛСОН МАЛ — ХАЙХАД ТУСЛААРАЙ",
     `${draft.species}: ${Number.isFinite(count) ? count : draft.count} толгой`,
-    `Сүүлд харсан газар: ${draft.lastSeenPlace || "оруулаагүй"}`,
+    `Сүүлд харсан газар: ${lastSeenPlaceText(draft) || "оруулаагүй"}`,
     `Сүүлд харсан цаг: ${draft.lastSeenTime || "оруулаагүй"}`,
   ];
   if (draft.directionNote.trim()) lines.push(`Чиглэл / таних тэмдэг: ${draft.directionNote.trim()}`);

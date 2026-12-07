@@ -3,6 +3,8 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
+import { labelForPoint, LocationPicker } from "@/features/location/location-picker";
+import type { PickedLocation } from "@/features/location/location-picker";
 
 import { DynamicLivestockSearchMap } from "./dynamic-livestock-search-map";
 import { compassLabelMn, simulateLivestockProbability } from "./livestock-probability";
@@ -81,7 +83,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
     const latitude = Number(target.lastSeenLatitude);
     const longitude = Number(target.lastSeenLongitude);
     if (!target.lastSeenLatitude.trim() || !target.lastSeenLongitude.trim() || !validCoordinatePair(latitude, longitude)) {
-      setStatus("Сүүлд харсан газрын координат оруулна уу, эсвэл «Одоогийн байршил»-ыг дарна уу.");
+      setStatus("Сүүлд харсан газраа сонгоно уу: «Миний байршил», газрын нэр эсвэл газрын зураг.");
       return;
     }
     if (!Number.isFinite(Date.parse(target.lastSeenTime))) { setStatus("Сүүлд харсан огноо, цагаа оруулна уу."); return; }
@@ -90,20 +92,31 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
     catch (reason) { setStatus(reason instanceof Error ? reason.message : "Архив татаж чадсангүй."); }
     finally { setSearching(false); }
   };
-  const useCurrentLocation = () => {
-    if (!navigator.geolocation) { setStatus("Энэ төхөөрөмж байршил дэмжихгүй. Координатаа гараар оруулна уу."); return; }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const next = { ...draft, lastSeenLatitude: position.coords.latitude.toFixed(5), lastSeenLongitude: position.coords.longitude.toFixed(5) };
-        setDraft(next); setSearch(null); persist(next); setStatus("");
-      },
-      () => setStatus("Байршлын зөвшөөрөл олдсонгүй. Координатаа гараар оруулна уу."),
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 300_000 },
-    );
+  const lastSeen: PickedLocation | null = useMemo(() => {
+    const latitude = Number(draft.lastSeenLatitude);
+    const longitude = Number(draft.lastSeenLongitude);
+    if (!draft.lastSeenLatitude.trim() || !validCoordinatePair(latitude, longitude)) return null;
+    return { latitude, longitude, label: draft.lastSeenPlaceLabel ?? "", source: "map" };
+  }, [draft.lastSeenLatitude, draft.lastSeenLongitude, draft.lastSeenPlaceLabel]);
+  const changeLastSeen = (value: PickedLocation | null) => {
+    const next = {
+      ...draft,
+      lastSeenLatitude: value ? value.latitude.toFixed(5) : "",
+      lastSeenLongitude: value ? value.longitude.toFixed(5) : "",
+      lastSeenPlaceLabel: value?.label ?? "",
+    };
+    setDraft(next); setSearch(null); setPreview(false); persist(next); setStatus("");
   };
   const moveLastSeen = (point: HerderCoordinates) => {
-    const next = { ...draft, lastSeenLatitude: point.latitude.toFixed(5), lastSeenLongitude: point.longitude.toFixed(5) };
+    const next = { ...draft, lastSeenLatitude: point.latitude.toFixed(5), lastSeenLongitude: point.longitude.toFixed(5), lastSeenPlaceLabel: "" };
     setDraft(next); persist(next);
+    // Name the new point for the message once the place list answers.
+    void labelForPoint(point).then((label) => setDraft((current) => {
+      if (current.lastSeenLatitude !== next.lastSeenLatitude || current.lastSeenLongitude !== next.lastSeenLongitude) return current;
+      const named = { ...current, lastSeenPlaceLabel: label };
+      persist(named);
+      return named;
+    }));
     void analyze(next);
   };
   const prepare = () => { const nextErrors = validateLivestockShare(draft, trustedCount); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
@@ -124,12 +137,8 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
         <label><span>Сүүлд харсан цаг</span><input type="datetime-local" value={draft.lastSeenTime} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
         <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-        <div className="coordinate-fields wide">
-          <label><span>Сүүлд харсан газар · өргөрөг</span><input inputMode="decimal" value={draft.lastSeenLatitude} onChange={(event) => update("lastSeenLatitude", event.target.value)} placeholder="47.9184" /></label>
-          <label><span>уртраг</span><input inputMode="decimal" value={draft.lastSeenLongitude} onChange={(event) => update("lastSeenLongitude", event.target.value)} placeholder="106.9177" /></label>
-          <button className="secondary-button" type="button" onClick={useCurrentLocation}><SpriteIcon name="map" />Одоогийн байршил</button>
-        </div>
-        <label><span>Газрын нэр</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
+        <div className="wide"><LocationPicker label="Сүүлд харсан газар" value={lastSeen} onChange={changeLastSeen} hint={search ? "Газрын зураг дээр дарж засаж болно." : undefined} /></div>
+        <label><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
         <label><span>Хайх дээд зай (км)</span><input inputMode="numeric" min="1" max="100" type="number" value={draft.maxSearchKm} onChange={(event) => update("maxSearchKm", event.target.value)} /></label>
         <label className="wide"><span>Зүс, им, онцлог</span><textarea rows={2} value={draft.directionNote} onChange={(event) => update("directionNote", event.target.value)} placeholder="Улаан будагтай, хар толгойтой..." /></label>
       </div>

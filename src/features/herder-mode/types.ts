@@ -63,6 +63,8 @@ export interface MissingLivestockDraft {
   readonly directionNote: string;
   readonly lastSeenLatitude: string;
   readonly lastSeenLongitude: string;
+  /** Nearest-place name for the coordinates; empty = resolve on display. */
+  readonly lastSeenPlaceLabel?: string;
   readonly observedDirectionDegrees: string;
   readonly maxSearchKm: string;
 }
@@ -117,6 +119,8 @@ export interface EmergencyDraft {
   readonly contactName: string;
   readonly latitude: string;
   readonly longitude: string;
+  /** Nearest-place description of the coordinates, e.g. "Тариат сумын төвөөс 3 км зүүн". */
+  readonly placeLabel?: string;
 }
 
 export interface MissingPersonDraft {

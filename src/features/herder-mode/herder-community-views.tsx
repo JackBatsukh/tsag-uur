@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
+import { clearSavedLocation, useSavedLocation } from "@/features/location/saved-location";
 
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import { validateCommunityReport } from "./safety";
@@ -48,18 +49,21 @@ function NotificationsView({ onBack }: { readonly onBack: () => void }) {
 function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: string; readonly setContacts: (value: string) => void; readonly onBack: () => void }) {
   const [status, setStatus] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const savedLocation = useSavedLocation();
   const saveContacts = () => { try { window.localStorage.setItem(CONTACTS_KEY, contacts); setStatus("Итгэлтэй хүмүүс зөвхөн энэ төхөөрөмжид хадгалагдлаа."); } catch { setStatus("Итгэлтэй хүмүүсийг энэ төхөөрөмжид хадгалж чадсангүй."); } };
   const clearLocal = () => {
     if (!confirmClear) { setConfirmClear(true); setStatus("Устгалтыг батлахын тулд улаан товчийг дахин дарна уу."); return; }
     try {
       Object.keys(window.localStorage).filter((key) => key.startsWith(HERDER_STORAGE_PREFIX)).forEach((key) => window.localStorage.removeItem(key));
+      clearSavedLocation();
       setContacts(""); setStatus("Herder Mode-ийн локал мэдээллийг энэ төхөөрөмжөөс устгалаа."); setConfirmClear(false);
     } catch { setStatus("Локал мэдээллийг бүрэн устгаж чадсангүй. Browser-ийн site data тохиргоог шалгана уу."); }
   };
   return <>
     <ScreenHeading title="Миний хэсэг" description="Итгэлтэй хүмүүс, энэ төхөөрөмж дээрх мэдээлэл" onBack={onBack} />
     <section className="form-card"><div className="section-title"><span><SpriteIcon name="person" /></span><div><h2>Итгэлтэй хүмүүс</h2><p>Дугаар эсвэл нэрийг таслалаар тусгаарлана. Автоматаар мессеж илгээхгүй.</p></div></div><label><span>Холбоо барих хүмүүс</span><textarea value={contacts} onChange={(event) => { setContacts(event.target.value); setStatus(""); }} placeholder="9911xxxx — гэр бүл, 8811xxxx — багийн хүн" /></label><button className="primary-button" type="button" onClick={saveContacts}>Энэ төхөөрөмжид хадгалах</button></section>
-    <section className="danger-zone"><h2>Локал өгөгдөл</h2><p>Herder Mode-ийн ноорог, итгэлтэй хүмүүсийн мэдээллийг устгана. Буцаах боломжгүй.</p><div className="button-row"><button type="button" onClick={clearLocal}>{confirmClear ? "Тийм, бүрмөсөн устгах" : "Миний локал өгөгдлийг устгах"}</button>{confirmClear ? <button type="button" onClick={() => { setConfirmClear(false); setStatus("Устгалтыг цуцаллаа."); }}>Цуцлах</button> : null}</div></section>{status ? <p className="action-status" role="status">{status}</p> : null}
+    <section className="form-card"><div className="section-title"><span><SpriteIcon name="location" /></span><div><h2>Хадгалсан байршил</h2><p>Зөвхөн энэ утсанд, ойролцоогоор (~100 м) хадгална. Сервер рүү илгээхгүй.</p></div></div>{savedLocation ? <div className="button-row"><p className="saved-location">{savedLocation.label || `${savedLocation.latitude}, ${savedLocation.longitude}`}</p><button className="secondary-button" type="button" onClick={() => { clearSavedLocation(); setStatus("Хадгалсан байршлыг устгалаа."); }}>Арилгах</button></div> : <p className="saved-location">Байршил хадгалаагүй.</p>}</section>
+    <section className="danger-zone"><h2>Локал өгөгдөл</h2><p>Ноорог, итгэлтэй хүмүүс, хадгалсан байршлыг устгана. Буцаах боломжгүй.</p><div className="button-row"><button type="button" onClick={clearLocal}>{confirmClear ? "Тийм, бүрмөсөн устгах" : "Миний локал өгөгдлийг устгах"}</button>{confirmClear ? <button type="button" onClick={() => { setConfirmClear(false); setStatus("Устгалтыг цуцаллаа."); }}>Цуцлах</button> : null}</div></section>{status ? <p className="action-status" role="status">{status}</p> : null}
   </>;
 }
 

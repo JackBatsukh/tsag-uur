@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
+import { LocationPicker } from "@/features/location/location-picker";
+import type { PickedLocation } from "@/features/location/location-picker";
 
 import { ScreenHeading, Notice } from "./herder-ui";
 import { buildEmergencyMessage, manualSmsHref } from "./safety";
@@ -15,15 +17,20 @@ export function SosView({ contacts, onBack }: { readonly contacts: string; reado
   const [draft, setDraft] = useState<EmergencyDraft>(EMPTY);
   const [preview, setPreview] = useState(false);
   const [status, setStatus] = useState("");
+  const [location, setLocation] = useState<PickedLocation | null>(null);
   const message = useMemo(() => buildEmergencyMessage(draft), [draft]);
 
-  const useLocation = () => {
-    if (!navigator.geolocation) { setStatus("Координатаа гараар оруулна уу."); return; }
-    navigator.geolocation.getCurrentPosition(
-      (position) => setDraft((value) => ({ ...value, latitude: position.coords.latitude.toFixed(5), longitude: position.coords.longitude.toFixed(5) })),
-      () => setStatus("Байршлын зөвшөөрөлгүй. SOS байршилгүйгээр ажиллана."),
-      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 600_000 },
-    );
+  // The SOS message keeps full precision; nothing here is stored.
+  const changeLocation = (next: PickedLocation | null) => {
+    setLocation(next);
+    setDraft((value) => ({
+      ...value,
+      latitude: next ? next.latitude.toFixed(5) : "",
+      longitude: next ? next.longitude.toFixed(5) : "",
+      // A label that is just the coordinates again adds nothing to the message.
+      placeLabel: next && !/^-?\d/.test(next.label) ? next.label : "",
+    }));
+    setPreview(false);
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(message); setStatus("Мессеж хуулсан. Хаашаа илгээхээ та өөрөө сонгоно."); }
@@ -43,7 +50,7 @@ export function SosView({ contacts, onBack }: { readonly contacts: string; reado
       <label><span>Тусламжийн төрөл</span><select value={draft.category} onChange={(event) => { setDraft({ ...draft, category: event.target.value as EmergencyDraft["category"] }); setPreview(false); }}><option value="stranded">Хүн төөрсөн / саатсан</option><option value="medical">Эмнэлгийн тусламж</option><option value="vehicle">Машин эвдэрсэн</option><option value="livestock">Малтай холбоотой</option><option value="snowstorm">Цасан шуурга / зуд</option><option value="other">Бусад</option></select></label>
       <label><span>Таны нэр эсвэл таних нэр</span><input value={draft.contactName} onChange={(event) => { setDraft({ ...draft, contactName: event.target.value }); setPreview(false); }} placeholder="Бат — Хар-Ус баг" /></label>
       <label className="wide"><span>Юу болсон бэ?</span><textarea value={draft.description} onChange={(event) => { setDraft({ ...draft, description: event.target.value }); setPreview(false); }} placeholder="Нөхцөл, хэдэн хүн, ямар тусламж хэрэгтэйг бичнэ үү." /></label>
-      <div className="coordinate-fields wide"><label><span>Өргөрөг</span><input inputMode="decimal" value={draft.latitude} onChange={(event) => setDraft({ ...draft, latitude: event.target.value })} placeholder="47.9184" /></label><label><span>Уртраг</span><input inputMode="decimal" value={draft.longitude} onChange={(event) => setDraft({ ...draft, longitude: event.target.value })} placeholder="106.9177" /></label><button className="secondary-button" type="button" onClick={useLocation}><SpriteIcon name="location" />Одоогийн байршил</button></div>
+      <div className="wide"><LocationPicker label="Таны байршил" value={location} onChange={changeLocation} hint="Байршилгүй ч мессеж бэлдэж болно. Ойрын уул, ус, багийн нэрээ тайлбарт бичээрэй." /></div>
     </div><div className="contact-note"><SpriteIcon name="person" /><span>Итгэлтэй хүмүүс: {contacts.trim() || "Миний хэсэгт дугаар оруулаагүй"}</span></div><button className="primary-button" type="button" onClick={() => setPreview(true)}>2. Мессежээ урьдчилан харах</button></section>
     {preview ? <section className="preview-card" aria-live="polite"><div className="section-title"><span>2</span><div><h2>Та өөрөө баталж хуваалцана</h2><p>Tsag-uur хүргэлтийг баталгаажуулахгүй.</p></div></div><pre>{message}</pre><div className="share-actions"><button type="button" onClick={copy}><SpriteIcon name="copy" />Хуулах</button><button type="button" onClick={share}><SpriteIcon name="share" />Хуваалцах</button><a href={manualSmsHref(message)} onClick={() => setStatus("SMS апп нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />SMS нээх</a></div></section> : null}
     {status ? <p className="action-status" role="status">{status}</p> : null}

@@ -1,4 +1,5 @@
 .herder-app {
+  --loc-accent: #176b4d;
   --ink: #17251f;
   --muted: #647169;
   --line: #dce3de;
@@ -112,16 +113,15 @@
 .section-title h2 { margin: 0 0 .2rem; font-size: 1rem; }
 .section-title p { margin: 0; color: var(--muted); font-size: .72rem; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
-.form-card label, .location-bar label { display: flex; min-width: 0; flex-direction: column; gap: .35rem; color: #3a4940; font-size: .7rem; font-weight: 780; }
+.form-card label { display: flex; min-width: 0; flex-direction: column; gap: .35rem; color: #3a4940; font-size: .7rem; font-weight: 780; }
 .form-card > label { margin-bottom: 1rem; }
-.form-card input, .form-card select, .form-card textarea, .location-bar input { width: 100%; min-height: 3rem; padding: .7rem .8rem; border: 1px solid #c4cec7; border-radius: .65rem; outline: none; background: #fff; color: var(--ink); font-size: .86rem; }
+.form-card input, .form-card select, .form-card textarea { width: 100%; min-height: 3rem; padding: .7rem .8rem; border: 1px solid #c4cec7; border-radius: .65rem; outline: none; background: #fff; color: var(--ink); font-size: .86rem; }
 .form-card textarea { min-height: 6rem; resize: vertical; }
-.form-card input:focus, .form-card select:focus, .form-card textarea:focus, .location-bar input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(23,107,77,.13); }
+.form-card input:focus, .form-card select:focus, .form-card textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(23,107,77,.13); }
 .form-grid .wide { grid-column: 1 / -1; }
-.coordinate-fields { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: .75rem; }
 .check-field { display: flex !important; min-height: 3rem; flex-direction: row !important; align-items: center; gap: .65rem !important; padding: .7rem; border: 1px solid var(--line); border-radius: .65rem; background: #fafbf9; line-height: 1.4; }
 .check-field input { width: 1.25rem; min-height: 1.25rem; flex: 0 0 auto; }
-.primary-button, .secondary-button, .share-actions button, .share-actions a, .location-bar button { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .45rem; padding: 0 1rem; border-radius: .7rem; cursor: pointer; font-size: .76rem; font-weight: 820; }
+.primary-button, .secondary-button, .share-actions button, .share-actions a { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .45rem; padding: 0 1rem; border-radius: .7rem; cursor: pointer; font-size: .76rem; font-weight: 820; }
 .primary-button { margin-top: 1rem; border: 1px solid var(--green); background: var(--green); color: #fff; }
 .secondary-button { border: 1px solid #aebdb4; background: #fff; color: var(--green-dark); }
 .button-row, .share-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
@@ -188,9 +188,6 @@
 .hotspot-list strong { font-size: .75rem; }
 .hotspot-list small { margin-top: .2rem; color: var(--muted); font-size: .65rem; }
 
-.location-bar { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: end; gap: .65rem; padding: .9rem; border: 1px solid var(--line); border-radius: .85rem; background: #fff; }
-.location-bar button { border: 1px solid var(--green); background: var(--green); color: #fff; }
-.location-bar button:last-child { background: #fff; color: var(--green); }
 .empty-state { display: grid; min-height: 19rem; place-items: center; align-content: center; gap: .7rem; margin-top: 1rem; padding: 2rem; border: 1px dashed #bac7bf; border-radius: 1rem; background: #fff; text-align: center; }
 .empty-state > svg { width: 3rem; height: 3rem; color: #779184; }
 .empty-state h2 { margin: 0; font-size: 1.05rem; }
@@ -227,14 +224,12 @@
 @media (hover: hover) {
   .action-card:hover { border-color: color-mix(in srgb, var(--tone) 45%, white); box-shadow: 0 10px 26px rgba(34,58,46,.1); transform: translateY(-2px); }
   .explorer-link:hover { background: rgba(255,255,255,.1); }
-  .primary-button:hover, .location-bar button:hover { background: var(--green-dark); }
+  .primary-button:hover { background: var(--green-dark); }
 }
 
 @media (max-width: 52rem) {
   .herder-main { width: min(calc(100% - 1rem), 74rem); padding-top: 1.1rem; }
   .quick-actions { grid-template-columns: 1fr 1fr; }
-  .location-bar { grid-template-columns: 1fr 1fr; }
-  .location-bar button { min-height: 3rem; }
   .weather-now { grid-template-columns: 1fr; }
   .route-results { grid-template-columns: 1fr; }
 }
@@ -270,9 +265,7 @@
   .form-grid { grid-template-columns: 1fr 1fr; gap: .65rem; }
   .form-grid .wide { grid-column: 1 / -1; }
   .form-grid > label:has(input[type="datetime-local"], textarea) { grid-column: 1 / -1; }
-  .coordinate-fields { grid-column: 1 / -1 !important; grid-template-columns: 1fr 1fr; }
-  .coordinate-fields button, .coordinate-fields label:last-child:nth-child(3) { grid-column: 1 / -1; }
-  .form-card input, .form-card select, .form-card textarea, .location-bar input { font-size: 1rem; }
+  .form-card input, .form-card select, .form-card textarea { font-size: 1rem; }
   .primary-button, .secondary-button { width: 100%; }
   .button-row, .share-actions { display: grid; grid-template-columns: 1fr; }
   .share-actions button, .share-actions a { width: 100%; }
@@ -280,7 +273,6 @@
   .analysis-card dl, .weather-now dl, .route-results dl, .probability-card dl { grid-template-columns: 1fr 1fr; }
   .livestock-search-map { min-height: 23rem; }
   .data-card__header { align-items: stretch; flex-direction: column; }
-  .location-bar { grid-template-columns: 1fr 1fr; padding: .7rem; }
   .weather-now > div > strong { font-size: 4rem; }
 }
 
@@ -288,8 +280,6 @@
   .quick-actions { grid-template-columns: 1fr; }
   .action-card { min-height: 6.8rem; grid-template-columns: auto 1fr auto; }
   .action-card__icon { grid-column: auto; }
-  .coordinate-fields, .location-bar { grid-template-columns: 1fr; }
-  .coordinate-fields button, .coordinate-fields label:last-child:nth-child(3) { grid-column: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -298,5 +288,8 @@
 
 @media (prefers-contrast: more) {
   .herder-app { --line: #7c8981; --muted: #3c4741; }
-  .form-card input, .form-card select, .form-card textarea, .location-bar input { border-width: 2px; }
+  .form-card input, .form-card select, .form-card textarea { border-width: 2px; }
 }
+
+.link-button { min-height: 2.75rem; padding: 0 .5rem; border: 0; background: none; color: var(--green); cursor: pointer; font-weight: 800; text-decoration: underline; }
+.saved-location { flex: 1 1 12rem; margin: 0; font-size: .9rem; font-weight: 700; }
