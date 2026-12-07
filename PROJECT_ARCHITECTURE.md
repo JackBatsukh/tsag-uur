@@ -19,7 +19,7 @@ Browser (mobile-first)
    | HTTPS
 CDN / edge caching (optional free tier)
    |---- Next.js App Router: server components and small client islands
-   |---- WeatherDataProvider: cached Open-Meteo GFS grid with explicit synthetic fallback; processed WRF source later
+   |---- WeatherDataProvider: cached Open-Meteo GFS grid, last good grid shown as stale on failure; processed WRF source later
    |---- /api/weather-grid: 21×11 Mongolia-area sample grid, 24 hourly steps, 30-minute upstream cache
    |---- /api/herder-forecast: validated coordinates -> Open-Meteo live forecast adapter
    |---- /api/livestock-search: last-seen point/time -> recent archived weather analysis
@@ -95,12 +95,11 @@ tsag-uur/
 Do not create empty directories solely to match this target tree.
 
 ## 6. Initial user flows
-1. Open the explorer -> Mongolia map, selected GFS layer, source/validity disclosure, and an explicit synthetic fallback only when live retrieval fails.
+1. Open the explorer -> Mongolia map, selected GFS layer, source/validity disclosure. If retrieval fails, the last real grid is shown with its fetch time as stale; with none, an error and retry.
 2. Select a known location or click a grid point -> interpolated point conditions and series.
 3. Change forecast valid time -> deterministic layer, wind, and point values update together.
 4. On a compact viewport's first visit or a data-saver connection, start in Lite Mode -> no MapLibre JavaScript or base-map tile requests; text/grid fallback remains useful and the user can explicitly enable the full map. A saved preference wins on later visits.
-5. Open `/dashboard` -> the Phase 1 information-dashboard reference.
-6. Citizen, Herder, and Farmer modes are active. Researcher mode remains unavailable. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode remains a non-operational demo.
+5. Citizen, Herder, and Farmer modes are active. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode remains a non-operational demo.
 
 ### 6.3 Farmer Mode data flow
 
@@ -135,7 +134,7 @@ Task-first mobile home
 
 All sensitive person/livestock drafts remain on the current device. The application does not expose a public missing-person database, does not auto-send SOS or neighbor alerts, and does not claim delivery without a configured provider. The missing-livestock workflow converts each archived hourly wind from its meteorological “from” direction to downwind flow and displays ordered inspection hypotheses rather than probabilities. Search distance is entered by the herder; it is not inferred as animal travel distance. See `HERDER_MODE_RESEARCH.md` and `HERDER_MODE_2_REPORT.md`.
 
-NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Verify.mn remains behind a provider boundary because its documented flow is user-originated SMS verification/event delivery, not general outbound alert broadcasting. A separate supported provider and backend are required before real neighbor SMS or push delivery can be enabled.
+NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Real neighbour SMS or push delivery needs a delivery backend that is not built yet.
 
 Future provider adapters should expose:
 
@@ -158,8 +157,10 @@ Open-Meteo GFS point batches (temporary live source)
   -> Canvas colour raster + vector-driven wind, rain, snow, and dust particles
   -> point panel + hourly timeline
 
-If the live source fails, the UI keeps the map usable with the existing
-deterministic synthetic provider and labels the entire experience as a demo fallback.
+If the live source fails, the server serves its last grid (up to 6 h) with a
+`Warning` header and the browser falls back to the last grid it stored in the Cache
+API. Both are labelled stale with their fetch time. With no real grid the UI shows an
+error and a retry button; it never substitutes synthetic values.
 
 Processed WRF fields (future)
   -> versioned offline conversion and validation
@@ -169,8 +170,8 @@ Processed WRF fields (future)
 
 Live GFS values are model forecasts, not observations or official warnings. The exact
 GFS model initialization time is not exposed by this adapter, so the UI shows retrieval
-and valid times without inventing a run time. Synthetic fallback values must always show
-`DEMO FALLBACK — Зохиомол өгөгдөл`; they must not be presented as observations or forecasts.
+and valid times without inventing a run time. Grids older than 3 h, or served from a
+cache after a failed refresh, are labelled stale.
 
 ## 7. API sketch (future, not implemented)
 ```http
@@ -231,7 +232,7 @@ All chosen core frameworks/libraries are free/open source. Running infrastructur
 - **ADR-012:** Agricultural advisory results must separate weather-suitable windows from agronomic readiness; FAO-56 water-balance outputs remain unavailable until required inputs and validation exist.
 - **ADR-013:** Open-Meteo is a temporary, zero-account Herder Mode forecast adapter. It is not an official Mongolian warning feed and can later be replaced behind the route boundary by validated university WRF products.
 - **ADR-014:** Missing-livestock areas are ordered inspection hypotheses, not probability surfaces. Weather influence uses recent archived model data; reported direction and search distance remain explicit herder inputs.
-- **ADR-015:** The public explorer temporarily samples NOAA GFS through the Open-Meteo GFS API into a coarse 21×11/24-hour grid. It is a cached, attributed forecast adapter—not an observation or official warning source—and synthetic data is retained only as an explicit availability fallback until university WRF products replace it.
+- **ADR-015:** The public explorer temporarily samples NOAA GFS through the Open-Meteo GFS API into a coarse 21×11/24-hour grid. It is a cached, attributed forecast adapter—not an observation or official warning source—There is no synthetic fallback in the explorer.
 - **ADR-016:** Herder Mode 2.0 is task-first. Emergency, search, fire, road, report, and profile views are dynamically loaded only after explicit user navigation.
 - **ADR-017:** Sensitive Herder drafts remain browser-local until authenticated storage, moderation, retention, deletion, and abuse controls are implemented. Service Worker routes never cache `/api/*` responses.
 - **ADR-018:** Manual share providers may report only `ready/opened/unknown`; `sent/delivered` require confirmation from a real delivery provider.
