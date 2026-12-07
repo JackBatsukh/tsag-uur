@@ -5,7 +5,6 @@ import {
   buildEmergencyMessage,
   buildLivestockMessage,
   manualSmsHref,
-  normalizeFirmsCsv,
   validateCommunityReport,
   validateLivestockShare,
   validateMissingPersonDraft,
@@ -74,18 +73,6 @@ test("missing-person local planner blocks unauthorized drafts", () => {
   };
   assert.match(validateMissingPersonDraft({ ...base, authorizationConfirmed: false }).join(" "), /зөвшөөрөл/);
   assert.deepEqual(validateMissingPersonDraft({ ...base, authorizationConfirmed: true }), []);
-});
-
-test("NASA FIRMS CSV normalization preserves satellite provenance and UTC time", () => {
-  const csv = [
-    "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence",
-    "47.1234,105.5678,330.1,0.4,0.5,2026-11-11,0425,N,VIIRS,n",
-  ].join("\n");
-  const [hotspot] = normalizeFirmsCsv(csv);
-  assert.ok(hotspot);
-  assert.equal(hotspot.source, "NASA FIRMS");
-  assert.equal(hotspot.detectedAt, "2026-11-11T04:25:00.000Z");
-  assert.equal(hotspot.latitude, 47.1234);
 });
 
 test("community report validation keeps unreviewed content in draft workflow", () => {

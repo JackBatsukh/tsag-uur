@@ -151,27 +151,3 @@ export interface CommunityReportDraft {
   readonly locationNote: string;
   readonly correctionOf: string;
 }
-
-export interface FireHotspot {
-  readonly id: string;
-  readonly latitude: number;
-  readonly longitude: number;
-  readonly detectedAt: string;
-  readonly confidence: string;
-  readonly satellite: string;
-  readonly instrument: string;
-  readonly source: "NASA FIRMS";
-}
-
-export interface FireHotspotPayload {
-  readonly configured: boolean;
-  readonly fetchedAt: string;
-  readonly source: {
-    readonly name: "NASA FIRMS";
-    readonly url: string;
-    readonly product: string;
-    readonly provenance: "satellite";
-  };
-  readonly hotspots: readonly FireHotspot[];
-  readonly messageMn: string;
-}

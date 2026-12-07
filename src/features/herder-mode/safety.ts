@@ -1,7 +1,6 @@
 import type {
   CommunityReportDraft,
   EmergencyDraft,
-  FireHotspot,
   MissingLivestockDraft,
   MissingPersonDraft,
 } from "./types";
@@ -94,57 +93,4 @@ export function validateCommunityReport(draft: CommunityReportDraft): readonly s
   if (draft.description.trim().length < 10) errors.push("Нөхцөл байдлыг 10-аас дээш тэмдэгтээр тайлбарлана уу.");
   if (!Number.isFinite(Date.parse(draft.eventTime))) errors.push("Үйл явдал болсон цагийг оруулна уу.");
   return errors;
-}
-
-function csvRow(line: string): string[] {
-  const values: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index]!;
-    if (character === '"') {
-      if (quoted && line[index + 1] === '"') {
-        current += '"';
-        index += 1;
-      } else quoted = !quoted;
-    } else if (character === "," && !quoted) {
-      values.push(current);
-      current = "";
-    } else current += character;
-  }
-  values.push(current);
-  return values;
-}
-
-export function normalizeFirmsCsv(csv: string): readonly FireHotspot[] {
-  const lines = csv.trim().split(/\r?\n/).filter(Boolean);
-  if (lines.length < 2) return [];
-  const headers = csvRow(lines[0]!).map((value) => value.trim().toLowerCase());
-  const position = (name: string) => headers.indexOf(name);
-  const latitudeIndex = position("latitude");
-  const longitudeIndex = position("longitude");
-  const dateIndex = position("acq_date");
-  const timeIndex = position("acq_time");
-  if ([latitudeIndex, longitudeIndex, dateIndex, timeIndex].some((index) => index < 0)) return [];
-
-  return lines.slice(1).flatMap((line, rowIndex) => {
-    const values = csvRow(line);
-    const latitude = Number(values[latitudeIndex]);
-    const longitude = Number(values[longitudeIndex]);
-    const date = values[dateIndex];
-    const time = (values[timeIndex] ?? "").padStart(4, "0");
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !date || !/^\d{4}$/.test(time)) return [];
-    const detectedAt = new Date(`${date}T${time.slice(0, 2)}:${time.slice(2)}:00Z`);
-    if (Number.isNaN(detectedAt.getTime())) return [];
-    return [{
-      id: `${date}-${time}-${latitude.toFixed(4)}-${longitude.toFixed(4)}-${rowIndex}`,
-      latitude,
-      longitude,
-      detectedAt: detectedAt.toISOString(),
-      confidence: values[position("confidence")] || "unknown",
-      satellite: values[position("satellite")] || "unknown",
-      instrument: values[position("instrument")] || "VIIRS",
-      source: "NASA FIRMS" as const,
-    }];
-  });
 }
