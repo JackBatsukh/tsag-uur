@@ -10,9 +10,9 @@ const MAP_IDLE_TIMEOUT_MS = 1_500;
 
 function MapLoadingState() {
   return (
-    <div className="map-state map-state--loading" role="status" aria-label="MapLibre газрын зураг ачаалж байна">
+    <div className="map-state map-state--loading" role="status" aria-label="Газрын зураг ачаалж байна">
       <span className="map-state__spinner" aria-hidden="true" />
-      <span className="sr-only">MapLibre газрын зураг ачаалж байна</span>
+      <span className="sr-only">Газрын зураг ачаалж байна</span>
     </div>
   );
 }

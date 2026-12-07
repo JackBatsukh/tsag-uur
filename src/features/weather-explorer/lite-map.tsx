@@ -36,7 +36,7 @@ export function LiteMap({
   return (
     <section className="lite-map" aria-labelledby="lite-map-title">
       <div className="lite-map__grid" aria-hidden="true">
-        <span className="lite-map__mongolia">MONGOLIA</span>
+        <span className="lite-map__mongolia">МОНГОЛ</span>
         {sample ? (
           <span
             className="lite-map__pin"
@@ -49,12 +49,11 @@ export function LiteMap({
       </div>
       <div className="lite-map__content">
         <span className="lite-map__icon"><LiteIcon /></span>
-        <p className="eyebrow">Low-bandwidth view</p>
         <h1 id="lite-map-title">
-          {initializing ? "Горимыг шалгаж байна" : "Lite Mode идэвхтэй"}
+          {initializing ? "Горимыг шалгаж байна" : "Хөнгөн горим"}
         </h1>
         <p>
-          MapLibre, OpenStreetMap tile болон wind animation ачаалаагүй. Текстэн цаг агаарын мэдээлэл хэвийн ажиллана.
+          Газрын зураг, салхины хөдөлгөөнийг ачаалаагүй тул дата бага зарцуулна. Цаг агаарын мэдээ бүрэн ажиллана.
         </p>
         <p className="lite-map__freshness">
           {metadata ? (
@@ -62,7 +61,7 @@ export function LiteMap({
           ) : "Цаг агаарын мэдээ ачаалж байна…"}
           {sample ? (
             <> · Хүчинтэй: <time dateTime={sample.validTime}>{formatUlaanbaatarTimestamp(sample.validTime)}</time></>
-          ) : null} ULAT
+          ) : null} (Улаанбаатарын цаг)
         </p>
         {sample ? (
           <div className="lite-map__selection">
@@ -75,7 +74,7 @@ export function LiteMap({
         ) : null}
         {!initializing ? (
           <button type="button" onClick={onEnableFullMap}>
-            Интерактив зураг ачаалах
+            Газрын зураг ачаалах
           </button>
         ) : null}
       </div>

@@ -233,7 +233,7 @@ export function WeatherMap({
           event.preventDefault();
           publishStatus({
             status: "webgl-unavailable",
-            message: "Графикийн орчин тасарлаа. Lite Mode ашиглана уу.",
+            message: "Газрын зургийн график тасарлаа. Хөнгөн горимыг ашиглана уу.",
           });
         };
         canvas.addEventListener("webglcontextlost", onContextLost);
@@ -280,7 +280,7 @@ export function WeatherMap({
           status: gpuUnavailable ? "webgl-unavailable" : "error",
           message:
             gpuUnavailable
-              ? "Энэ төхөөрөмж WebGL дэмжихгүй байна. Lite Mode ашиглана уу."
+              ? "Энэ төхөөрөмж газрын зургийн графикийг дэмжихгүй байна. Хөнгөн горимыг ашиглана уу."
               : error instanceof Error
               ? `Газрын зургийг эхлүүлж чадсангүй: ${error.message}`
               : "Газрын зургийг эхлүүлж чадсангүй.",

@@ -151,7 +151,7 @@ export async function GET(request: Request) {
       source: Object.freeze({
         name: "Open-Meteo",
         url: "https://open-meteo.com/en/docs",
-        model: "Best Match олон загварын урьдчилсан төлөв",
+        model: "Олон загварын нэгтгэсэн урьдчилсан төлөв (Open-Meteo Best Match)",
       }),
       limitationsMn: Object.freeze([
         "Албан ёсны ЦУОШГ-ын сэрэмжлүүлгийн суваг холбогдоогүй.",

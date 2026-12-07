@@ -35,15 +35,14 @@ function ReportView({ onBack }: { readonly onBack: () => void }) {
   };
   return <>
     <ScreenHeading title="Мэдээлэх / Залруулга санал болгох" description="Олон нийтийн мэдээллийг албан ёсны анхааруулгаас тусад нь хадгална" onBack={onBack} />
-    <Notice icon="report"><strong>Одоогоор зөвхөн ноорог.</strong> Moderation backend холбогдоогүй тул “илгээгдсэн”, “баталгаажсан” гэж худал харуулахгүй.</Notice>
+    <Notice icon="report"><strong>Одоогоор зөвхөн ноорог.</strong> Мэдээллийг хянах систем холбогдоогүй тул “илгээгдсэн”, “баталгаажсан” гэж худал харуулахгүй.</Notice>
     <form className="form-card" onSubmit={save}><div className="form-grid"><label><span>Төрөл</span><select required value={draft.category} onChange={(event) => update("category", event.target.value)}><option value="">Сонгох</option>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label><label><span>Үйл явдал болсон цаг</span><input type="datetime-local" value={draft.eventTime} onChange={(event) => update("eventTime", event.target.value)} /></label><label className="wide"><span>Тайлбар</span><textarea value={draft.description} onChange={(event) => update("description", event.target.value)} placeholder="Юу, хаана, хэзээ болсон бэ? Баттай ба таамаг мэдээллээ ялгана уу." /></label><label><span>Байршлын ерөнхий тайлбар</span><input value={draft.locationNote} onChange={(event) => update("locationNote", event.target.value)} placeholder="Яг гэрийн байршил бүү оруул" /></label><label><span>Залруулж буй ноорог</span><input value={draft.correctionOf} onChange={(event) => update("correctionOf", event.target.value)} placeholder="Ноорог ID эсвэл тайлбар" /></label></div>{errors.length ? <ul className="form-errors" role="alert">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}<button className="primary-button" type="submit">Энэ төхөөрөмжид ноорог хадгалах</button></form>
-    {saved ? <div className="success-card" role="status"><SpriteIcon name="copy" /><div><strong>Ноорог хадгалагдлаа</strong><p>Төлөв: Draft. Сервер, хянагч, олон нийтэд илгээгээгүй.</p></div></div> : null}
-    <section className="state-guide"><h2>Хяналтын төлөв</h2><div><span>Draft</span><span>Submitted</span><span>Awaiting review</span><span>Verified</span><span>Disputed</span><span>Rejected</span><span>Resolved</span></div><p>Local хувилбар зөвхөн Draft үүсгэнэ. Бусад төлөвийг бодит moderation backend удирдана.</p></section>
+    {saved ? <div className="success-card" role="status"><SpriteIcon name="copy" /><div><strong>Ноорог хадгалагдлаа</strong><p>Ноорог. Сервер, хянагч, олон нийтэд илгээгээгүй.</p></div></div> : null}
   </>;
 }
 
 function NotificationsView({ onBack }: { readonly onBack: () => void }) {
-  return <><ScreenHeading title="Мэдэгдэл" description="Зөвшөөрсөн эх сурвалж, бодит хүргэлтийн төлөв" onBack={onBack} /><section className="empty-state"><SpriteIcon name="bell" /><h2>Идэвхтэй мэдэгдэл алга</h2><p>Browser push болон серверийн хуваарьт мэдэгдлийн backend тохируулаагүй. Хүргэсэн мэт хуурамч мэдэгдэл харуулахгүй.</p><DataBadge kind="local">Гараар шалгах горим</DataBadge></section><aside className="trust-strip"><SpriteIcon name="info" /><p>Ирээдүйд сэрэмжлүүлэг бүр эх сурвалж, шинэчилсэн цаг, зөвшөөрлийн төлөвтэй байна. Зохиомол өгөгдөл мэдэгдэл үүсгэхгүй.</p></aside></>;
+  return <><ScreenHeading title="Мэдэгдэл" description="Зөвшөөрсөн эх сурвалж, бодит хүргэлтийн төлөв" onBack={onBack} /><section className="empty-state"><SpriteIcon name="bell" /><h2>Идэвхтэй мэдэгдэл алга</h2><p>Мэдэгдэл илгээх систем одоогоор тохируулаагүй. Хүргэсэн мэт хуурамч мэдэгдэл харуулахгүй.</p><DataBadge kind="local">Гараар шалгах горим</DataBadge></section><aside className="trust-strip"><SpriteIcon name="info" /><p>Ирээдүйд сэрэмжлүүлэг бүр эх сурвалж, шинэчилсэн цаг, зөвшөөрлийн төлөвтэй байна. Зохиомол өгөгдөл мэдэгдэл үүсгэхгүй.</p></aside></>;
 }
 
 function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: string; readonly setContacts: (value: string) => void; readonly onBack: () => void }) {
@@ -57,7 +56,7 @@ function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: str
       Object.keys(window.localStorage).filter((key) => key.startsWith(HERDER_STORAGE_PREFIX)).forEach((key) => window.localStorage.removeItem(key));
       clearSavedLocation();
       setContacts(""); setStatus("Herder Mode-ийн локал мэдээллийг энэ төхөөрөмжөөс устгалаа."); setConfirmClear(false);
-    } catch { setStatus("Локал мэдээллийг бүрэн устгаж чадсангүй. Browser-ийн site data тохиргоог шалгана уу."); }
+    } catch { setStatus("Локал мэдээллийг бүрэн устгаж чадсангүй. Хөтчийн тохиргооноос энэ сайтын өгөгдлийг устгана уу."); }
   };
   return <>
     <ScreenHeading title="Миний хэсэг" description="Итгэлтэй хүмүүс, энэ төхөөрөмж дээрх мэдээлэл" onBack={onBack} />

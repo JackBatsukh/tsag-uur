@@ -64,7 +64,7 @@ export function MobileBottomNav({
         <span className="mobile-bottom-nav__icon" aria-hidden="true">
           <LiteIcon />
         </span>
-        <span>Lite</span>
+        <span>Хөнгөн</span>
       </button>
     </nav>
   );

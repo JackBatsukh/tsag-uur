@@ -190,7 +190,7 @@ async function buildWeatherPayload(): Promise<WeatherGridPayload> {
     const fetchedAt = new Date().toISOString();
     const metadata = Object.freeze({
       datasetId: `open-meteo-gfs-${time[0]}`,
-      title: "Монгол орны NOAA GFS урьдчилсан төлвийн дээжлэгдсэн grid",
+      title: "Монгол орны NOAA GFS урьдчилсан төлөв (цэгэн дээж)",
       dataKind: "forecast" as const,
       isSynthetic: false,
       isScientificallyValidated: false,
@@ -218,7 +218,7 @@ async function buildWeatherPayload(): Promise<WeatherGridPayload> {
         precipitation: "mm/h" as const,
         snowfall: "cm/h" as const,
       }),
-      disclaimer: "Open-Meteo-оор дамжуулсан NOAA GFS урьдчилсан төлөв. Албан ёсны ЦУОШГ-ын сэрэмжлүүлэг биш; дэлгэцийн grid ойролцоогоор 120 км зайтай дээжлэгдсэн.",
+      disclaimer: "Open-Meteo-оор дамжуулсан NOAA GFS урьдчилсан төлөв. Албан ёсны ЦУОШГ-ын сэрэмжлүүлэг биш; цэгүүд хоорондоо ойролцоогоор 120 км зайтай.",
     });
 
     const grids = timeSteps.map((timeStep, timeIndex) => {

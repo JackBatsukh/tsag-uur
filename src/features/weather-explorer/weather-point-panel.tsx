@@ -54,8 +54,8 @@ export function WeatherPointPanel({
       <section className="point-panel point-panel--empty" aria-live="polite">
         <InfoCircleIcon />
         <div>
-          <strong>Цаг агаарын grid-ээс гадуур цэг</strong>
-          <p>Монголыг хамарсан тэгш өнцөгт grid дотор цэг сонгоно уу.</p>
+          <strong>Мэдээний хүрээнээс гадуур цэг</strong>
+          <p>Монголын нутаг дэвсгэр дотор цэг сонгоно уу.</p>
         </div>
       </section>
     );
@@ -153,16 +153,16 @@ export function WeatherPointPanel({
             <dd>{sample.coordinates.latitude.toFixed(3)}° N, {sample.coordinates.longitude.toFixed(3)}° E</dd>
           </div>
           <div>
-            <dt>Provider</dt>
+            <dt>Эх сурвалж</dt>
             <dd>{metadata.sourceUrl ? <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">{metadata.model}</a> : metadata.model}</dd>
           </div>
           <div>
             <dt>Татсан</dt>
-            <dd><time dateTime={metadata.generatedAt}>{formatUlaanbaatarTimestamp(metadata.generatedAt)} ULAT</time></dd>
+            <dd><time dateTime={metadata.generatedAt}>{formatUlaanbaatarTimestamp(metadata.generatedAt)} (Улаанбаатарын цаг)</time></dd>
           </div>
           <div>
-            <dt>Grid</dt>
-            <dd>{metadata.gridColumns} × {metadata.gridRows} · ~{metadata.nominalResolutionKm} км</dd>
+            <dt>Цэгийн нягт</dt>
+            <dd>~{metadata.nominalResolutionKm} км тутамд ({metadata.gridColumns} × {metadata.gridRows})</dd>
           </div>
         </dl>
       </details>

@@ -116,7 +116,7 @@ export async function GET(request: Request) {
       source: Object.freeze({
         name: "Open-Meteo",
         url: "https://open-meteo.com/en/docs",
-        model: "Best Match · сүүлийн 7 хоногийн архивлагдсан загварын цагийн мэдээлэл",
+        model: "Сүүлийн 7 хоногийн загварын цагийн мэдээ (Open-Meteo Best Match)",
       }),
       limitationsMn: Object.freeze([
         "Энэ нь GPS мөр эсвэл малын хөдөлгөөний баталгаажсан загвар биш.",

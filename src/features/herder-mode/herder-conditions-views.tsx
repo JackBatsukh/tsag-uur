@@ -32,7 +32,7 @@ function FireView({ onBack }: { readonly onBack: () => void }) {
     <section className="data-card"><div className="data-card__header"><div><DataBadge kind="satellite">Хиймэл дагуулын өгөгдөл</DataBadge><h2>NASA FIRMS · VIIRS SNPP NRT</h2></div><a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noreferrer">Эх сурвалж</a></div>
       {!payload && !error ? <p className="loading-row">Мэдээлэл шалгаж байна…</p> : null}{error ? <p className="form-errors" role="alert">{error}</p> : null}
       {payload ? <><p className="source-message">{payload.messageMn}</p><p className="timestamp">Сүүлд шалгасан: {formatMnDateTimeMedium(payload.fetchedAt)}</p>{payload.hotspots.length ? <ul className="hotspot-list">{payload.hotspots.slice(0, 50).map((hotspot) => <li key={hotspot.id}><span className="hotspot-dot" /><div><strong>{hotspot.latitude.toFixed(3)}, {hotspot.longitude.toFixed(3)}</strong><small>{formatMnDateTimeMedium(hotspot.detectedAt, "UTC")} UTC · Итгэлцүүр {hotspot.confidence}</small></div></li>)}</ul> : null}</> : null}
-    </section><aside className="trust-strip"><SpriteIcon name="info" /><p>Хуучирсан өгөгдлийг “live” гэж нэрлэхгүй. FIRMS хүсэлт нь Монголын хил бус, улсыг хамарсан тэгш өнцөгт бүс тул хөрш улсын цэг орж болно. Монголын албан ёсны галын анхааруулгын эх сурвалж холбогдоогүй.</p></aside>
+    </section><aside className="trust-strip"><SpriteIcon name="info" /><p>Хуучирсан өгөгдлийг шинэ гэж харуулахгүй. FIRMS хүсэлт нь Монголын хил бус, улсыг хамарсан тэгш өнцөгт бүс тул хөрш улсын цэг орж болно. Монголын албан ёсны галын анхааруулгын эх сурвалж холбогдоогүй.</p></aside>
   </>;
 }
 
