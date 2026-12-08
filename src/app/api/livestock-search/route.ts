@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { analyzeLivestockWeather } from "@/features/herder-mode/forecast-utils";
+import { MAX_SIGHTING_AGE_MS } from "@/features/herder-mode/safety";
 import type {
   HerderHourlyWeather,
   LivestockSearchPayload,
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
   const lastSeenValue = requestUrl.searchParams.get("lastSeen");
   const lastSeenMs = lastSeenValue ? Date.parse(lastSeenValue) : Number.NaN;
   const nowMs = Date.now();
-  const earliestAllowed = nowMs - 7 * 24 * 60 * 60 * 1000;
+  const earliestAllowed = nowMs - MAX_SIGHTING_AGE_MS;
 
   if (latitude === null || longitude === null) {
     return NextResponse.json({ error: "Сүүлд харсан газрын координат хүчинтэй биш байна." }, { status: 400 });

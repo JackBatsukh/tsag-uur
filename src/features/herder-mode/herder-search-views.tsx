@@ -28,7 +28,7 @@ import {
   weatherKey,
 } from "./livestock-store";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
-import { buildLivestockMessage, manualSmsHref, validateLivestockShare, validateMissingPersonDraft } from "./safety";
+import { MAX_SIGHTING_AGE_MS, buildLivestockMessage, manualSmsHref, sightingTimeProblem, validateLivestockShare, validateMissingPersonDraft } from "./safety";
 import type { HerderView, MissingLivestockDraft, MissingPersonDraft } from "./types";
 
 // MapLibre loads only once an estimate exists, never with the herder page.
@@ -52,8 +52,8 @@ function restore<Value>(key: string, fallback: Value): Value {
 }
 
 /** Current local time as a datetime-local value. */
-function nowLocalInput(): string {
-  const now = new Date();
+function nowLocalInput(offsetMs = 0): string {
+  const now = new Date(Date.now() + offsetMs);
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
@@ -115,8 +115,9 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       setStatus("Сүүлд харсан газраа сонгоно уу: «Миний байршил» эсвэл газрын нэр.");
       return;
     }
+    const timeProblem = sightingTimeProblem(draft.lastSeenTime, Date.now());
+    if (timeProblem) { setStatus(timeProblem); return; }
     const time = Date.parse(draft.lastSeenTime);
-    if (!Number.isFinite(time)) { setStatus("Сүүлд харсан огноо, цагаа оруулна уу."); return; }
     const previous = previousSightings[previousSightings.length - 1];
     if (previous && time <= Date.parse(previous.time)) {
       setStatus("Шинэ мэдээний цаг өмнөх мэдээнээс хойш байх ёстой.");
@@ -176,7 +177,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       <div className="form-grid">
         <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}>{LIVESTOCK_SPECIES.map((item) => <option key={item.id}>{item.labelMn}</option>)}</select></label>
         <label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
-        <label><span>{previousSightings.length ? "Шинээр харсан цаг" : "Сүүлд харсан цаг"}</span><input type="datetime-local" value={draft.lastSeenTime} max={nowLocalInput()} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
+        <label><span>{previousSightings.length ? "Шинээр харсан цаг" : "Сүүлд харсан цаг"} <small>(сүүлийн 7 хоногт)</small></span><input type="datetime-local" value={draft.lastSeenTime} min={nowLocalInput(-MAX_SIGHTING_AGE_MS)} max={nowLocalInput()} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
         <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <div className="wide"><LocationPicker label={previousSightings.length ? "Шинээр харсан газар" : "Сүүлд харсан газар"} value={lastSeen} onChange={changeLastSeen} hint="Үндсэн газрын зураг дээр дарж ч засаж болно." /></div>
         <label className="wide"><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>

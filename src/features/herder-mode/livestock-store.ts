@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { LIVESTOCK_CHANGE_EVENT, subscribeLivestock } from "./livestock-map-flag";
 import type { LivestockWeatherHour } from "./livestock-estimate";
 import { MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
+import { sightingTimeProblem } from "./safety";
 import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft } from "./types";
 
 /**
@@ -159,6 +160,8 @@ export async function fetchLivestockWeather(draft: MissingLivestockDraft): Promi
   const point = lastSeenPoint(draft);
   const key = weatherKey(draft);
   if (!point || !key) throw new Error("Сүүлд харсан газар, цагаа оруулна уу.");
+  const timeProblem = sightingTimeProblem(draft.lastSeenTime, Date.now());
+  if (timeProblem) throw new Error(timeProblem);
   const query = new URLSearchParams({
     lat: String(point.latitude),
     lon: String(point.longitude),

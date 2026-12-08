@@ -56,6 +56,31 @@ export function validateMissingPersonDraft(draft: MissingPersonDraft): readonly 
   return errors;
 }
 
+/** The livestock weather archive reaches this far back (Open-Meteo past_hours=168). */
+export const MAX_SIGHTING_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** A little clock drift between phone and server is allowed. */
+const SIGHTING_FUTURE_SLACK_MS = 60 * 60 * 1000;
+
+function formatLocalMn(ms: number): string {
+  const date = new Date(ms);
+  return `${date.getMonth() + 1}-р сарын ${date.getDate()}, ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * Why the last-seen time cannot be used for the estimate, or null when it
+ * can. Mirrors the check in /api/livestock-search so the herder gets a clear
+ * answer before any request is sent.
+ */
+export function sightingTimeProblem(lastSeenTime: string, now: number): string | null {
+  const time = Date.parse(lastSeenTime);
+  if (!Number.isFinite(time)) return "Сүүлд харсан огноо, цагаа оруулна уу.";
+  if (time > now + SIGHTING_FUTURE_SLACK_MS) return "Сүүлд харсан цаг ирээдүйд байна. Одоогоос өмнөх цагийг сонгоно уу.";
+  if (time < now - MAX_SIGHTING_AGE_MS) {
+    return `Сүүлд харсан цаг (${formatLocalMn(time)}) 7 хоногоос өмнө байна. Тооцоо сүүлийн 7 хоногийн цаг агаарын мэдээгээр хийгддэг тул ${formatLocalMn(now - MAX_SIGHTING_AGE_MS)}-аас хойших цагийг сонгоно уу. Үүнээс өмнө алга болсон бол сүүлийн 7 хоногт хэн нэгэн харсан газар, цагийг оруулна уу.`;
+  }
+  return null;
+}
+
 export function validateLivestockShare(
   draft: MissingLivestockDraft,
   trustedContactCount: number,

@@ -5,6 +5,7 @@ import {
   buildEmergencyMessage,
   buildLivestockMessage,
   manualSmsHref,
+  sightingTimeProblem,
   validateCommunityReport,
   validateLivestockShare,
   validateMissingPersonDraft,
@@ -84,4 +85,13 @@ test("community report validation keeps unreviewed content in draft workflow", (
     correctionOf: "",
   }), []);
   assert.equal(validateCommunityReport({ category: "", description: "богино", eventTime: "", locationNote: "", correctionOf: "" }).length, 3);
+});
+
+test("the last-seen time must fall within the 7-day weather archive", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  assert.equal(sightingTimeProblem("2026-12-08T02:00:00Z", now), null);
+  assert.equal(sightingTimeProblem("2026-12-01T13:00:00Z", now), null);
+  assert.match(sightingTimeProblem("2026-11-28T12:00:00Z", now) ?? "", /7 хоногоос өмнө/);
+  assert.match(sightingTimeProblem("2026-12-08T15:00:00Z", now) ?? "", /ирээдүйд/);
+  assert.match(sightingTimeProblem("", now) ?? "", /оруулна уу/);
 });
