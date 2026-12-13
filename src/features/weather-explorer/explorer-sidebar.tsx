@@ -104,6 +104,10 @@ export function ExplorerSidebar({
         <strong>Цаг агаарын анхааруулга</strong>
         <small>Цас, мөстөлт, манан, шуурга — тохируулах</small>
       </Link>
+      <Link className="layers-panel__link" href="/researcher" prefetch={false}>
+        <strong>Судлаачдад</strong>
+        <small>Мэдээллийн эх сурвалж; татах боломж удахгүй</small>
+      </Link>
     </aside>
   );
 }

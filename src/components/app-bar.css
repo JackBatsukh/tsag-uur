@@ -121,6 +121,12 @@
   }
 }
 
+@media (max-width: 40rem) {
+  .mode-nav__roomy:not([aria-current="page"]) {
+    display: none;
+  }
+}
+
 @media (prefers-contrast: more) {
   .mode-nav a[aria-current="page"] {
     outline: 2px solid currentColor;

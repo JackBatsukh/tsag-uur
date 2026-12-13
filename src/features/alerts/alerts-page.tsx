@@ -21,7 +21,7 @@ function readGroup(): AlertGroup {
 export function AlertsPage() {
   const group = useSyncExternalStore(subscribeHash, readGroup, () => "road" as const);
   return (
-    <div className="alerts-page">
+    <div className="alerts-page ds">
       <AppBar />
       <main className="alerts-page__main">
         <h1>Цаг агаарын анхааруулга</h1>

@@ -1,0 +1,49 @@
+/* Researcher placeholder page: the shared state-page layout, top aligned. */
+.state-page--top {
+  min-height: auto;
+  place-items: start center;
+  padding-block: var(--s-8) var(--s-12);
+}
+
+.state-page__body h2 {
+  margin: var(--s-2) 0 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.state-page__body a:not(.btn) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.source-list {
+  display: grid;
+  width: 100%;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-list li {
+  display: grid;
+  gap: 0.125rem;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.source-list a {
+  font-weight: var(--weight-semibold);
+}
+
+.source-list span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.state-page--top h1 {
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+}

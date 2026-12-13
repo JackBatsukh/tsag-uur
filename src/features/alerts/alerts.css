@@ -1,50 +1,60 @@
-/* Weather alerts: settings screen and the in-app banner. Text ≥ 12 px, targets ≥ 44 px. */
+/* Weather alerts: settings screen and the in-app banner, on design tokens.
+   Text >= 12 px, targets >= 44 px. Works in light and dark (.ds) pages. */
 .alert-settings {
   display: grid;
-  gap: 1rem;
-  color: #1c2b31;
+  gap: var(--s-4);
+  color: var(--ink);
 }
 
 .alert-notice,
 .alert-warning {
   margin: 0;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.8rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
-.alert-notice { border: 1px solid #c9dbe4; background: #eef5f8; }
-.alert-warning { border: 1px solid #ecd49e; background: #fff8e8; color: #5e430f; }
-.alert-notice a { color: #0c5f8a; text-decoration: underline; }
+.alert-warning {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+
+.alert-notice a {
+  color: var(--accent);
+  text-decoration: underline;
+}
 
 .alert-card {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid #d6e0e4;
-  border-radius: 1rem;
-  background: #fff;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 
 .alert-card h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
 }
 
 .alert-muted,
 .alert-status {
   margin: 0;
-  color: #50626a;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .alert-status:empty { display: none; }
 
 .alert-places {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--s-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -54,53 +64,53 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid #e0e8eb;
-  border-radius: 0.75rem;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
 
 .alert-current {
-  margin: 0.3rem 0 0;
-  padding-left: 1.1rem;
-  color: #7a2810;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-5);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .alert-group {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--s-1);
   margin: 0;
-  padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid #e0e8eb;
-  border-radius: 0.75rem;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
 
 .alert-group legend {
-  padding: 0 0.3rem;
-  font-size: 0.875rem;
-  font-weight: 700;
+  padding: 0 var(--s-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .alert-group label,
 .alert-consent {
   display: flex;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   align-items: center;
-  gap: 0.6rem;
-  font-size: 0.9375rem;
+  gap: var(--s-3);
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
 .alert-consent {
   align-items: flex-start;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #e0e8eb;
-  border-radius: 0.75rem;
-  background: #fafcfc;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .alert-group input,
@@ -109,60 +119,57 @@
   height: 1.25rem;
   flex: 0 0 auto;
   margin: 0.15rem 0 0;
+  accent-color: var(--accent);
 }
 
 .alert-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--s-2);
 }
 
 .alert-button,
 .alert-places button {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid #9fb4bd;
-  border-radius: 0.7rem;
-  background: #fff;
-  color: #123b4d;
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .alert-button--primary {
-  border-color: #0c5f8a;
-  background: #0c5f8a;
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .alert-button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.alert-settings :focus-visible {
-  outline: 3px solid #0c5f8a;
-  outline-offset: 2px;
-}
-
-/* Banner: fixed so its arrival shifts nothing. Pages set --alert-bottom. */
+/* Banner: fixed so its arrival shifts nothing. Pages set --alert-bottom.
+   The "!" badge, the heading and the left edge all mark it, not colour alone. */
 .alert-banner {
   position: fixed;
-  right: 0.6rem;
+  right: var(--s-3);
   bottom: var(--alert-bottom, 1rem);
-  left: 0.6rem;
+  left: var(--s-3);
   z-index: 120;
   display: flex;
   max-width: 30rem;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: var(--s-3);
   margin-inline: auto;
-  padding: 0.7rem 0.6rem 0.7rem 0.8rem;
-  border: 1px solid #e9a77f;
-  border-left: 0.35rem solid #c2410c;
-  border-radius: 0.9rem;
-  background: #fff7f2;
-  box-shadow: 0 12px 32px rgba(40, 20, 10, 0.22);
-  color: #2a1a12;
+  padding: var(--s-3) var(--s-2) var(--s-3) var(--s-3);
+  border: 1px solid var(--danger-line);
+  border-left: 0.35rem solid var(--danger);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e-3);
+  color: var(--ink);
 }
 
 .alert-banner__icon {
@@ -172,9 +179,9 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
-  background: #c2410c;
-  color: #fff;
-  font-weight: 700;
+  background: var(--danger);
+  color: var(--surface);
+  font-weight: var(--weight-bold);
 }
 
 .alert-banner__text {
@@ -182,29 +189,33 @@
   min-width: 0;
   flex: 1;
   gap: 0.15rem;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 
-.alert-banner__text strong { font-size: 0.9375rem; }
-.alert-banner__text small { color: #6b4a3a; font-size: 0.75rem; }
-.alert-banner__text a { color: #8a2f08; text-decoration: underline; }
+.alert-banner__text strong { font-size: var(--text-md); }
+.alert-banner__text small { color: var(--ink-2); font-size: var(--text-xs); }
+.alert-banner__text a { color: var(--danger); text-decoration: underline; }
 
 .alert-banner button {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--tap);
+  height: var(--tap);
   flex: 0 0 auto;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--r-md);
   background: transparent;
-  color: #5a3a2a;
+  color: var(--ink-2);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: var(--text-md);
 }
+
+/* ---------- /alerts page ---------- */
 
 .alerts-page {
   min-height: 100vh;
-  background: #f4f7f8;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 .alerts-page .app-bar {
@@ -215,13 +226,16 @@
 
 .alerts-page__main {
   display: grid;
-  gap: 0.75rem;
-  width: min(calc(100% - 1.5rem), 44rem);
+  gap: var(--s-3);
+  width: min(100% - 1.5rem, 44rem);
   margin-inline: auto;
-  padding: 1.25rem 0 3rem;
+  padding: var(--s-5) 0 var(--s-12);
 }
 
 .alerts-page__main h1 {
   margin: 0;
-  font-size: clamp(1.4rem, 5vw, 2rem);
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
 }
