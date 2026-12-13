@@ -26,7 +26,7 @@ export function WeatherIcon({ code, name, isDay = true, size = 48, label, classN
     // eslint-disable-next-line @next/next/no-img-element -- tiny static SVG; next/image adds nothing here.
     <img
       className={className ? `wx-icon ${className}` : "wx-icon"}
-      src={`/wx/${icon}.svg`}
+      src={`/wx/${icon}.webp`}
       width={size}
       height={size}
       alt={label ?? ""}

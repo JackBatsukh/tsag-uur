@@ -1,7 +1,7 @@
 /* Tsag-uur bounded offline shell. No API, map tile, or user-location caching.
    The public place-name list (/data/places-mn.json) is cached so place search
    works offline. */
-const VERSION = "tsag-uur-v6";
+const VERSION = "tsag-uur-v7";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline";
@@ -25,7 +25,7 @@ self.addEventListener("install", (event) => {
       await pageCache.put(request, response.clone());
       return response.text();
     }));
-    const assets = [PLACES_URL, "/wx/cloudy.svg", ...responses.flatMap((html) => [...html.matchAll(/["'](\/_next\/static\/[^"']+)["']/g)]
+    const assets = [PLACES_URL, "/wx/cloudy.webp", ...responses.flatMap((html) => [...html.matchAll(/["'](\/_next\/static\/[^"']+)["']/g)]
       .map((match) => match[1]).filter(Boolean))];
     if (assets.length) {
       const staticCache = await caches.open(STATIC_CACHE);
