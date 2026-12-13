@@ -1,0 +1,117 @@
+/* Phone: a sheet the full height of its positioned parent, moved down so
+   only the snap's height shows. transform only, so moving it never causes
+   layout shift or layout work. Wide screens: a plain side panel. */
+.sheet {
+  --sheet-peek: 7.5rem; /* replaced by the measured header height */
+  --sheet-visible: max(calc(var(--sheet-peek) + 11rem), 55%);
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -2px 6px rgb(15 26 36 / 0.06), 0 -12px 32px rgb(15 26 36 / 0.12);
+  transform: translate3d(0, calc(100% - var(--sheet-visible)), 0);
+  transition: transform var(--dur-3) var(--ease);
+  will-change: transform;
+}
+
+.sheet[data-snap="peek"] {
+  --sheet-visible: var(--sheet-peek);
+}
+
+.sheet[data-snap="full"] {
+  --sheet-visible: 100%;
+  border-radius: 0;
+}
+
+.sheet[data-dragging="true"] {
+  transition: none;
+}
+
+.sheet__above {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  padding: 0 var(--s-3) var(--s-2);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.sheet__above > * {
+  pointer-events: auto;
+}
+
+.sheet[data-snap="full"] .sheet__above {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.sheet__grip {
+  display: grid;
+  width: 100%;
+  height: 1.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet__grip span {
+  width: 2.5rem;
+  height: 0.3rem;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+
+/* The grip is 24 px tall but the whole header drags too, so the touch area
+   is far larger than 44 px. */
+.sheet__header {
+  flex: 0 0 auto;
+  touch-action: none;
+}
+
+.sheet__body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+}
+
+.sheet[data-snap="full"] .sheet__body {
+  overflow-y: auto;
+  touch-action: auto;
+}
+
+@media (min-width: 56.25rem) {
+  .sheet {
+    position: relative;
+    inset: auto;
+    height: 100%;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+
+  .sheet__grip,
+  .sheet__above {
+    display: none;
+  }
+
+  .sheet__header,
+  .sheet__body {
+    overflow: visible;
+    touch-action: auto;
+  }
+}
