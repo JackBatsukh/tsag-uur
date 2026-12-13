@@ -1,17 +1,10 @@
-import {
-  WEATHER_LAYER_DEFINITIONS,
-} from "@/features/weather-data";
-import type {
-  WeatherMetadata,
-  WeatherLayerId,
-} from "@/features/weather-data";
 import Link from "next/link";
 
-import { formatMnDateTimeShort } from "@/lib/format-mn";
+import { ThemeSwitch } from "@/components/theme-switch";
+import { WEATHER_LAYER_DEFINITIONS } from "@/features/weather-data";
+import type { WeatherLayerId } from "@/features/weather-data";
 
-import type { WeatherDataStatus } from "./explorer-config";
-
-import { CloseIcon, InfoCircleIcon, LiteIcon } from "./explorer-icons";
+import { CloseIcon, LiteIcon } from "./explorer-icons";
 
 interface ExplorerSidebarProps {
   readonly open: boolean;
@@ -22,10 +15,12 @@ interface ExplorerSidebarProps {
   readonly onLiteModeChange: (enabled: boolean) => void;
   readonly showWindParticles: boolean;
   readonly onWindParticlesChange: (enabled: boolean) => void;
-  readonly metadata: WeatherMetadata | null;
-  readonly dataStatus: WeatherDataStatus;
 }
 
+/**
+ * Map layers and display settings. A drawer on phones, a floating panel over
+ * the map on wide screens; Escape and the backdrop close it.
+ */
 export function ExplorerSidebar({
   open,
   activeLayer,
@@ -35,24 +30,23 @@ export function ExplorerSidebar({
   onLiteModeChange,
   showWindParticles,
   onWindParticlesChange,
-  metadata,
-  dataStatus,
 }: ExplorerSidebarProps) {
   return (
     <aside
-      className="explorer-sidebar"
+      className="layers-panel"
       id="explorer-sidebar"
       data-open={open}
-      aria-label="Газрын зургийн тохиргоо"
+      aria-label="Газрын зургийн давхарга ба тохиргоо"
+      hidden={!open}
     >
-      <div className="sidebar-heading">
-        <h2>Цаг агаарын давхарга</h2>
-        <button type="button" onClick={onClose} aria-label="Цэс хаах">
+      <div className="layers-panel__head">
+        <h2>Давхарга</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Хаах">
           <CloseIcon />
         </button>
       </div>
 
-      <div className="layer-list" role="group" aria-label="Өгөгдлийн давхарга">
+      <div className="layer-list" role="group" aria-label="Газрын зургийн давхарга">
         {WEATHER_LAYER_DEFINITIONS.map((layer) => (
           <button
             key={layer.id}
@@ -65,70 +59,51 @@ export function ExplorerSidebar({
             }}
           >
             <span className={`layer-option__symbol layer-option__symbol--${layer.id}`} aria-hidden="true" />
-            <span>
-              <strong>{layer.labelMn}</strong>
-              <small>{layer.unit}</small>
-            </span>
-            <span className="layer-option__state" aria-hidden="true" />
+            <span className="layer-option__name">{layer.labelMn}</span>
+            <small>{layer.unit}</small>
           </button>
         ))}
       </div>
 
-      <div className="sidebar-section sidebar-toggles">
-        <label className="toggle-row">
-          <span className="toggle-row__icon"><LiteIcon /></span>
+      <div className="layers-panel__section">
+        <label className="switch-row">
+          <span className="switch-row__icon" aria-hidden="true"><LiteIcon /></span>
           <span>
             <strong>Хөнгөн горим</strong>
-            <small>Хурдан, бага дата зарцуулна</small>
+            <small>Газрын зураггүй, бага дата</small>
           </span>
           <input
             type="checkbox"
+            role="switch"
             checked={liteMode}
             onChange={(event) => onLiteModeChange(event.target.checked)}
           />
-          <span className="toggle-control" aria-hidden="true" />
         </label>
-        <label className="toggle-row">
-          <span className="toggle-row__icon toggle-row__icon--wind" aria-hidden="true">≈</span>
+        <label className="switch-row">
+          <span className="switch-row__icon" aria-hidden="true">≈</span>
           <span>
-            <strong>Салхи ба хур тунадасны хөдөлгөөн</strong>
-            <small>GFS загвар, 10 м өндөр</small>
+            <strong>Салхины хөдөлгөөн</strong>
+            <small>{liteMode ? "Бүтэн газрын зурагт л ажиллана" : "GFS, 10 м өндөр"}</small>
           </span>
           <input
             type="checkbox"
+            role="switch"
             checked={showWindParticles}
             onChange={(event) => onWindParticlesChange(event.target.checked)}
             disabled={liteMode}
           />
-          <span className="toggle-control" aria-hidden="true" />
         </label>
       </div>
 
-      <Link className="sidebar-alerts-link" href="/alerts#road" prefetch={false}>
-        <span aria-hidden="true">!</span>
-        <span>
-          <strong>Цаг агаарын анхааруулга</strong>
-          <small>Цас, мөстөлт, манан, шуурга</small>
-        </span>
-      </Link>
-
-      <div className="sidebar-data-note" data-live={dataStatus === "live"}>
-        <InfoCircleIcon />
-        <p>
-          {metadata && (dataStatus === "live" || dataStatus === "stale") ? (
-            <>
-              <strong>{dataStatus === "live" ? "NOAA GFS · Open-Meteo" : `Хуучирсан мэдээ · ${formatMnDateTimeShort(metadata.generatedAt, "Asia/Ulaanbaatar")}`}</strong>
-              {dataStatus === "stale" ? "Шинэ мэдээ татагдсангүй. " : null}
-              CC BY 4.0. Албан ёсны сэрэмжлүүлэг биш.
-              {metadata.sourceUrl ? <> <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">Эх сурвалж</a></> : null}
-            </>
-          ) : dataStatus === "loading" ? (
-            <>Цаг агаарын мэдээ ачаалж байна…</>
-          ) : (
-            <><strong>Мэдээ татагдсангүй.</strong> Сүлжээгээ шалгаад дахин оролдоно уу.</>
-          )}
-        </p>
+      <div className="layers-panel__section">
+        <p className="label" id="theme-label">Өнгөний горим</p>
+        <ThemeSwitch />
       </div>
+
+      <Link className="layers-panel__link" href="/alerts#road" prefetch={false}>
+        <strong>Цаг агаарын анхааруулга</strong>
+        <small>Цас, мөстөлт, манан, шуурга — тохируулах</small>
+      </Link>
     </aside>
   );
 }

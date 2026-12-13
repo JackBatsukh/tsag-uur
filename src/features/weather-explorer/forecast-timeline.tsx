@@ -14,6 +14,7 @@ interface ForecastTimelineProps {
   readonly onPlayingChange: (playing: boolean) => void;
 }
 
+/** Map time: play, step and a slider over the GFS time steps. */
 export function ForecastTimeline({
   timeSteps,
   activeIndex,
@@ -25,38 +26,26 @@ export function ForecastTimeline({
   const maximum = Math.max(0, timeSteps.length - 1);
 
   return (
-    <section className="forecast-timeline" aria-labelledby="timeline-title">
-      <div className="timeline-now">
-        <span id="timeline-title">Хүчинтэй цаг</span>
-        <strong>{active?.labelMn ?? "—"}</strong>
-        <small>Улаанбаатарын цаг · GFS</small>
-      </div>
-
-      <div className="timeline-controls">
-        <button
-          type="button"
-          onClick={() => onPlayingChange(!isPlaying)}
-          aria-label={isPlaying ? "Цагийн хөдөлгөөнийг түр зогсоох" : "Цагийн хөдөлгөөнийг тоглуулах"}
-          aria-pressed={isPlaying}
-        >
-          {isPlaying ? <PauseIcon /> : <PlayIcon />}
-        </button>
-        <button
-          type="button"
-          onClick={() => onActiveIndexChange(Math.max(0, activeIndex - 1))}
-          disabled={activeIndex === 0}
-          aria-label="Өмнөх цаг"
-        >
-          <ChevronIcon className="timeline-chevron--back" />
-        </button>
-      </div>
-
-      <div className="timeline-slider">
-        <label className="sr-only" htmlFor="forecast-time-range">
-          Forecast цаг сонгох
-        </label>
+    <section className="timeline" aria-labelledby="timeline-title" data-sheet-nodrag="">
+      <button
+        type="button"
+        className="timeline__play"
+        onClick={() => onPlayingChange(!isPlaying)}
+        aria-label={isPlaying ? "Цагийн хөдөлгөөнийг түр зогсоох" : "Цагийн хөдөлгөөнийг тоглуулах"}
+        aria-pressed={isPlaying}
+      >
+        {isPlaying ? <PauseIcon /> : <PlayIcon />}
+      </button>
+      <div className="timeline__main">
+        <p className="timeline__now">
+          <span id="timeline-title" className="sr-only">Газрын зургийн цаг</span>
+          <strong className="num">{active?.labelMn ?? "—"}</strong>
+          <span>УБ цаг · GFS</span>
+        </p>
+        <label className="sr-only" htmlFor="forecast-time-range">Газрын зургийн цаг сонгох</label>
         <input
           id="forecast-time-range"
+          className="timeline__range"
           type="range"
           min={0}
           max={maximum}
@@ -66,22 +55,27 @@ export function ForecastTimeline({
           aria-valuetext={active?.labelMn}
           style={{ "--timeline-progress": `${maximum === 0 ? 0 : (activeIndex / maximum) * 100}%` } as React.CSSProperties}
         />
-        <div className="timeline-labels" aria-hidden="true">
-          {timeSteps.filter((_, index) => index % 6 === 0).map((step) => (
-            <span key={step.id}>{step.labelMn.split(" · ")[1]}</span>
-          ))}
-        </div>
       </div>
-
-      <button
-        className="timeline-next"
-        type="button"
-        onClick={() => onActiveIndexChange(Math.min(maximum, activeIndex + 1))}
-        disabled={activeIndex === maximum}
-        aria-label="Дараагийн цаг"
-      >
-        <ChevronIcon />
-      </button>
+      <div className="timeline__steps">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onActiveIndexChange(Math.max(0, activeIndex - 1))}
+          disabled={activeIndex === 0}
+          aria-label="Өмнөх цаг"
+        >
+          <ChevronIcon className="timeline__back" />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onActiveIndexChange(Math.min(maximum, activeIndex + 1))}
+          disabled={activeIndex === maximum}
+          aria-label="Дараагийн цаг"
+        >
+          <ChevronIcon />
+        </button>
+      </div>
     </section>
   );
 }

@@ -94,15 +94,19 @@
   --kind-estimate: #8a5200;
   --kind-demo: #6b4fbf;
 
-  /* Condition-reactive skies for the hero (cheap gradients, no images). */
-  --sky-day: linear-gradient(180deg, #5fa4ec 0%, #9ccbf4 55%, #d9ecfb 100%);
-  --sky-dawn: linear-gradient(180deg, #6d86c9 0%, #e7a7a0 60%, #f7d9b5 100%);
-  --sky-dusk: linear-gradient(180deg, #2f3f7a 0%, #b66e8c 60%, #f2b48a 100%);
-  --sky-night: linear-gradient(180deg, #0b1630 0%, #1b2c55 60%, #2c4171 100%);
-  --sky-overcast: linear-gradient(180deg, #8394a6 0%, #b3c0cc 60%, #dde3e9 100%);
-  --sky-rain: linear-gradient(180deg, #4f5f73 0%, #7d8ea1 60%, #b8c4cf 100%);
-  --sky-snow: linear-gradient(180deg, #9fb4c9 0%, #d5e0ea 60%, #f4f7fa 100%);
-  --sky-dust: linear-gradient(180deg, #a6865a 0%, #d2b285 60%, #efdcbc 100%);
+  /* Condition-reactive hero skies (cheap gradients, no images). Each sky
+     names its text colour; every stop passes 4.5:1 with it. */
+  --sky-day: linear-gradient(170deg, #3f86d6 0%, #6faae6 55%, #a9d0f3 100%);
+  --sky-dawn: linear-gradient(170deg, #7f93cc 0%, #c7a3b6 55%, #f0c6a2 100%);
+  --sky-dusk: linear-gradient(170deg, #26336b 0%, #4f3f78 55%, #7a4a6e 100%);
+  --sky-night: linear-gradient(170deg, #0a1530 0%, #14254d 55%, #1f3566 100%);
+  --sky-overcast: linear-gradient(170deg, #93a3b3 0%, #b9c5d1 55%, #d8dfe6 100%);
+  --sky-rain: linear-gradient(170deg, #334256 0%, #45566c 55%, #5a6b80 100%);
+  --sky-snow: linear-gradient(170deg, #b8c9db 0%, #d6e1ec 55%, #eef3f8 100%);
+  --sky-dust: linear-gradient(170deg, #a88a5d 0%, #c9ab7f 55%, #e6d2b0 100%);
+  --sky-loading: linear-gradient(170deg, var(--surface-3) 0%, var(--surface-2) 100%);
+  --sky-ink-light: #0f1a24;
+  --sky-ink-dark: #ffffff;
 
   --focus-ring: var(--accent);
 }
@@ -148,6 +152,11 @@
   --kind-observation: #6fcf8e;
   --kind-estimate: #f5c063;
   --kind-demo: #c3b0ff;
+  --sky-day: linear-gradient(170deg, #173a66 0%, #22508a 55%, #2d64a3 100%);
+  --sky-dawn: linear-gradient(170deg, #2c3566 0%, #574a74 55%, #7a5868 100%);
+  --sky-overcast: linear-gradient(170deg, #263240 0%, #324152 55%, #3d4e62 100%);
+  --sky-snow: linear-gradient(170deg, #2a3a4f 0%, #364a63 55%, #435a75 100%);
+  --sky-dust: linear-gradient(170deg, #45351f 0%, #5a4529 55%, #6b5433 100%);
   --e-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --e-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 8px 20px rgb(0 0 0 / 0.3);
   --e-3: 0 6px 14px rgb(0 0 0 / 0.4), 0 18px 40px rgb(0 0 0 / 0.45);
@@ -504,16 +513,12 @@ img {
   background: var(--danger-bg);
 }
 
-/* Skeleton loader: a static block with a slow shimmer; still under reduced motion. */
+/* Skeleton loader: a static block. No shimmer: an animated gradient
+   repaints every frame and delayed the first paint by ~200 ms on a slow GPU. */
 .skeleton {
   display: block;
   border-radius: var(--r-sm);
-  background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 50%, var(--surface-3) 100%) 0 0 / 200% 100%;
-  animation: skeleton 1.4s linear infinite;
-}
-
-@keyframes skeleton {
-  to { background-position: -200% 0; }
+  background: var(--surface-3);
 }
 
 .wx-icon {

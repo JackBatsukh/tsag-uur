@@ -1,7 +1,7 @@
-/* Shared location picker. Colours follow the host mode through
-   --loc-accent; touch targets are at least 44 px, text at least 14 px. */
+/* Shared location picker on design tokens. Colours follow the host mode
+   accent (or --loc-accent); targets >= 44 px, text >= 14 px. */
 .loc-picker {
-  --loc-accent-color: var(--loc-accent, #1d5f78);
+  --loc-accent-color: var(--loc-accent, var(--accent));
   display: grid;
   gap: 0.5rem;
   min-width: 0;
@@ -18,11 +18,9 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid #b9c5ca;
   border: 1px solid color-mix(in srgb, var(--loc-accent-color) 35%, transparent);
   border-radius: 0.75rem;
-  background: #f3f7f8;
-  background: color-mix(in srgb, var(--loc-accent-color) 7%, #fff);
+  background: color-mix(in srgb, var(--loc-accent-color) 7%, var(--surface));
 }
 
 .loc-picker__value > svg {
@@ -43,7 +41,7 @@
 
 .loc-picker__value small {
   margin-top: 0.1rem;
-  color: #4f5d63;
+  color: var(--ink-3);
   font-size: 0.875rem;
 }
 
@@ -53,7 +51,7 @@
   padding: 0 0.85rem;
   border: 1px solid var(--loc-accent-color);
   border-radius: 0.65rem;
-  background: #fff;
+  background: var(--surface);
   color: var(--loc-accent-color);
   cursor: pointer;
   font: inherit;
@@ -73,7 +71,7 @@
   align-items: center;
   gap: 0.4rem;
   background: var(--loc-accent-color);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .loc-picker__locate:disabled {
@@ -96,9 +94,9 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0 0.85rem;
-  border: 1px solid #b9c5ca;
-  border-radius: 0.65rem;
-  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
   color: inherit;
   font: inherit;
   font-size: 1rem; /* 16 px keeps iOS from zooming on focus */
@@ -107,7 +105,6 @@
 .loc-search input:focus-visible,
 .loc-picker button:focus-visible {
   outline: 3px solid var(--loc-accent-color);
-  outline: 3px solid color-mix(in srgb, var(--loc-accent-color) 55%, transparent);
   outline-offset: 2px;
 }
 
@@ -118,10 +115,10 @@
   left: 0;
   z-index: 40;
   overflow: hidden;
-  border: 1px solid #b9c5ca;
-  border-radius: 0.65rem;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(20, 40, 50, 0.16);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--e-3);
 }
 
 .loc-search__panel[hidden] {
@@ -148,14 +145,13 @@
 
 .loc-search__results li[aria-selected="true"],
 .loc-search__results li:hover {
-  background: #e7eef0;
-  background: color-mix(in srgb, var(--loc-accent-color) 12%, #fff);
+  background: color-mix(in srgb, var(--loc-accent-color) 12%, var(--surface));
 }
 
 .loc-picker__hint,
 .loc-picker__status {
   margin: 0;
-  color: #4f5d63;
+  color: var(--ink-3);
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -167,7 +163,7 @@
 .loc-search__credit {
   margin: 0;
   padding: 0.3rem 0.75rem 0.45rem;
-  border-top: 1px solid #e3e9eb;
-  color: #4f5d63;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
   font-size: 0.75rem;
 }

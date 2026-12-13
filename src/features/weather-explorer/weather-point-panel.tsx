@@ -7,166 +7,84 @@ import type {
   WeatherSample,
   WeatherTimeStep,
 } from "@/features/weather-data";
+import type { ReactNode } from "react";
 
-import { ChevronIcon, InfoCircleIcon, MapPinIcon } from "./explorer-icons";
+import { formatMnDateTimeShort } from "@/lib/format-mn";
 
-const oneDecimal = new Intl.NumberFormat("mn-MN", {
-  maximumFractionDigits: 1,
-  minimumFractionDigits: 1,
-});
-
-function formatUlaanbaatarTimestamp(isoTimestamp: string): string {
-  const timestamp = Date.parse(isoTimestamp);
-  if (!Number.isFinite(timestamp)) return isoTimestamp;
-
-  const ulat = new Date(timestamp + 8 * 60 * 60 * 1_000);
-  const year = ulat.getUTCFullYear();
-  const month = String(ulat.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(ulat.getUTCDate()).padStart(2, "0");
-  const hour = String(ulat.getUTCHours()).padStart(2, "0");
-  const minute = String(ulat.getUTCMinutes()).padStart(2, "0");
-  return `${year}.${month}.${day} ${hour}:${minute}`;
-}
+const oneDecimal = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
 
 interface WeatherPointPanelProps {
   readonly sample: WeatherSample | null;
   readonly timeStep: WeatherTimeStep;
   readonly metadata: WeatherMetadata;
-  /** Nearest-place name for the selected point; empty while it resolves. */
-  readonly placeName: string;
   /** True when the grid is an older real grid, not a fresh fetch. */
   readonly stale: boolean;
-  readonly expanded: boolean;
-  readonly onExpandedChange: (expanded: boolean) => void;
+  /** Optional map-time control shown under the time line. */
+  readonly children?: ReactNode;
 }
 
-export function WeatherPointPanel({
-  sample,
-  timeStep,
-  metadata,
-  placeName,
-  stale,
-  expanded,
-  onExpandedChange,
-}: WeatherPointPanelProps) {
-  if (!sample) {
-    return (
-      <section className="point-panel point-panel--empty" aria-live="polite">
-        <InfoCircleIcon />
-        <div>
-          <strong>Мэдээний хүрээнээс гадуур цэг</strong>
-          <p>Монголын нутаг дэвсгэр дотор цэг сонгоно уу.</p>
-        </div>
-      </section>
-    );
-  }
-
-  const conditionLabel = WEATHER_CONDITION_LABELS_MN[sample.condition];
-
+/**
+ * What the map layer shows at the selected point and map time (GFS grid,
+ * ~25 km), kept apart from the Best Match forecast above it and labelled so.
+ */
+export function WeatherPointPanel({ sample, timeStep, metadata, stale, children }: WeatherPointPanelProps) {
   return (
-    <section className="point-panel" data-expanded={expanded} aria-labelledby="point-panel-title" aria-live="polite">
-      <div className="point-panel__heading">
-        <div className="point-panel__location">
-          <MapPinIcon />
-          <div>
-            <p>Сонгосон цэг</p>
-            <h2 id="point-panel-title">
-              {placeName || `${sample.coordinates.latitude.toFixed(2)}, ${sample.coordinates.longitude.toFixed(2)}`}
-            </h2>
-          </div>
-        </div>
-        <div className="point-panel__actions">
-          <span className="data-pill" data-live={!stale}>{stale ? "Хуучирсан" : "GFS"}</span>
-          <button
-            type="button"
-            className="point-panel__collapse"
-            aria-expanded={expanded}
-            aria-controls="selected-weather-content"
-            aria-label={expanded ? "Сонгосон цэгийн мэдээллийг хураах" : "Сонгосон цэгийн мэдээллийг нээх"}
-            onClick={() => onExpandedChange(!expanded)}
-          >
-            <ChevronIcon />
-          </button>
-        </div>
+    <section className="fc-section map-point" aria-labelledby="map-point-title" aria-live="polite">
+      <div className="map-point__head">
+        <h2 id="map-point-title" className="fc-title">Газрын зураг дээрх утга</h2>
+        <span className="badge" data-kind={stale ? "stale" : "forecast"}>{stale ? "Хуучирсан GFS" : "GFS загвар"}</span>
       </div>
-
-      <div id="selected-weather-content" className="point-panel__content" hidden={!expanded}>
-      <div className="point-panel__primary">
-        <div>
-          <strong>{oneDecimal.format(sample.temperatureC)}°</strong>
-          <span>{conditionLabel}</span>
-        </div>
-        <div className={`condition-symbol condition-symbol--${sample.condition}`} aria-hidden="true">
-          <span />
-        </div>
-      </div>
-
-      <dl className="point-metrics">
-        <div>
-          <dt>Салхи</dt>
-          <dd>
-            {oneDecimal.format(sample.windSpeedMps)} м/с
-            <span>
-              {WIND_DIRECTION_LABELS_MN[sample.windDirectionCardinal]} · {Math.round(sample.windDirectionDegrees)}°
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>Хур тунадас</dt>
-          <dd>
-            {oneDecimal.format(sample.hourlyPrecipitationMm)} мм/ц
-            <span>Бороо, цасны усны нийлбэр</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Цас</dt>
-          <dd>
-            {oneDecimal.format(sample.snowfallCm)} см/ц
-            <span>Цагийн зузааны эквивалент</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Чийгшил</dt>
-          <dd>
-            {Math.round(sample.relativeHumidityPercent)}%
-            <span>Харьцангуй</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Даралт</dt>
-          <dd>
-            {Math.round(sample.pressureHpa)} гПа
-            <span>Далайн түвшин</span>
-          </dd>
-        </div>
-      </dl>
-
-      <details className="point-metadata">
-        <summary>Өгөгдөл ба хүчинтэй хугацаа</summary>
-        <dl>
-          <div>
-            <dt>Хүчинтэй</dt>
-            <dd><time dateTime={timeStep.validTime}>{timeStep.labelMn}</time></dd>
-          </div>
-          <div>
-            <dt>Цэг</dt>
-            <dd>{sample.coordinates.latitude.toFixed(3)}° N, {sample.coordinates.longitude.toFixed(3)}° E</dd>
-          </div>
-          <div>
-            <dt>Эх сурвалж</dt>
-            <dd>{metadata.sourceUrl ? <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">{metadata.model}</a> : metadata.model}</dd>
-          </div>
-          <div>
-            <dt>Татсан</dt>
-            <dd><time dateTime={metadata.generatedAt}>{formatUlaanbaatarTimestamp(metadata.generatedAt)} (Улаанбаатарын цаг)</time></dd>
-          </div>
-          <div>
-            <dt>Цэгийн нягт</dt>
-            <dd>~{metadata.nominalResolutionKm} км тутамд ({metadata.gridColumns} × {metadata.gridRows})</dd>
-          </div>
-        </dl>
-      </details>
-      </div>
+      <p className="map-point__time">
+        <time dateTime={timeStep.validTime}>{timeStep.labelMn}</time> · цагийн гулсуураар солигдоно
+      </p>
+      {children}
+      {sample ? (
+        <>
+          <dl className="tile-grid map-point__grid">
+            <div className="tile">
+              <dt className="label">Агаар</dt>
+              <dd className="tile__value">{oneDecimal(sample.temperatureC)}<small>°C</small></dd>
+              <dd className="tile__note">{WEATHER_CONDITION_LABELS_MN[sample.condition]}</dd>
+            </div>
+            <div className="tile">
+              <dt className="label">Салхи</dt>
+              <dd className="tile__value">{oneDecimal(sample.windSpeedMps)}<small>м/с</small></dd>
+              <dd className="tile__note">{WIND_DIRECTION_LABELS_MN[sample.windDirectionCardinal]} · {Math.round(sample.windDirectionDegrees)}°</dd>
+            </div>
+            <div className="tile">
+              <dt className="label">Хур тунадас</dt>
+              <dd className="tile__value">{oneDecimal(sample.hourlyPrecipitationMm)}<small>мм/ц</small></dd>
+              <dd className="tile__note">Бороо, цасны ус</dd>
+            </div>
+            <div className="tile">
+              <dt className="label">Цас</dt>
+              <dd className="tile__value">{oneDecimal(sample.snowfallCm)}<small>см/ц</small></dd>
+              <dd className="tile__note">Зузааны эквивалент</dd>
+            </div>
+            <div className="tile">
+              <dt className="label">Чийгшил</dt>
+              <dd className="tile__value">{Math.round(sample.relativeHumidityPercent)}<small>%</small></dd>
+              <dd className="tile__note">Харьцангуй</dd>
+            </div>
+            <div className="tile">
+              <dt className="label">Даралт</dt>
+              <dd className="tile__value">{Math.round(sample.pressureHpa)}<small>гПа</small></dd>
+              <dd className="tile__note">Далайн түвшинд</dd>
+            </div>
+          </dl>
+          <details className="map-point__meta">
+            <summary>Өгөгдлийн дэлгэрэнгүй</summary>
+            <dl>
+              <div><dt>Цэг</dt><dd>{sample.coordinates.latitude.toFixed(3)}° N, {sample.coordinates.longitude.toFixed(3)}° E</dd></div>
+              <div><dt>Эх сурвалж</dt><dd>{metadata.sourceUrl ? <a href={metadata.sourceUrl} target="_blank" rel="noreferrer">{metadata.model}</a> : metadata.model}</dd></div>
+              <div><dt>Татсан</dt><dd><time dateTime={metadata.generatedAt}>{formatMnDateTimeShort(metadata.generatedAt, "Asia/Ulaanbaatar")} (УБ цаг)</time></dd></div>
+              <div><dt>Нягт</dt><dd>~{metadata.nominalResolutionKm} км тутамд ({metadata.gridColumns} × {metadata.gridRows})</dd></div>
+            </dl>
+          </details>
+        </>
+      ) : (
+        <p className="notice" role="status">Энэ цэг газрын зургийн мэдээний хүрээнээс гадуур байна. Монгол доторх цэг сонгоно уу.</p>
+      )}
     </section>
   );
 }

@@ -10,6 +10,9 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { BottomNav } from "@/components/bottom-nav";
+import { BottomSheet } from "@/components/bottom-sheet";
+import type { SheetSnap } from "@/components/bottom-sheet";
 import {
   OpenMeteoWeatherProvider,
   WEATHER_LAYER_DEFINITIONS,
@@ -28,14 +31,25 @@ import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { useLivestockOnMap } from "@/features/herder-mode/livestock-map-flag";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 import type { MapAreaOverlay } from "@/features/map";
+import {
+  DailyForecast,
+  ForecastBodyPlaceholder,
+  ForecastHero,
+  ForecastSource,
+  HourlyForecast,
+  NowTiles,
+} from "@/features/weather-point/point-forecast-views";
+import type { PointForecast } from "@/features/weather-point/point-forecast";
+import { usePointForecast } from "@/features/weather-point/use-point-forecast";
+import { useMediaQuery, WIDE_QUERY } from "@/lib/use-media-query";
 
 import { DEFAULT_LOCATION } from "./explorer-config";
 import type { WeatherDataStatus } from "./explorer-config";
 import { ExplorerHeader } from "./explorer-header";
+import { LayersIcon } from "./explorer-icons";
 import { ExplorerSidebar } from "./explorer-sidebar";
 import { ForecastTimeline } from "./forecast-timeline";
 import { LiteMap } from "./lite-map";
-import { MobileBottomNav } from "./mobile-bottom-nav";
 import { WeatherPointPanel } from "./weather-point-panel";
 
 // Loaded only when a herder put a missing-livestock estimate on the map.
@@ -124,7 +138,11 @@ function getLiteModeSnapshot(): boolean {
     : savedPreference === "true";
 }
 
-export function WeatherExplorer() {
+const subscribeNothing = () => () => {};
+
+export function WeatherExplorer({ initialForecast = null }: { readonly initialForecast?: PointForecast | null }) {
+  // True during server rendering and hydration only.
+  const hydrating = useSyncExternalStore(subscribeNothing, () => false, () => true);
   const [weatherData, setWeatherData] = useState<WeatherData>({ status: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
   const [activeLayer, setActiveLayer] = useState<WeatherLayerId>("temperature");
@@ -139,9 +157,13 @@ export function WeatherExplorer() {
     [selectedLocation.latitude, selectedLocation.longitude],
   );
   const placeName = useResolvedLabel(selectedCoordinates, selectedLocation.label);
+  const pointForecast = usePointForecast(
+    selectedCoordinates.latitude,
+    selectedCoordinates.longitude,
+    initialForecast ? { latitude: DEFAULT_LOCATION.latitude, longitude: DEFAULT_LOCATION.longitude, forecast: initialForecast } : undefined,
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const liteMode = useSyncExternalStore(
     subscribeToLiteMode,
     getLiteModeSnapshot,
@@ -151,13 +173,27 @@ export function WeatherExplorer() {
     // first-visit mobile sessions.
     () => true,
   );
+  const wide = useMediaQuery(WIDE_QUERY);
+  // The long forecast lists render once the page is idle after hydration,
+  // as an interruptible transition, so they never form one long task.
+  const [listsReady, setListsReady] = useState(false);
+  useEffect(() => {
+    const show = () => startTransition(() => setListsReady(true));
+    if ("requestIdleCallback" in window) {
+      const handle = window.requestIdleCallback(show, { timeout: 1_500 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = globalThis.setTimeout(show, 200);
+    return () => globalThis.clearTimeout(handle);
+  }, []);
   const [showWindParticles, setShowWindParticles] = useState(true);
   const [mapStatusMessage, setMapStatusMessage] = useState("");
   const livestockShown = useLivestockOnMap();
   const [areaOverlay, setAreaOverlay] = useState<MapAreaOverlay | null>(null);
-  // Until the user opens or folds it, the point panel starts folded while a
-  // livestock estimate is on the map, so the zone is not hidden behind it.
-  const pointPanelOpen = panelChoice ?? !livestockShown;
+  // Until the user moves it, the sheet starts low while a livestock estimate
+  // is on the map, so the search zone is not hidden behind it.
+  const [snapChoice, setSnapChoice] = useState<SheetSnap | null>(null);
+  const snap: SheetSnap = snapChoice ?? (livestockShown ? "peek" : "half");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -188,7 +224,7 @@ export function WeatherExplorer() {
         }
         setWeatherData({
           status: "error",
-          message: "Цаг агаарын мэдээ татагдсангүй. Сүлжээгээ шалгаад дахин оролдоно уу.",
+          message: "Газрын зургийн мэдээ татагдсангүй. Сүлжээгээ шалгаад дахин оролдоно уу.",
         });
       }
     };
@@ -246,25 +282,37 @@ export function WeatherExplorer() {
   const handleCoordinateSelection = useCallback(
     (coordinates: WeatherCoordinates) => {
       setPickedLocation({ ...coordinates, label: "", source: "map" });
-      setPanelChoice(true);
+      setSnapChoice((current) => (current === "full" ? "half" : current ?? "half"));
     },
     [],
   );
 
   const handleLocationSelection = useCallback((location: PickedLocation) => {
     setPickedLocation(location);
-    setPanelChoice(true);
+    setSnapChoice("half");
     if (location.source === "device" || location.source === "search") saveLocation(location, location.label);
   }, []);
 
   if (!activeLayerDefinition) return null;
 
-  const resolvedLiteMode = liteMode;
+  const forecast = "forecast" in pointForecast ? pointForecast.forecast : null;
+  const timeline = provider ? (
+    <ForecastTimeline
+      timeSteps={provider.timeSteps}
+      activeIndex={activeTimeIndex}
+      isPlaying={isPlaying}
+      onActiveIndexChange={(index) => {
+        setActiveTimeIndex(index);
+        setIsPlaying(false);
+      }}
+      onPlayingChange={setIsPlaying}
+    />
+  ) : null;
 
   return (
-    <main className="weather-explorer">
-      <a className="explorer-skip-link" href="#selected-weather-panel">
-        Сонгосон цэгийн текстэн мэдээлэл рүү очих
+    <main className="explorer ds">
+      <a className="skip-link" href="#forecast-body">
+        Цаг агаарын мэдээ рүү очих
       </a>
 
       <ExplorerHeader
@@ -275,36 +323,15 @@ export function WeatherExplorer() {
 
       <span className="sr-only" data-weather-status={dataStatus} aria-live="polite">
         {{
-          live: "Цаг агаарын мэдээ шинэчлэгдлээ",
+          live: "Газрын зургийн мэдээ шинэчлэгдлээ",
           stale: "Шинэ мэдээ татагдсангүй, хуучирсан мэдээг харуулж байна",
           loading: "Цаг агаарын мэдээ ачаалж байна",
-          error: "Цаг агаарын мэдээ татагдсангүй",
+          error: "Газрын зургийн мэдээ татагдсангүй",
         }[dataStatus]}
       </span>
 
       <div className="explorer-stage">
-        <button
-          type="button"
-          className="sidebar-backdrop"
-          data-open={sidebarOpen}
-          onClick={() => setSidebarOpen(false)}
-          aria-label="Цэс хаах"
-          tabIndex={sidebarOpen ? 0 : -1}
-        />
-        <ExplorerSidebar
-          open={sidebarOpen}
-          activeLayer={activeLayer}
-          onLayerChange={setActiveLayer}
-          onClose={() => setSidebarOpen(false)}
-          liteMode={resolvedLiteMode}
-          onLiteModeChange={updateLiteMode}
-          showWindParticles={showWindParticles}
-          onWindParticlesChange={setShowWindParticles}
-          metadata={metadata}
-          dataStatus={dataStatus}
-        />
-
-        <div className="map-stage" data-lite={resolvedLiteMode} data-livestock={livestockShown}>
+        <div className="map-stage" data-lite={liteMode} data-livestock={livestockShown}>
           {!liteMode && provider && timeStep ? (
             <DynamicWeatherMap
               provider={provider}
@@ -327,105 +354,138 @@ export function WeatherExplorer() {
             />
           ) : null}
 
-          {liteMode ? (
-            <div
-              className={`weather-effect weather-effect--${selectedSample?.condition ?? "clear"}`}
-              aria-hidden="true"
-            />
-          ) : null}
-
-          <div className="map-toolbar" aria-label="Газрын зургийн төлөв">
-            <span className="map-toolbar__layer">
+          <div className="map-chips">
+            <span className="chip map-chip">
               <i className={`layer-dot layer-dot--${activeLayer}`} aria-hidden="true" />
               {activeLayerDefinition.labelMn}
+              <span className="map-chip__source">
+                {liteMode ? "· Хөнгөн" : { live: "· GFS", stale: "· Хуучирсан", loading: "· …", error: "· Мэдээгүй" }[dataStatus]}
+              </span>
             </span>
-            <span>·</span>
-            <span>{resolvedLiteMode ? "Хөнгөн" : { live: "GFS", stale: "Хуучирсан", loading: "…", error: "Мэдээгүй" }[dataStatus]}</span>
+            {!liteMode && provider ? (
+              <div className="layer-legend" aria-label={`${layerPresentation.labelMn} өнгөний тайлбар`}>
+                <span className="layer-legend__gradient" style={{ background: layerPresentation.gradient }} />
+                <div className="layer-legend__range">
+                  <span>{layerPresentation.minimum}</span>
+                  <span>{layerPresentation.unit}</span>
+                  <span>{layerPresentation.maximum}</span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          {!resolvedLiteMode && provider ? (
-            <div className="layer-legend" aria-label={`${layerPresentation.labelMn} өнгөний тайлбар`}>
-              <div className="layer-legend__heading">
-                <strong>{layerPresentation.labelMn}</strong>
-                <span>{layerPresentation.unit}</span>
-              </div>
-              <span className="layer-legend__gradient" style={{ background: layerPresentation.gradient }} />
-              <div className="layer-legend__range">
-                <span>{layerPresentation.minimum}</span>
-                <span>{layerPresentation.maximum}</span>
-              </div>
+          <button
+            type="button"
+            className="btn btn--secondary map-layers-button"
+            aria-expanded={sidebarOpen}
+            aria-controls="explorer-sidebar"
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            <LayersIcon />
+            <span>Давхарга</span>
+          </button>
+
+          {weatherData.status === "error" ? (
+            <div className="map-error notice" data-tone="danger" role="status">
+              <span>{weatherData.message}</span>
+              <button type="button" className="btn btn--secondary" onClick={() => {
+                setWeatherData({ status: "loading" });
+                setReloadToken((token) => token + 1);
+              }}>
+                Дахин оролдох
+              </button>
             </div>
           ) : null}
-
-          <div id="selected-weather-panel" className="point-panel-anchor" tabIndex={-1}>
-            {metadata && timeStep ? (
-              <WeatherPointPanel
-                sample={selectedSample}
-                timeStep={timeStep}
-                metadata={metadata}
-                placeName={placeName}
-                stale={dataStatus === "stale"}
-                expanded={pointPanelOpen}
-                onExpandedChange={setPanelChoice}
-              />
-            ) : (
-              <section className="point-panel point-panel--empty" role="status">
-                {weatherData.status === "error" ? (
-                  <div>
-                    <strong>{weatherData.message}</strong>
-                    <button type="button" className="data-retry" onClick={() => {
-                      setWeatherData({ status: "loading" });
-                      setReloadToken((token) => token + 1);
-                    }}>
-                      Дахин оролдох
-                    </button>
-                  </div>
-                ) : (
-                  <div><strong>Цаг агаарын мэдээ ачаалж байна…</strong></div>
-                )}
-              </section>
-            )}
-          </div>
 
           {livestockShown ? (
             <div className="livestock-anchor">
               <LivestockMapCard
-                liteMode={resolvedLiteMode}
+                liteMode={liteMode}
                 tappedPoint={selectedLocation.source === "map" ? selectedCoordinates : null}
                 onOverlayChange={setAreaOverlay}
               />
             </div>
           ) : null}
 
-          {provider ? (
-            <ForecastTimeline
-              timeSteps={provider.timeSteps}
-              activeIndex={activeTimeIndex}
-              isPlaying={isPlaying}
-              onActiveIndexChange={(index) => {
-                setActiveTimeIndex(index);
-                setIsPlaying(false);
-              }}
-              onPlayingChange={setIsPlaying}
-            />
-          ) : null}
+          {wide ? <div className="map-timeline">{timeline}</div> : null}
 
-          <MobileBottomNav
-            sidebarOpen={sidebarOpen}
-            pointPanelOpen={pointPanelOpen}
-            liteMode={resolvedLiteMode}
-            onLayersToggle={() => setSidebarOpen((current) => !current)}
-            onPointPanelToggle={() => setPanelChoice(!pointPanelOpen)}
-            onLiteModeToggle={() => updateLiteMode(!resolvedLiteMode)}
-          />
-
-          {savedLocation ? <LazyAlertBanner group="road" point={savedLocation} placeLabel={savedLocation.label} /> : null}
-
-          <p className="map-screenreader-status" aria-live="polite">
+          <p className="sr-only" aria-live="polite">
             {mapStatusMessage}
           </p>
         </div>
+
+        <BottomSheet
+          id="forecast-panel"
+          label="Цаг агаарын мэдээ"
+          snap={snap}
+          onSnapChange={setSnapChoice}
+          header={<ForecastHero place={placeName} state={pointForecast} />}
+          // The server renders the default place. A visitor with a saved
+          // place has html[data-saved-place] (set before first paint), which
+          // hides that until their own place renders after hydration.
+          serverDefault={hydrating && !pickedLocation}
+          above={wide || liteMode ? null : timeline}
+        >
+          <div id="forecast-body" tabIndex={-1} className="forecast-body">
+            {/* The server sends only the hero; the lists follow when idle,
+                so the first frame and hydration stay small on slow phones. */}
+            {forecast && listsReady ? (
+              <>
+                <HourlyForecast forecast={forecast} />
+                <DailyForecast forecast={forecast} />
+                <NowTiles forecast={forecast} />
+              </>
+            ) : (
+              <ForecastBodyPlaceholder state={pointForecast} />
+            )}
+            {metadata && timeStep ? (
+              <WeatherPointPanel
+                sample={selectedSample}
+                timeStep={timeStep}
+                metadata={metadata}
+                stale={dataStatus === "stale"}
+              >
+                {/* Lite Mode has no map to float the timeline over. */}
+                {!wide && liteMode ? timeline : null}
+              </WeatherPointPanel>
+            ) : null}
+            {forecast && listsReady ? <ForecastSource forecast={forecast} /> : null}
+          </div>
+        </BottomSheet>
+
+        {sidebarOpen ? (
+          <button
+            type="button"
+            className="layers-backdrop"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Давхаргын цэс хаах"
+            tabIndex={-1}
+          />
+        ) : null}
+        <ExplorerSidebar
+          open={sidebarOpen}
+          activeLayer={activeLayer}
+          onLayerChange={setActiveLayer}
+          onClose={() => setSidebarOpen(false)}
+          liteMode={liteMode}
+          onLiteModeChange={updateLiteMode}
+          showWindParticles={showWindParticles}
+          onWindParticlesChange={setShowWindParticles}
+        />
       </div>
+
+      <BottomNav
+        label="Үндсэн цэс"
+        items={[
+          { key: "forecast", label: "Мэдээ", icon: "weather", active: snap !== "peek" && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice(snap === "half" ? "full" : "half"); } },
+          { key: "map", label: "Газрын зураг", icon: "map", active: snap === "peek" && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice("peek"); } },
+          { key: "layers", label: "Давхарга", icon: "layers", active: sidebarOpen, controls: "explorer-sidebar", onSelect: () => setSidebarOpen((open) => !open) },
+          { key: "alerts", label: "Сэрэмж", icon: "bell", href: "/alerts" },
+        ]}
+      />
+
+      {savedLocation ? <LazyAlertBanner group="road" point={savedLocation} placeLabel={savedLocation.label} /> : null}
     </main>
   );
 }
+

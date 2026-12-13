@@ -24,13 +24,17 @@ const onest = localFont({
  * Runs before first paint:
  * 1. Theme: the saved preference (src/lib/theme.ts), else the OS setting, so
  *    a dark-mode user never sees a light flash.
- * 2. Font: Onest is applied at once only when it should come from the HTTP
- *    cache. On a first visit the page paints in the system font and switches
- *    when idle 2.5 s after the load event, after the client-rendered weather
- *    text, so the font never delays the main content on a slow phone. The
- *    flag makes later visits use it from the start.
+ * 2. Saved place: marks html[data-saved-place] so the server-rendered
+ *    default forecast stays hidden until the user's own place renders.
+ * 3. Effects: html.fx (hero sky gradient and decorations) is added when
+ *    idle 2.5 s after load, so the first frame stays cheap to paint.
+ * 4. Font: Onest is applied from the first paint only when it is already in
+ *    the HTTP cache (flag set). On a first visit the page stays in the system
+ *    font and the file is only downloaded when idle, 2.5 s after load,
+ *    without applying it: swapping fonts on a full page re-lays out every
+ *    element, a long task on a slow phone. The next page uses Onest.
  */
-const HEAD_SCRIPT = `try{var p=localStorage.getItem("tsag-uur-theme");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}(function(){var h=document.documentElement,c=${JSON.stringify(onest.variable)};function on(){h.classList.add(c);try{localStorage.setItem("tsag-uur-font","1")}catch(e){}}try{if(localStorage.getItem("tsag-uur-font")==="1"){h.classList.add(c);return}}catch(e){}function later(){setTimeout(function(){(window.requestIdleCallback||setTimeout)(on)},2500)}if(document.readyState==="complete")later();else addEventListener("load",later)})();`;
+const HEAD_SCRIPT = `try{var p=localStorage.getItem("tsag-uur-theme");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";if(localStorage.getItem("tsag-uur-location-v1"))document.documentElement.dataset.savedPlace=""}catch(e){}(function(){var h=document.documentElement,c=${JSON.stringify(onest.variable)},f=${JSON.stringify(onest.style.fontFamily)};var cached=false;try{cached=localStorage.getItem("tsag-uur-font")==="1";if(cached)h.classList.add(c)}catch(e){}function fetchFont(){if(cached||!document.fonts||!document.fonts.load)return;document.fonts.load("400 1em "+f).then(function(l){if(l.length)try{localStorage.setItem("tsag-uur-font","1")}catch(e){}},function(){})}function later(){setTimeout(function(){(window.requestIdleCallback||setTimeout)(function(){h.classList.add("fx");fetchFont()})},2500)}if(document.readyState==="complete")later();else addEventListener("load",later)})();`;
 
 export const metadata: Metadata = {
   title: {
