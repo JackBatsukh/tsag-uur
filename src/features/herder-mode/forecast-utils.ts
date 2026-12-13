@@ -42,22 +42,8 @@ export function directionalCoordinates(
   ]);
 }
 
-export function weatherCodeLabelMn(code: number): string {
-  if (code === 0) return "Цэлмэг";
-  if (code === 1) return "Ихэнхдээ цэлмэг";
-  if (code === 2) return "Үүлэрхэг";
-  if (code === 3) return "Бүрхэг";
-  if (code === 45 || code === 48) return "Манантай";
-  if ([51, 53, 55].includes(code)) return "Шиврээ бороо";
-  if ([56, 57].includes(code)) return "Хөлдсөн шиврээ";
-  if ([61, 63].includes(code)) return "Бороо";
-  if ([65, 80, 81, 82].includes(code)) return "Аадар бороо";
-  if ([66, 67].includes(code)) return "Хөлдсөн бороо";
-  if ([71, 73, 77, 85].includes(code)) return "Цас";
-  if (code === 75 || code === 86) return "Их цас";
-  if ([95, 96, 97, 99].includes(code)) return "Аянгатай";
-  return "Төлөв тодорхойгүй";
-}
+// Moved to the shared table; re-exported for existing imports.
+export { weatherCodeLabelMn } from "../../lib/weather-code.ts";
 
 export function isSevereWeatherCode(code: number): boolean {
   return [57, 65, 67, 75, 82, 86, 95, 96, 97, 99].includes(code);
