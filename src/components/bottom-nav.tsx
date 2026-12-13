@@ -3,8 +3,6 @@ import Link from "next/link";
 import { SpriteIcon } from "@/components/sprite-icon";
 import type { SpriteIconName } from "@/components/sprite-icon";
 
-import "./bottom-nav.css";
-
 export interface BottomNavItem {
   readonly key: string;
   readonly label: string;
@@ -23,9 +21,25 @@ export interface BottomNavItem {
  * own 3-5 items; the look, size (44 px+ targets) and placement are the same.
  * Hidden on wide screens, where the top bar and side panels take over.
  */
-export function BottomNav({ items, label }: { readonly items: readonly BottomNavItem[]; readonly label: string }) {
+export function BottomNav({
+  items,
+  label,
+  fixed = false,
+  keepOnWide = false,
+}: {
+  readonly items: readonly BottomNavItem[];
+  readonly label: string;
+  /** Fixed to the viewport bottom, for pages that scroll as a whole. */
+  readonly fixed?: boolean;
+  /** Stay visible on wide screens (as a floating bar) when the page has no
+      other way to reach these items, e.g. herder SOS. */
+  readonly keepOnWide?: boolean;
+}) {
+  const className = ["bottom-nav", fixed ? "bottom-nav--fixed" : "", keepOnWide ? "bottom-nav--keep" : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <nav className="bottom-nav" aria-label={label}>
+    <nav className={className} aria-label={label}>
       {items.map((item) => {
         const content = (
           <>

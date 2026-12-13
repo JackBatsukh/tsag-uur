@@ -1,3 +1,29 @@
+/* Hero sky tokens: here, not in globals.css, because only the hero uses
+   them and every byte of the shared stylesheet is on the first-paint path. */
+.hero {
+  /* Condition-reactive skies (cheap gradients, no images). Each sky names
+     its text colour; every stop passes 4.5:1 with it. */
+  --sky-day: linear-gradient(170deg, #3f86d6 0%, #6faae6 55%, #a9d0f3 100%);
+  --sky-dawn: linear-gradient(170deg, #7f93cc 0%, #c7a3b6 55%, #f0c6a2 100%);
+  --sky-dusk: linear-gradient(170deg, #26336b 0%, #4f3f78 55%, #7a4a6e 100%);
+  --sky-night: linear-gradient(170deg, #0a1530 0%, #14254d 55%, #1f3566 100%);
+  --sky-overcast: linear-gradient(170deg, #93a3b3 0%, #b9c5d1 55%, #d8dfe6 100%);
+  --sky-rain: linear-gradient(170deg, #334256 0%, #45566c 55%, #5a6b80 100%);
+  --sky-snow: linear-gradient(170deg, #b8c9db 0%, #d6e1ec 55%, #eef3f8 100%);
+  --sky-dust: linear-gradient(170deg, #a88a5d 0%, #c9ab7f 55%, #e6d2b0 100%);
+  --sky-loading: linear-gradient(170deg, var(--surface-3) 0%, var(--surface-2) 100%);
+  --sky-ink-light: #0f1a24;
+  --sky-ink-dark: #ffffff;
+}
+
+:root[data-theme="dark"]:has(.ds) .hero {
+  --sky-day: linear-gradient(170deg, #173a66 0%, #22508a 55%, #2d64a3 100%);
+  --sky-dawn: linear-gradient(170deg, #2c3566 0%, #574a74 55%, #7a5868 100%);
+  --sky-overcast: linear-gradient(170deg, #263240 0%, #324152 55%, #3d4e62 100%);
+  --sky-snow: linear-gradient(170deg, #2a3a4f 0%, #364a63 55%, #435a75 100%);
+  --sky-dust: linear-gradient(170deg, #45351f 0%, #5a4529 55%, #6b5433 100%);
+}
+
 /* Citizen forecast: hero, 48 hours, 10 days, now tiles. Tokens only. */
 
 /* ---------- Hero ---------- */

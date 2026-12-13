@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { AppBar } from "@/components/app-bar";
-import { SpriteIcon } from "@/components/sprite-icon";
+import { BottomNav } from "@/components/bottom-nav";
 import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { useSavedLocation } from "@/features/location/saved-location";
 
@@ -44,7 +44,7 @@ export function HerderMode() {
   };
   const back = () => openView("home");
 
-  return <div className="herder-app" data-mode="herder">
+  return <div className="herder-app ds" data-mode="herder">
     <a className="skip-link" href="#herder-main">Үндсэн хэсэг рүү очих</a>
     <AppBar mode="herder" onBrandClick={() => openView("home")}>
       {online ? null : <div className="network-pill is-offline" role="status"><span />Офлайн — дуудлага, ноорог ажиллана</div>}
@@ -57,6 +57,16 @@ export function HerderMode() {
       {view === "report" || view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
     </main>
     {savedLocation && view !== "notifications" ? <LazyAlertBanner group="herder" point={savedLocation} placeLabel={savedLocation.label} /> : null}
-    <nav className="herder-bottom-nav" aria-label="Үндсэн цэс"><button className={view === "home" ? "active" : ""} type="button" onClick={() => openView("home")}><SpriteIcon name="home" /><span>Нүүр</span></button><button className={view === "sos" ? "active sos" : "sos"} type="button" onClick={() => openView("sos")}><SpriteIcon name="sos" /><span>SOS</span></button><button className={view === "notifications" ? "active" : ""} type="button" onClick={() => openView("notifications")}><SpriteIcon name="bell" /><span>Мэдэгдэл</span></button><button className={view === "profile" ? "active" : ""} type="button" onClick={() => openView("profile")}><SpriteIcon name="person" /><span>Миний хэсэг</span></button></nav>
+    <BottomNav
+      label="Үндсэн цэс"
+      fixed
+      keepOnWide
+      items={[
+        { key: "home", label: "Нүүр", icon: "home", onSelect: () => openView("home"), active: view === "home" },
+        { key: "sos", label: "SOS", icon: "sos", tone: "danger", onSelect: () => openView("sos"), active: view === "sos" },
+        { key: "notifications", label: "Мэдэгдэл", icon: "bell", onSelect: () => openView("notifications"), active: view === "notifications" },
+        { key: "profile", label: "Миний хэсэг", icon: "person", onSelect: () => openView("profile"), active: view === "profile" },
+      ]}
+    />
   </div>;
 }
