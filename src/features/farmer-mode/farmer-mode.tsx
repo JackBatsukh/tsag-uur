@@ -356,7 +356,7 @@ export function FarmerMode() {
   };
 
   return (
-    <div className="farmer-app" data-mode="farmer">
+    <div className="farmer-app ds" data-mode="farmer">
       <a className="skip-link" href="#farmer-main">Үндсэн хэсэг рүү очих</a>
       <AppBar mode="farmer" />
       <main id="farmer-main" className="farmer-main">

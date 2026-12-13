@@ -1,21 +1,13 @@
-/* Farmer mode. Text ≥ 12 px, touch targets ≥ 44 px, mobile first. */
+/*
+ * Farmer mode on design tokens (DESIGN.md). The root has data-mode="farmer"
+ * (green accent) and .ds (dark mode). Text >= 12 px, targets >= 44 px,
+ * mobile first. Advice levels use text + a coloured edge, never colour alone.
+ */
 .farmer-app {
-  --loc-accent: #2e6b45;
-  --app-accent: #2e6b45;
-  --farm-ink: #18251d;
-  --farm-muted: #4f5d55;
-  --farm-line: #d8e1da;
-  --farm-green: #2e6b45;
-  --farm-green-dark: #1f5234;
   min-height: 100vh;
-  background: #f5f7f4;
-  color: var(--farm-ink);
-}
-
-.farmer-app *,
-.farmer-app *::before,
-.farmer-app *::after {
-  box-sizing: border-box;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 .farmer-app .app-bar {
@@ -28,10 +20,10 @@
   display: grid;
   /* minmax(0, …): wide children (the table) scroll instead of widening the page. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  width: min(calc(100% - 1.5rem), 64rem);
+  gap: var(--s-4);
+  width: min(100% - 1.5rem, 64rem);
   margin-inline: auto;
-  padding: 1.25rem 0 3rem;
+  padding: var(--s-5) 0 var(--s-12);
 }
 
 .farmer-title {
@@ -39,7 +31,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--s-3);
 }
 
 .farmer-title .farm-button {
@@ -51,237 +43,267 @@
 .farmer-main h1 {
   margin: 0;
   font-size: clamp(1.5rem, 5vw, 2.1rem);
+  font-weight: var(--weight-bold);
   letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
 }
 
 .farmer-main h2 {
-  margin: 0 0 0.6rem;
-  font-size: 1.15rem;
+  margin: 0 0 var(--s-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
 }
+
+/* ---------- Field tabs ---------- */
 
 .field-tabs {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--s-2);
   overflow-x: auto;
-  padding-bottom: 0.25rem;
+  padding-bottom: var(--s-1);
 }
 
 .field-tabs button {
   flex: 0 0 auto;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--farm-line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--farm-ink);
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .field-tabs button[aria-pressed="true"] {
-  border-color: var(--farm-green);
-  background: var(--farm-green);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .field-tabs__add {
   border-style: dashed !important;
 }
 
+/* ---------- Cards ---------- */
+
 .farm-card,
 .field-head {
-  padding: 1rem;
-  border: 1px solid var(--farm-line);
-  border-radius: 1rem;
-  background: #fff;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 
 .farm-card--danger {
-  border-color: #efc9c4;
+  border-color: var(--danger-line);
 }
 
 .field-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--s-4);
 }
 
 .field-head h2 {
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--s-1);
+  font-size: var(--text-xl);
 }
 
 .field-place,
 .field-meta {
-  margin: 0.15rem 0 0;
-  color: var(--farm-muted);
-  font-size: 0.9375rem;
+  margin: var(--s-1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .farm-status {
   margin: 0;
-  color: var(--farm-muted);
-  font-size: 0.9375rem;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .farm-status[data-stale="true"],
 .farm-status--error {
-  padding: 0.65rem 0.8rem;
-  border: 1px solid #ecd49e;
-  border-radius: 0.75rem;
-  background: #fff8e8;
-  color: #6a4c12;
+  padding: var(--s-3);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--ink);
 }
 
 .farm-status button {
-  margin-left: 0.5rem;
+  margin-left: var(--s-2);
 }
 
 .farm-note {
-  margin: 0.75rem 0 0;
-  color: var(--farm-muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  margin: var(--s-3) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .farm-note a {
-  color: var(--farm-green-dark);
+  color: var(--accent);
 }
 
+/* ---------- Buttons ---------- */
+
 .farm-button {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--farm-green);
-  border-radius: 0.7rem;
-  background: #fff;
-  color: var(--farm-green-dark);
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .farm-button--primary {
-  background: var(--farm-green);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .farm-button--danger {
-  border-color: #b42318;
-  color: #b42318;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
-.farmer-app button:focus-visible,
-.farmer-app input:focus-visible,
-.farmer-app select:focus-visible,
-.farmer-app summary:focus-visible,
+@media (hover: hover) {
+  .farm-button:hover {
+    border-color: var(--accent);
+  }
+
+  .farm-button--primary:hover {
+    background: var(--accent-strong);
+  }
+
+  .farm-button--danger:hover {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+}
+
 .farm-table-scroll:focus-visible {
-  outline: 3px solid var(--farm-green);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* Advice cards */
+/* ---------- Advice cards ---------- */
+
 .advice-grid {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--s-3);
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
 }
 
 .advice-card {
+  --level: var(--ink-3);
+  --level-bg: var(--surface-2);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--farm-line);
-  border-left: 0.35rem solid #8a9a90;
-  border-radius: 0.9rem;
-  background: #fff;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-left: 0.35rem solid var(--level);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 
-.advice-card[data-level="good"] { border-left-color: #2e7d4f; }
-.advice-card[data-level="watch"] { border-left-color: #c77d12; }
-.advice-card[data-level="avoid"] { border-left-color: #b42318; }
-.advice-card[data-level="off-season"] { border-left-color: #5b7a99; }
+.advice-card[data-level="good"] { --level: var(--ok); --level-bg: var(--ok-bg); }
+.advice-card[data-level="watch"] { --level: var(--warn); --level-bg: var(--warn-bg); }
+.advice-card[data-level="avoid"] { --level: var(--danger); --level-bg: var(--danger-bg); }
+.advice-card[data-level="off-season"] { --level: var(--kind-forecast); --level-bg: color-mix(in srgb, var(--kind-forecast) 12%, var(--surface)); }
 
 .advice-card header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--s-2);
 }
 
 .advice-card h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
 .advice-level {
   flex: 0 0 auto;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: #eef1ee;
-  font-size: 0.8125rem;
-  font-weight: 800;
+  padding: 0.125rem var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--level-bg);
+  color: var(--level);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
 }
 
-.advice-card[data-level="good"] .advice-level { background: #e3f3e8; color: #1d5e37; }
-.advice-card[data-level="watch"] .advice-level { background: #fdf0d9; color: #7a4a05; }
-.advice-card[data-level="avoid"] .advice-level { background: #fde8e6; color: #8f1d14; }
-.advice-card[data-level="off-season"] .advice-level { background: #e6eef6; color: #2f4d6b; }
+/* "Unknown" level keeps the body ink for contrast. */
+.advice-card:not([data-level]) .advice-level,
+.advice-card[data-level="unknown"] .advice-level {
+  color: var(--ink-2);
+}
 
 .advice-summary {
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .advice-windows {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--s-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .advice-windows li {
-  padding: 0.2rem 0.55rem;
-  border-radius: 0.5rem;
-  background: #e3f3e8;
-  color: #1d5e37;
-  font-size: 0.875rem;
-  font-weight: 700;
+  padding: 0.125rem var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
 }
 
 .advice-card details {
   margin-top: auto;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .advice-card summary {
   display: flex;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   align-items: center;
-  color: var(--farm-green-dark);
+  color: var(--accent);
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .advice-card details ul {
-  margin: 0.25rem 0 0.5rem;
-  padding-left: 1.1rem;
-  color: var(--farm-muted);
+  margin: var(--s-1) 0 var(--s-2);
+  padding-left: var(--s-5);
+  color: var(--ink-2);
 }
 
 .advice-unknowns-title {
-  margin: 0.25rem 0 0;
-  font-weight: 700;
+  margin: var(--s-1) 0 0;
+  font-weight: var(--weight-semibold);
 }
 
-/* 7-day table */
+/* ---------- 7-day table ---------- */
+
 .farm-table-scroll {
   overflow-x: auto;
 }
@@ -290,13 +312,14 @@
   width: 100%;
   min-width: 36rem;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .farm-table th,
 .farm-table td {
-  padding: 0.55rem 0.5rem;
-  border-bottom: 1px solid var(--farm-line);
+  padding: var(--s-2);
+  border-bottom: 1px solid var(--line);
   text-align: right;
   white-space: nowrap;
 }
@@ -306,27 +329,31 @@
 }
 
 .farm-table thead th {
-  color: var(--farm-muted);
-  font-size: 0.8125rem;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
 }
 
+/* Frost: colour plus weight plus the ≤ 0 value itself. */
 .farm-table td[data-frost="true"] {
-  color: #1d4f91;
-  font-weight: 800;
+  color: var(--kind-forecast);
+  font-weight: var(--weight-bold);
 }
 
-/* Forms */
+/* ---------- Forms ---------- */
+
 .field-form {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--s-3);
 }
 
 .field-form label,
 .notes-form label {
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.875rem;
-  font-weight: 700;
+  gap: var(--s-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .field-form input,
@@ -334,32 +361,40 @@
 .notes-form input,
 .notes-form select {
   width: 100%;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid #b9c5bd;
-  border-radius: 0.65rem;
-  background: #fff;
-  color: inherit;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+
+.field-form input:focus-visible,
+.field-form select:focus-visible,
+.notes-form input:focus-visible,
+.notes-form select:focus-visible {
+  border-color: var(--accent);
 }
 
 .field-form__error {
   margin: 0;
-  color: #b42318;
-  font-weight: 700;
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
 }
 
 .field-form__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--s-2);
 }
 
 .notes-form {
   display: grid;
   align-items: end;
-  gap: 0.6rem;
+  gap: var(--s-3);
   grid-template-columns: 1fr 1fr;
 }
 
@@ -369,8 +404,8 @@
 
 .notes-list {
   display: grid;
-  gap: 0.5rem;
-  margin: 1rem 0 0;
+  gap: var(--s-2);
+  margin: var(--s-4) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -379,22 +414,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--farm-line);
-  border-radius: 0.7rem;
-  font-size: 0.9375rem;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-size: var(--text-sm);
 }
 
 .notes-list strong {
   display: block;
-  font-size: 0.875rem;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 
 @media (min-width: 48rem) {
   .farmer-main {
-    gap: 1.25rem;
-    padding-top: 2rem;
+    gap: var(--s-5);
+    padding-top: var(--s-8);
   }
 
   .field-form {
@@ -415,5 +451,15 @@
 
   .notes-form__text {
     grid-column: auto;
+  }
+}
+
+@media (max-width: 30rem) {
+  .field-head {
+    flex-direction: column;
+  }
+
+  .field-form__actions .farm-button {
+    flex: 1 1 auto;
   }
 }
