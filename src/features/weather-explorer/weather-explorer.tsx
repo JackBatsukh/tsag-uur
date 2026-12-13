@@ -31,14 +31,7 @@ import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { useLivestockOnMap } from "@/features/herder-mode/livestock-map-flag";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 import type { MapAreaOverlay } from "@/features/map";
-import {
-  DailyForecast,
-  ForecastBodyPlaceholder,
-  ForecastHero,
-  ForecastSource,
-  HourlyForecast,
-  NowTiles,
-} from "@/features/weather-point/point-forecast-views";
+import { ForecastBodyPlaceholder, ForecastHero } from "@/features/weather-point/point-forecast-views";
 import type { PointForecast } from "@/features/weather-point/point-forecast";
 import { usePointForecast } from "@/features/weather-point/use-point-forecast";
 import { useMediaQuery, WIDE_QUERY } from "@/lib/use-media-query";
@@ -51,6 +44,9 @@ import { ExplorerSidebar } from "./explorer-sidebar";
 import { ForecastTimeline } from "./forecast-timeline";
 import { LiteMap } from "./lite-map";
 import { WeatherPointPanel } from "./weather-point-panel";
+
+type ListsModule = typeof import("@/features/weather-point/point-forecast-lists");
+const loadLists = () => import("@/features/weather-point/point-forecast-lists");
 
 // Loaded only when a herder put a missing-livestock estimate on the map.
 const LivestockMapCard = dynamic(
@@ -176,15 +172,27 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
   const wide = useMediaQuery(WIDE_QUERY);
   // The long forecast lists render once the page is idle after hydration,
   // as an interruptible transition, so they never form one long task.
-  const [listsReady, setListsReady] = useState(false);
+  // Their code is a separate chunk, fetched at that moment, so it is not
+  // part of the first-load JavaScript.
+  const [lists, setLists] = useState<ListsModule | null>(null);
+  // True once the lists have rendered or their chunk failed; the map grid
+  // waits for it (see below).
+  const [listsSettled, setListsSettled] = useState(false);
   useEffect(() => {
-    const show = () => startTransition(() => setListsReady(true));
+    let active = true;
+    const show = () => {
+      loadLists()
+        .then((module) => { if (active) startTransition(() => { setLists(module); setListsSettled(true); }); })
+        // Chunk failed (offline before it was cached): keep the placeholder;
+        // the hero, map and point panel still work.
+        .catch(() => { if (active) setListsSettled(true); });
+    };
     if ("requestIdleCallback" in window) {
       const handle = window.requestIdleCallback(show, { timeout: 1_500 });
-      return () => window.cancelIdleCallback(handle);
+      return () => { active = false; window.cancelIdleCallback(handle); };
     }
     const handle = globalThis.setTimeout(show, 200);
-    return () => globalThis.clearTimeout(handle);
+    return () => { active = false; globalThis.clearTimeout(handle); };
   }, []);
   const [showWindParticles, setShowWindParticles] = useState(true);
   const [mapStatusMessage, setMapStatusMessage] = useState("");
@@ -228,9 +236,15 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
         });
       }
     };
+    // The grid (~65 KB gzip) feeds the map layers and the point panel, not the
+    // hero. On a first load it comes third: after the hero has painted and
+    // the forecast lists (which wait for idle) have rendered, so on slow
+    // links it does not compete with hydration or the sheet's content. A
+    // retry (reloadToken > 0) starts it at once.
+    if (reloadToken === 0 && !listsSettled) return () => controller.abort();
     void loadGrid();
     return () => controller.abort();
-  }, [reloadToken]);
+  }, [reloadToken, listsSettled]);
 
   const provider = "provider" in weatherData ? weatherData.provider : null;
   const dataStatus: WeatherDataStatus = weatherData.status;
@@ -429,12 +443,8 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
           <div id="forecast-body" tabIndex={-1} className="forecast-body">
             {/* The server sends only the hero; the lists follow when idle,
                 so the first frame and hydration stay small on slow phones. */}
-            {forecast && listsReady ? (
-              <>
-                <HourlyForecast forecast={forecast} />
-                <DailyForecast forecast={forecast} />
-                <NowTiles forecast={forecast} />
-              </>
+            {forecast && lists ? (
+              <lists.ForecastLists forecast={forecast} />
             ) : (
               <ForecastBodyPlaceholder state={pointForecast} />
             )}
@@ -449,7 +459,7 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
                 {!wide && liteMode ? timeline : null}
               </WeatherPointPanel>
             ) : null}
-            {forecast && listsReady ? <ForecastSource forecast={forecast} /> : null}
+            {forecast && lists ? <lists.ForecastSource forecast={forecast} /> : null}
           </div>
         </BottomSheet>
 

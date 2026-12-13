@@ -5,12 +5,17 @@ import { SpriteIcon } from "@/components/sprite-icon";
 
 import "./app-bar.css";
 
-export type AppMode = "citizen" | "herder" | "farmer";
+export type AppMode = "citizen" | "herder" | "farmer" | "researcher";
 
-const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string }[] = [
+/**
+ * `roomy` tabs are hidden on narrow phones (four tabs do not fit at 360 px)
+ * unless they are the current page; phones reach them from the layers panel.
+ */
+const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string; readonly roomy?: boolean }[] = [
   { mode: "citizen", href: "/", label: "Иргэн" },
   { mode: "herder", href: "/herder", label: "Малчин" },
   { mode: "farmer", href: "/farmer", label: "Тариаланч" },
+  { mode: "researcher", href: "/researcher", label: "Судлаач", roomy: true },
 ];
 
 interface AppBarProps {
@@ -41,14 +46,20 @@ export function AppBar({ mode, onBrandClick, children, className = "" }: AppBarP
           {brand}
         </button>
       ) : (
-        <Link className="app-bar__brand" href="/" aria-label="Tsag-uur — цаг агаарын газрын зураг">
+        <Link className="app-bar__brand" href="/" prefetch={false} aria-label="Tsag-uur — цаг агаарын газрын зураг">
           {brand}
         </Link>
       )}
       <nav className="mode-nav seg" aria-label="Горим">
         {MODES.map((item) => (
           // No prefetch: weak phones should not download other modes in the background.
-          <Link key={item.mode} href={item.href} prefetch={false} aria-current={item.mode === mode ? "page" : undefined}>
+          <Link
+            key={item.mode}
+            href={item.href}
+            prefetch={false}
+            className={item.roomy ? "mode-nav__roomy" : undefined}
+            aria-current={item.mode === mode ? "page" : undefined}
+          >
             {item.label}
           </Link>
         ))}

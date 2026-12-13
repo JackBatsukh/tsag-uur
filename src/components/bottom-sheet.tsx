@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-import "./bottom-sheet.css";
+// Styles: bottom-sheet.css, imported by the page that uses the sheet
+// (src/app/page.tsx) so they ship in that page's single stylesheet.
 
 export type SheetSnap = "peek" | "half" | "full";
 

@@ -6,6 +6,11 @@ import { fetchPointForecast } from "@/features/weather-point/fetch-point-forecas
 import { roundToGrid } from "@/features/weather-point/point-forecast";
 import type { PointForecast } from "@/features/weather-point/point-forecast";
 
+// All home-only styles are imported here, in one place, so the build emits
+// them as one stylesheet instead of one render-blocking request per
+// component (each extra request costs a round trip on slow mobile links).
+import "../components/bottom-sheet.css";
+import "../features/weather-point/point-forecast.css";
 import "../features/weather-explorer/explorer.css";
 
 /**
