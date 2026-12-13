@@ -324,7 +324,7 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
   ) : null;
 
   return (
-    <main className="explorer ds">
+    <main className="explorer ds" data-lite={liteMode}>
       <a className="skip-link" href="#forecast-body">
         Цаг агаарын мэдээ рүү очих
       </a>

@@ -12,7 +12,7 @@ const CLOUD_PATH = "M19 46H46A10 10 0 0 0 47.6 26.1A14 14 0 0 0 21.2 23.4A11.5 1
 
 const defs = {
   sun: `<radialGradient id="sun" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#FFF4B8"/><stop offset=".45" stop-color="#FFC93C"/><stop offset="1" stop-color="#F08C00"/></radialGradient><radialGradient id="glow"><stop offset=".55" stop-color="#FFC93C" stop-opacity=".35"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient>`,
-  moon: `<linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDFDFF"/><stop offset="1" stop-color="#B9C3E8"/></linearGradient>`,
+  moon: `<linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3F5FF"/><stop offset="1" stop-color="#97A5DA"/></linearGradient>`,
   cloud: `<linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#E3EAF2"/><stop offset="1" stop-color="#C5D1DE"/></linearGradient>`,
   cloudDark: `<linearGradient id="cloudDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9D3DF"/><stop offset=".7" stop-color="#97A6B8"/><stop offset="1" stop-color="#74859A"/></linearGradient>`,
   shade: `<radialGradient id="shade"><stop offset="0" stop-color="#1E293B" stop-opacity=".22"/><stop offset="1" stop-color="#1E293B" stop-opacity="0"/></radialGradient>`,
@@ -31,7 +31,7 @@ function sun(cx, cy, r) {
 
 function moon(cx, cy, r) {
   // Crescent: a disc with a second, offset disc cut out by a mask.
-  return `<mask id="crescent"><rect width="64" height="64" fill="#fff"/><circle cx="${cx + r * 0.55}" cy="${cy - r * 0.35}" r="${r * 0.86}" fill="#000"/></mask><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#moon)" mask="url(#crescent)"/><circle cx="${cx - r * 0.45}" cy="${cy + r * 0.2}" r="${r * 0.12}" fill="#9AA6D1" opacity=".5"/>`;
+  return `<mask id="crescent"><rect width="64" height="64" fill="#fff"/><circle cx="${cx + r * 0.55}" cy="${cy - r * 0.35}" r="${r * 0.86}" fill="#000"/></mask><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#moon)" stroke="#6E7CB8" stroke-width="1.2" mask="url(#crescent)"/><circle cx="${cx - r * 0.45}" cy="${cy + r * 0.2}" r="${r * 0.12}" fill="#9AA6D1" opacity=".5"/>`;
 }
 
 function cloud(dx = 0, dy = 0, scale = 1, dark = false) {

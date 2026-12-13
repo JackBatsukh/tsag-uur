@@ -127,6 +127,33 @@
   opacity: 1;
 }
 
+/* Living sky: clouds drift and the glow breathes, very slowly. Transform
+   and opacity only (compositor), and only after html.fx; off in Lite Mode
+   and for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root.fx .explorer:not([data-lite="true"]) .hero__cloud--a {
+    animation: hero-drift 38s var(--ease) infinite alternate;
+  }
+
+  :root.fx .explorer:not([data-lite="true"]) .hero__cloud--b {
+    animation: hero-drift 52s var(--ease) -20s infinite alternate-reverse;
+  }
+
+  :root.fx .explorer:not([data-lite="true"]) .hero__glow {
+    animation: hero-breathe 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes hero-drift {
+  from { transform: translateX(-1.5rem); }
+  to { transform: translateX(1.5rem); }
+}
+
+@keyframes hero-breathe {
+  from { transform: scale(0.94); }
+  to { transform: scale(1.06); }
+}
+
 .hero__top {
   display: flex;
   min-height: 1.75rem;
