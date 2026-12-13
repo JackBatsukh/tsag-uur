@@ -17,6 +17,8 @@ const FORECAST_HOURS = 24;
 const BATCH_SIZE = 60;
 const MEMORY_CACHE_MS = 15 * 60 * 1_000;
 const STALE_CACHE_MS = 6 * 60 * 60 * 1_000;
+/** Open-Meteo starts `forecast_hours` at the current UTC hour. */
+const MAX_FIRST_STEP_OFFSET_MS = 2 * 60 * 60 * 1_000;
 const OPEN_METEO_GFS_URL = "https://api.open-meteo.com/v1/gfs";
 const OPEN_METEO_SOURCE_URL = "https://open-meteo.com/en/docs/gfs-api";
 const HOURLY_VARIABLES = [
@@ -115,7 +117,11 @@ async function fetchBatch(points: readonly GridPoint[], attempt = 0): Promise<re
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
-    next: { revalidate: 1_800 },
+    // No Next data cache: it answers with its stored copy first
+    // (stale-while-revalidate), which after an idle spell was days old yet
+    // got stamped with a fresh `generatedAt`. The in-memory cache below and
+    // the CDN headers already bound upstream traffic.
+    cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
   if (response.status === 429 && attempt < 3) {
@@ -177,6 +183,13 @@ async function buildWeatherPayload(): Promise<WeatherGridPayload> {
     const time = locations[0]?.hourly.time;
     if (!time || time.length !== FORECAST_HOURS || locations.length !== points.length) {
       throw new Error("Open-Meteo GFS payload is incomplete");
+    }
+
+    // The first step must be the current hour. An older series is a stale
+    // upstream copy and must never be labelled as fresh.
+    const firstStepMs = time[0]! * 1_000;
+    if (Math.abs(Date.now() - firstStepMs) > MAX_FIRST_STEP_OFFSET_MS) {
+      throw new Error(`Open-Meteo GFS series starts at ${new Date(firstStepMs).toISOString()}, not near now`);
     }
 
     const timeSteps: readonly WeatherTimeStep[] = time.map((epochSeconds, index) => Object.freeze({
