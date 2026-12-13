@@ -1,27 +1,26 @@
-/* Shared top bar. Each mode sets --app-accent on its root element. */
+/* Shared top bar on design tokens. Mode pages set data-mode for the accent. */
 .app-bar {
-  --app-bar-accent: var(--app-accent, #08679c);
   position: relative;
   z-index: 80;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.9rem;
-  min-height: 4.25rem;
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid #d5e0e6;
-  background: #fbfdfe;
-  box-shadow: 0 2px 12px rgba(20, 49, 65, 0.07);
-  color: #102633;
+  gap: var(--s-2) var(--s-4);
+  min-height: var(--bar-height);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .app-bar__brand {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--s-2);
   padding: 0;
   border: 0;
+  border-radius: var(--r-md);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -31,59 +30,32 @@
 
 .app-bar__mark {
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--tap);
+  height: var(--tap);
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 0.8rem;
-  background: #edf4f7;
-  color: var(--app-bar-accent);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .app-bar__mark svg {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .app-bar__name {
-  font-size: 1.05rem;
-  font-weight: 820;
-  letter-spacing: -0.02em;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
 }
 
 .mode-nav {
   display: flex;
-  gap: 0.2rem;
-  padding: 0.2rem;
-  border-radius: 0.85rem;
-  background: #eaf0f3;
 }
 
 .mode-nav a {
-  display: grid;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  place-items: center;
-  padding: 0 0.85rem;
-  border-radius: 0.65rem;
-  color: #33454f;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.mode-nav a[aria-current="page"] {
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(18, 52, 70, 0.14);
-  color: var(--app-bar-accent);
-  font-weight: 800;
-}
-
-.app-bar__brand:focus-visible,
-.mode-nav a:focus-visible {
-  outline: 3px solid var(--app-bar-accent);
-  outline-offset: 2px;
+  font-size: var(--text-md);
 }
 
 .app-bar__tools {
@@ -92,41 +64,41 @@
   flex: 1 1 auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: var(--s-3);
 }
 
 /* A labelled switch for mode tools such as "Хөнгөн горим". */
 .app-bar-toggle {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   align-items: center;
-  gap: 0.55rem;
-  padding: 0 0.85rem;
-  border: 1px solid #c9d6dc;
-  border-radius: 0.75rem;
-  background: #fff;
+  gap: var(--s-2);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
   cursor: pointer;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
 .app-bar-toggle input {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;
-  accent-color: var(--app-bar-accent);
+  accent-color: var(--accent);
 }
 
 @media (hover: hover) {
   .mode-nav a:not([aria-current="page"]):hover {
-    background: rgba(255, 255, 255, 0.6);
+    color: var(--ink);
   }
 }
 
 @media (max-width: 56rem) {
   .app-bar {
-    gap: 0.5rem;
-    padding: 0.5rem 0.6rem;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
   }
 
   .app-bar__name {
@@ -139,8 +111,8 @@
 
   .mode-nav a {
     flex: 1 1 0;
-    padding: 0 0.35rem;
-    font-size: 0.875rem;
+    padding: 0 var(--s-1);
+    font-size: var(--text-sm);
   }
 
   .app-bar__tools {

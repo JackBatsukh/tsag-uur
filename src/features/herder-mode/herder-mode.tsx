@@ -44,7 +44,7 @@ export function HerderMode() {
   };
   const back = () => openView("home");
 
-  return <div className="herder-app">
+  return <div className="herder-app" data-mode="herder">
     <a className="skip-link" href="#herder-main">Үндсэн хэсэг рүү очих</a>
     <AppBar mode="herder" onBrandClick={() => openView("home")}>
       {online ? null : <div className="network-pill is-offline" role="status"><span />Офлайн — дуудлага, ноорог ажиллана</div>}

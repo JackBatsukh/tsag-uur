@@ -13,14 +13,12 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <main className="route-state page-shell">
-      <div className="route-state__panel" role="alert">
-        <span className="route-state__code">Алдаа</span>
-        <h1>Хяналтын самбарыг харуулахад асуудал гарлаа</h1>
-        <p>
-          Түр зуурын алдаа гарсан байж болзошгүй. Дахин оролдох эсвэл хуудсыг шинээр ачаална уу.
-        </p>
-        <button type="button" onClick={reset}>
+    <main className="state-page ds">
+      <div className="state-page__body" role="alert">
+        <span className="badge" data-kind="stale">Алдаа</span>
+        <h1>Хуудсыг харуулахад алдаа гарлаа</h1>
+        <p>Түр зуурын алдаа байж магадгүй. Дахин оролдох эсвэл хуудсаа шинээр ачаална уу.</p>
+        <button type="button" className="btn btn--primary" onClick={reset}>
           Дахин оролдох
         </button>
       </div>

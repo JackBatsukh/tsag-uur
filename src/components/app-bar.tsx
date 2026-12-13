@@ -45,7 +45,7 @@ export function AppBar({ mode, onBrandClick, children, className = "" }: AppBarP
           {brand}
         </Link>
       )}
-      <nav className="mode-nav" aria-label="Горим">
+      <nav className="mode-nav seg" aria-label="Горим">
         {MODES.map((item) => (
           // No prefetch: weak phones should not download other modes in the background.
           <Link key={item.mode} href={item.href} prefetch={false} aria-current={item.mode === mode ? "page" : undefined}>
