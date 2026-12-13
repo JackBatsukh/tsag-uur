@@ -99,7 +99,8 @@ Do not create empty directories solely to match this target tree.
 2. Select a known location or click a grid point -> interpolated point conditions and series.
 3. Change forecast valid time -> deterministic layer, wind, and point values update together.
 4. On a compact viewport's first visit or a data-saver connection, start in Lite Mode -> no MapLibre JavaScript or base-map tile requests; text/grid fallback remains useful and the user can explicitly enable the full map. A saved preference wins on later visits.
-5. Citizen, Herder, and Farmer modes are active. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode gives rule-based advice from a live Open-Meteo field forecast; the rules are not validated against Mongolian field trials and the UI says so.
+5. Citizen home (redesign, Phases 2–3): a bottom sheet over the map (peek/half/full on phones, a side panel on desktop) leads with a forecast hero for the chosen place, then 48 hours, 10 days and "now" tiles from `/api/point-forecast` (Open-Meteo Best Match, rounded to 0.05°, Mongolia only). The server renders Ulaanbaatar's forecast into the page (`"use cache"`, refreshed every 10 min); a saved place is fetched on the client. Load order on a first visit: hero at first paint, then hydration, then the lists chunk at idle, then the map grid.
+6. Citizen, Herder, and Farmer modes are active. A Researcher entry exists only as an honest "coming later" page listing the real data sources. Herder Mode uses an attributable external forecast but does not claim official warnings or pasture-condition knowledge. Farmer Mode gives rule-based advice from a live Open-Meteo field forecast; the rules are not validated against Mongolian field trials and the UI says so.
 
 ### 6.3 Farmer Mode data flow
 
@@ -200,6 +201,7 @@ Use versioned, cacheable responses. Validate all inputs. No personal location co
 ## 8. Performance, reliability, security
 - Web Vitals goals: LCP <= 2.5s, INP <= 200ms, CLS <= 0.1 (p75); test on low-end Android/slow network.
 - Map/chart JS is dynamically imported; avoid layout shifts; provide non-WebGL fallback.
+- First-load budget on the home page (measured with Lighthouse's simulated slow 4G): one stylesheet per page plus `globals.css`, no prefetch of other modes, the forecast lists and the 65 KB map grid deferred until after the hero has painted. See DESIGN.md "Performance rules".
 - Herder task views are route-local dynamic chunks. The root explorer link disables automatic prefetch so Herder home does not fetch map code until the user navigates.
 - Cache immutable forecast products and tiles at CDN/object storage; invalidate by run/version.
 - Load test realistic traffic; 1,000 concurrent users is a **test scenario**, not a promised capacity.
@@ -251,3 +253,7 @@ All chosen core frameworks/libraries are free/open source. Running infrastructur
 - **ADR-017:** Sensitive Herder drafts remain browser-local until authenticated storage, moderation, retention, deletion, and abuse controls are implemented. Service Worker routes never cache `/api/*` responses.
 - **ADR-018:** Manual share providers may report only `ready/opened/unknown`; `sent/delivered` require confirmation from a real delivery provider.
 - **ADR-019:** NASA FIRMS VIIRS points are satellite thermal detections, never official wildfire boundaries. Missing credentials produce an empty unconfigured state, not a demo emergency.
+- **ADR-020:** `/api/point-forecast` is an additive endpoint (no existing contract changed): Open-Meteo Best Match point forecast, coordinates rounded to 0.05° (~5 km) and limited to Mongolia, in-memory cache 30 min with a 6 h stale fallback, labelled as a forecast with source and fetch time.
+- **ADR-021:** One design system (`DESIGN.md`) for every mode: tokens in `globals.css`, dark mode only on `.ds` roots, mode accent via `data-mode`, one shared `AppBar`, `BottomNav` and `BottomSheet`. No UI kit, chart or 3D dependency; charts are hand-written SVG.
+- **ADR-022:** Decoration (hero gradient, glow, drifting clouds, web font) waits for `html.fx` after load and is off in Lite Mode and for reduced motion. WebGL/3D is deferred: it cannot meet the weak-phone budget today.
+- **ADR-023:** The Researcher mode is not built. Its page must not show tools that do not work; it lists the sources in use until real export/comparison features exist.
