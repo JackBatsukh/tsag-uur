@@ -7,15 +7,11 @@ import "./app-bar.css";
 
 export type AppMode = "citizen" | "herder" | "farmer" | "researcher";
 
-/**
- * `roomy` tabs are hidden on narrow phones (four tabs do not fit at 360 px)
- * unless they are the current page; phones reach them from the layers panel.
- */
-const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string; readonly roomy?: boolean }[] = [
+const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string }[] = [
   { mode: "citizen", href: "/", label: "Иргэн" },
   { mode: "herder", href: "/herder", label: "Малчин" },
   { mode: "farmer", href: "/farmer", label: "Тариаланч" },
-  { mode: "researcher", href: "/researcher", label: "Судлаач", roomy: true },
+  { mode: "researcher", href: "/researcher", label: "Судлаач" },
 ];
 
 interface AppBarProps {
@@ -57,7 +53,6 @@ export function AppBar({ mode, onBrandClick, children, className = "" }: AppBarP
             key={item.mode}
             href={item.href}
             prefetch={false}
-            className={item.roomy ? "mode-nav__roomy" : undefined}
             aria-current={item.mode === mode ? "page" : undefined}
           >
             {item.label}

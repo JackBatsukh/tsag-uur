@@ -21,6 +21,32 @@
   --sheet-visible: var(--sheet-peek);
 }
 
+/* Closed: only the grip shows (44 px). The grip grows to a full touch
+   target without moving the header, so the measured peek stays right. */
+.sheet[data-snap="closed"] {
+  --sheet-visible: 2.75rem;
+}
+
+.sheet[data-snap="closed"] .sheet__grip {
+  position: relative;
+  z-index: 1;
+  height: 2.75rem;
+  margin-bottom: -1.25rem;
+}
+
+.sheet__header,
+.sheet__body {
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+/* The header would peek 20 px under the taller grip; hide it while closed
+   (not while dragging, so the content follows the finger). */
+@media (max-width: 56.24rem) {
+  .sheet[data-snap="closed"]:not([data-dragging="true"]) :is(.sheet__header, .sheet__body) {
+    opacity: 0;
+  }
+}
+
 .sheet[data-snap="full"] {
   --sheet-visible: 100%;
   border-radius: 0;

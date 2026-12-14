@@ -296,7 +296,7 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
   const handleCoordinateSelection = useCallback(
     (coordinates: WeatherCoordinates) => {
       setPickedLocation({ ...coordinates, label: "", source: "map" });
-      setSnapChoice((current) => (current === "full" ? "half" : current ?? "half"));
+      setSnapChoice((current) => (current === "full" ? "half" : current === "closed" ? "peek" : current ?? "half"));
     },
     [],
   );
@@ -369,7 +369,7 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
           ) : null}
 
           <div className="map-chips">
-            <span className="chip map-chip">
+            <span className="chip map-chip" data-status={liteMode ? "lite" : dataStatus}>
               <i className={`layer-dot layer-dot--${activeLayer}`} aria-hidden="true" />
               {activeLayerDefinition.labelMn}
               <span className="map-chip__source">
@@ -487,8 +487,8 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
       <BottomNav
         label="Үндсэн цэс"
         items={[
-          { key: "forecast", label: "Мэдээ", icon: "weather", active: snap !== "peek" && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice(snap === "half" ? "full" : "half"); } },
-          { key: "map", label: "Газрын зураг", icon: "map", active: snap === "peek" && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice("peek"); } },
+          { key: "forecast", label: "Мэдээ", icon: "weather", active: (snap === "half" || snap === "full") && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice(snap === "half" ? "full" : "half"); } },
+          { key: "map", label: "Газрын зураг", icon: "map", active: (snap === "closed" || snap === "peek") && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice("closed"); } },
           { key: "layers", label: "Давхарга", icon: "layers", active: sidebarOpen, controls: "explorer-sidebar", onSelect: () => setSidebarOpen((open) => !open) },
           { key: "alerts", label: "Сэрэмж", icon: "bell", href: "/alerts" },
         ]}

@@ -6,10 +6,12 @@ import type { ReactNode } from "react";
 // Styles: bottom-sheet.css, imported by the page that uses the sheet
 // (src/app/page.tsx) so they ship in that page's single stylesheet.
 
-export type SheetSnap = "peek" | "half" | "full";
+export type SheetSnap = "closed" | "peek" | "half" | "full";
 
-const SNAPS: readonly SheetSnap[] = ["peek", "half", "full"];
-const SNAP_LABELS: Record<SheetSnap, string> = { peek: "жижиг", half: "дунд", full: "бүтэн" };
+const SNAPS: readonly SheetSnap[] = ["closed", "peek", "half", "full"];
+const SNAP_LABELS: Record<SheetSnap, string> = { closed: "хаалттай", peek: "жижиг", half: "дунд", full: "бүтэн" };
+// Visible height when closed: just the grip, kept at a 44 px touch target.
+const CLOSED_PX = 44;
 const WIDE_QUERY = "(min-width: 56.25rem)";
 // Pixels a finger must move before the gesture counts as a drag, not a tap.
 const DRAG_SLOP = 8;
@@ -21,7 +23,7 @@ interface BottomSheetProps {
   readonly label: string;
   readonly snap: SheetSnap;
   readonly onSnapChange: (snap: SheetSnap) => void;
-  /** Always visible, including at "peek". */
+  /** Visible from "peek" up; at "closed" only the grip shows. */
   readonly header: ReactNode;
   /** Floats just above the sheet's top edge and moves with it (map controls). */
   readonly above?: ReactNode;
@@ -34,11 +36,12 @@ interface BottomSheetProps {
 function visibleHeights(sheet: HTMLElement): Record<SheetSnap, number> {
   const height = sheet.offsetHeight;
   const peek = Number.parseFloat(getComputedStyle(sheet).getPropertyValue("--sheet-peek")) || 120;
-  return { peek, half: Math.min(height, Math.max(peek + 176, height * 0.55)), full: height };
+  return { closed: CLOSED_PX, peek, half: Math.min(height, Math.max(peek + 176, height * 0.55)), full: height };
 }
 
 /**
- * Phone bottom sheet with three snaps (peek / half / full) over the map.
+ * Phone bottom sheet with four snaps (closed / peek / half / full) over the
+ * map; "closed" leaves only the grip so the whole map is visible.
  * Drag the top area (or the whole sheet below "full"); flicks are honoured.
  * The grip is a button for keyboard and screen-reader users, and keyboard
  * focus inside the body opens it fully. On wide screens the same markup is
@@ -119,7 +122,7 @@ export function BottomSheet({ id, label, snap, onSnapChange, header, above, chil
         sheet.dataset.dragging = "true";
       }
       const heights = visibleHeights(sheet);
-      const maxOffset = heights.full - heights.peek;
+      const maxOffset = heights.full - heights.closed;
       const offset = Math.min(maxOffset, Math.max(0, gesture.startOffset + dy));
       const elapsed = event.timeStamp - gesture.lastTime;
       if (elapsed > 0) gesture.velocity = (event.clientY - gesture.lastY) / elapsed;

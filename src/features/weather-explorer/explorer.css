@@ -179,8 +179,10 @@ html[data-saved-place] .sheet[data-server-default] .sheet__body {
 }
 
 .map-chip {
-  min-height: 2.25rem;
-  box-shadow: var(--e-2);
+  min-height: 1.75rem;
+  padding-inline: var(--s-2);
+  box-shadow: var(--e-1);
+  font-size: var(--text-xs);
   color: var(--ink);
   font-weight: var(--weight-semibold);
 }
@@ -205,17 +207,17 @@ html[data-saved-place] .sheet[data-server-default] .sheet__body {
 .layer-dot--pressure { background: #d9b44f; }
 
 .layer-legend {
-  width: 11rem;
-  padding: var(--s-2) var(--s-3);
+  width: 8.5rem;
+  padding: var(--s-1) var(--s-2);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: var(--e-2);
+  box-shadow: var(--e-1);
 }
 
 .layer-legend__gradient {
   display: block;
-  height: 0.5rem;
+  height: 0.375rem;
   border-radius: var(--r-pill);
 }
 
@@ -862,8 +864,16 @@ html[data-saved-place] .sheet[data-server-default] .sheet__body {
     display: none;
   }
 
+  /* Phones: no layer chip or legend over the map (the layer name is in the
+     Давхарга panel). The chip stays only to say the data is stale or
+     missing, because that must always be visible. */
   .map-chips {
     max-width: calc(100% - var(--s-6));
+  }
+
+  .layer-legend,
+  .map-chip:not([data-status="stale"], [data-status="error"]) {
+    display: none;
   }
 
   .map-point .timeline {

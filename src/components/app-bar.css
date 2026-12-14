@@ -109,9 +109,11 @@
     flex: 1 1 auto;
   }
 
+  /* Four modes on a 360 px phone: widths follow the labels. */
   .mode-nav a {
-    flex: 1 1 0;
-    padding: 0 var(--s-1);
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0 0.375rem;
     font-size: var(--text-sm);
   }
 
@@ -121,9 +123,19 @@
   }
 }
 
-@media (max-width: 40rem) {
-  .mode-nav__roomy:not([aria-current="page"]) {
-    display: none;
+@media (max-width: 24rem) {
+  .app-bar {
+    gap: var(--s-2) 0.375rem;
+  }
+
+  .mode-nav {
+    gap: 0;
+    padding: 2px;
+  }
+
+  .mode-nav a {
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
   }
 }
 
