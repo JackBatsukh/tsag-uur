@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { SpriteIcon } from "@/components/sprite-icon";
@@ -10,12 +10,14 @@ import type { AppMode } from "./modes";
 
 /**
  * Phone mode switcher: one button with the current mode, opening a list of
- * all modes. Built on <details>, so it opens before JavaScript loads; the
- * script only closes it on an outside tap or Escape. Wide screens use the
- * tab row in AppBar instead.
+ * all modes. Built on <details>; the list is rendered only once it has been
+ * opened, so the closed menu adds one button to the first load, not four
+ * links and icons to hydrate. Outside tap or Escape closes it. Wide
+ * screens use the tab row in AppBar instead.
  */
 export function ModeMenu({ mode }: { readonly mode?: AppMode }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const [opened, setOpened] = useState(false);
   const current = MODES.find((item) => item.mode === mode);
 
   useEffect(() => {
@@ -38,13 +40,13 @@ export function ModeMenu({ mode }: { readonly mode?: AppMode }) {
   }, []);
 
   return (
-    <details ref={ref} className="mode-menu">
+    <details ref={ref} className="mode-menu" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
       <summary aria-label={`Горим: ${current?.label ?? "сонгоогүй"}. Солих`}>
         {current ? <SpriteIcon name={current.icon} /> : null}
         <span>{current?.label ?? "Горим"}</span>
         <SpriteIcon name="chevron-down" className="mode-menu__chevron" />
       </summary>
-      <nav className="mode-menu__panel" aria-label="Горим">
+      {opened ? <nav className="mode-menu__panel" aria-label="Горим">
         {MODES.map((item) => (
           // No prefetch: weak phones should not download other modes in the background.
           <Link
@@ -62,7 +64,7 @@ export function ModeMenu({ mode }: { readonly mode?: AppMode }) {
             {item.mode === mode ? <SpriteIcon name="check" className="mode-menu__check" /> : null}
           </Link>
         ))}
-      </nav>
+      </nav> : null}
     </details>
   );
 }
