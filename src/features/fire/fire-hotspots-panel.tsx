@@ -89,7 +89,7 @@ export function FireHotspotsPanel() {
           <span>Зай</span>
           <select value={String(radius)} onChange={(event) => { setRadius(event.target.value === "all" ? "all" : Number(event.target.value)); setShown(PAGE); }} disabled={!myLocation}>
             {RADIUS_OPTIONS.map((value) => <option key={value} value={value}>{value} км дотор</option>)}
-            <option value="all">Бүх Монгол</option>
+            <option value="all">Монгол бүх</option>
           </select>
         </label>
         <label>

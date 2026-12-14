@@ -3,16 +3,13 @@ import Link from "next/link";
 
 import { SpriteIcon } from "@/components/sprite-icon";
 
+import { ModeMenu } from "./mode-menu";
+import { MODES } from "./modes";
+import type { AppMode } from "./modes";
+
 import "./app-bar.css";
 
-export type AppMode = "citizen" | "herder" | "farmer" | "researcher";
-
-const MODES: readonly { readonly mode: AppMode; readonly href: string; readonly label: string }[] = [
-  { mode: "citizen", href: "/", label: "Иргэн" },
-  { mode: "herder", href: "/herder", label: "Малчин" },
-  { mode: "farmer", href: "/farmer", label: "Тариаланч" },
-  { mode: "researcher", href: "/researcher", label: "Судлаач" },
-];
+export type { AppMode } from "./modes";
 
 interface AppBarProps {
   /** The active mode tab; omitted on pages shared by all modes. */
@@ -46,6 +43,7 @@ export function AppBar({ mode, onBrandClick, children, className = "" }: AppBarP
           {brand}
         </Link>
       )}
+      <ModeMenu mode={mode} />
       <nav className="mode-nav seg" aria-label="Горим">
         {MODES.map((item) => (
           // No prefetch: weak phones should not download other modes in the background.
