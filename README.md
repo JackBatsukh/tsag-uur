@@ -20,17 +20,23 @@
 
 ```bash
 npm install
-npm run dev
+cp .dev.vars.example .dev.vars   # push/FIRMS түлхүүр хэрэгтэй бол бөглөнө
+npm run db:migrate:local
+npm run preview                  # next build + wrangler dev → http://127.0.0.1:8787
 ```
 
-[http://localhost:3000](http://localhost:3000)-ийг нээнэ. **Анхааруулга:** `npm run dev`-ийн Lighthouse оноо бодит биш (React-ийн хөгжүүлэлтийн хувилбар, HMR). Хурдыг `npm run build && npm run start` дээр, нэмэлтгүй (extension-гүй / incognito) хөтчөөр хэмжинэ.
+UI-г HMR-тэй засахдаа `npm run dev` (:3000) ажиллуулна; `/api/*` нь ажиллаж буй `wrangler dev` (:8787) руу дамжина. **Анхааруулга:** `npm run dev`-ийн Lighthouse оноо бодит биш (React-ийн хөгжүүлэлтийн хувилбар, HMR). Хурдыг `npm run preview` дээр, нэмэлтгүй (extension-гүй / incognito) хөтчөөр хэмжинэ.
+
+## Байршуулалт (Cloudflare)
+
+Бүх backend нэг Cloudflare Worker дээр (Free plan): Static Assets, D1, R2, KV, Durable Objects. Алхмуудыг [`CLOUDFLARE.md`](./CLOUDFLARE.md)-аас харна уу.
 
 ## Тохиргоо
 
-Бүх түлхүүр зөвхөн серверт; [`.env.example`](./.env.example)-г үзнэ үү.
+Бүх түлхүүр зөвхөн серверт (`wrangler secret put`, локалд `.dev.vars`); [`.dev.vars.example`](./.dev.vars.example)-г үзнэ үү.
 
-- `NASA_FIRMS_MAP_KEY` — галын цэг.
-- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `CRON_SECRET` — Web Push мэдэгдэл. Шалгалтыг `.github/workflows/weather-alerts.yml` 15 минут тутам дууддаг (GitHub secrets: `ALERTS_APP_URL`, `CRON_SECRET`, шаардлагатай бол `VERCEL_AUTOMATION_BYPASS_SECRET`).
+- `NASA_FIRMS_MAP_KEY` (secret) — галын цэг.
+- `VAPID_PRIVATE_KEY` (secret), `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`wrangler.jsonc` vars) — Web Push мэдэгдэл. Шалгалтыг Worker-ийн cron 15 минут тутам ажиллуулна.
 
 Түлхүүргүй үед тухайн боломж "тохируулаагүй" гэж шударгаар хэлнэ; хуурамч өгөгдөл үүсгэхгүй.
 

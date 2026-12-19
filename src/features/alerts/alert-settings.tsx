@@ -191,7 +191,7 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
             <label className="alert-consent">
               <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
               <span>
-                Сонгосон байршлыг ~5 км нарийвчлалтай, газрын нэр болон анхааруулгын төрлийн хамт Tsag-uur-ын серверт (Upstash) хадгалахыг зөвшөөрч байна.
+                Сонгосон байршлыг ~5 км нарийвчлалтай, газрын нэр болон анхааруулгын төрлийн хамт Tsag-uur-ын серверт (Cloudflare) хадгалахыг зөвшөөрч байна.
                 Өөр хувийн мэдээлэл хадгалахгүй. 90 хоног апп нээгээгүй бол автоматаар устна; «Зогсоох» дарвал шууд устна.
               </span>
             </label>
