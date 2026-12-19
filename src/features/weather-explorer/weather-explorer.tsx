@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -43,6 +44,7 @@ import { LayersIcon } from "./explorer-icons";
 import { ExplorerSidebar } from "./explorer-sidebar";
 import { ForecastTimeline } from "./forecast-timeline";
 import { LiteMap } from "./lite-map";
+import { subscribeLiveUpdates } from "./live-updates";
 import { WeatherPointPanel } from "./weather-point-panel";
 
 type ListsModule = typeof import("@/features/weather-point/point-forecast-lists");
@@ -136,7 +138,33 @@ function getLiteModeSnapshot(): boolean {
 
 const subscribeNothing = () => () => {};
 
-export function WeatherExplorer({ initialForecast = null }: { readonly initialForecast?: PointForecast | null }) {
+/**
+ * Ulaanbaatar's forecast that the Cloudflare Worker put into the page
+ * (<script id="edge-forecast">, see worker/routes/home.ts). Read once, in the
+ * browser only; the static build and `next dev` have none.
+ */
+function readEdgeForecast(): PointForecast | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const text = document.getElementById("edge-forecast")?.textContent;
+    const parsed = text ? JSON.parse(text) as PointForecast : null;
+    return parsed && typeof parsed === "object" && "current" in parsed ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The hero during hydration: an opaque element whose content the Worker
+ * rendered. React does not hydrate or patch dangerouslySetInnerHTML (nor
+ * re-set it while __html is unchanged), so the edge markup stays on screen,
+ * untouched, for as long as it is what the client hero would draw: the
+ * default place with the very forecast the Worker embedded. Rebuilding
+ * identical DOM after hydration would only repaint the LCP element late.
+ */
+const EDGE_HERO_HTML = { __html: "" };
+
+export function WeatherExplorer() {
   // True during server rendering and hydration only.
   const hydrating = useSyncExternalStore(subscribeNothing, () => false, () => true);
   const [weatherData, setWeatherData] = useState<WeatherData>({ status: "loading" });
@@ -153,11 +181,26 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
     [selectedLocation.latitude, selectedLocation.longitude],
   );
   const placeName = useResolvedLabel(selectedCoordinates, selectedLocation.label);
+  // Only differs between server and client in what the hero slot hides.
+  const [initialForecast] = useState(readEdgeForecast);
   const pointForecast = usePointForecast(
     selectedCoordinates.latitude,
     selectedCoordinates.longitude,
     initialForecast ? { latitude: DEFAULT_LOCATION.latitude, longitude: DEFAULT_LOCATION.longitude, forecast: initialForecast } : undefined,
   );
+  // Latched off the first time the hero's inputs differ from the edge's;
+  // the empty slot must never come back once React owns the hero.
+  const [edgeHeroShown, setEdgeHeroShown] = useState(true);
+  const edgeHeroCurrent = hydrating || (
+    initialForecast !== null
+    && !pickedLocation
+    && selectedLocation === DEFAULT_LOCATION
+    && placeName === DEFAULT_LOCATION.label
+    && "forecast" in pointForecast
+    && pointForecast.forecast === initialForecast
+    && pointForecast.status === (initialForecast.stale ? "stale" : "ready")
+  );
+  if (edgeHeroShown && !edgeHeroCurrent) setEdgeHeroShown(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const liteMode = useSyncExternalStore(
@@ -214,7 +257,9 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
     };
     const loadGrid = async () => {
       try {
-        const response = await fetch(GRID_URL, { signal: controller.signal });
+        // A reload (retry or a live "new grid" hint) revalidates with the
+        // server instead of reusing the browser's HTTP-cached copy.
+        const response = await fetch(GRID_URL, { signal: controller.signal, cache: reloadToken > 0 ? "no-cache" : "default" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const servedStale = response.headers.has("Warning");
         const json = await response.text();
@@ -247,6 +292,24 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
   }, [reloadToken, listsSettled]);
 
   const provider = "provider" in weatherData ? weatherData.provider : null;
+  const datasetId = provider?.metadata.datasetId ?? null;
+  const datasetIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    datasetIdRef.current = datasetId;
+  }, [datasetId]);
+
+  // Live "new grid published" hints, once the first grid is on screen.
+  // Skipped on data-saver connections; the page still works without them.
+  const liveEnabled = datasetId !== null;
+  useEffect(() => {
+    if (!liveEnabled) return;
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    return subscribeLiveUpdates({
+      onGridUpdated: (next) => {
+        if (next !== datasetIdRef.current) setReloadToken((token) => token + 1);
+      },
+    });
+  }, [liveEnabled]);
   const dataStatus: WeatherDataStatus = weatherData.status;
   const metadata = provider?.metadata ?? null;
   const timeStep = provider ? provider.timeSteps[activeTimeIndex] ?? provider.timeSteps[0] : undefined;
@@ -433,7 +496,9 @@ export function WeatherExplorer({ initialForecast = null }: { readonly initialFo
           label="Цаг агаарын мэдээ"
           snap={snap}
           onSnapChange={setSnapChoice}
-          header={<ForecastHero place={placeName} state={pointForecast} />}
+          header={edgeHeroShown && edgeHeroCurrent
+            ? <div className="hero-slot" data-edge-hero="" suppressHydrationWarning dangerouslySetInnerHTML={EDGE_HERO_HTML} />
+            : <div className="hero-slot"><ForecastHero place={placeName} state={pointForecast} /></div>}
           // The server renders the default place. A visitor with a saved
           // place has html[data-saved-place] (set before first paint), which
           // hides that until their own place renders after hydration.

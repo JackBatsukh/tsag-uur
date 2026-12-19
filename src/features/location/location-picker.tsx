@@ -15,14 +15,10 @@ import {
   searchPlaces,
 } from "./places";
 import type { Coordinates, Place } from "./places";
+import type { PickedLocation } from "./types";
 import { clearSavedLocation, saveLocation, useSavedLocation } from "./saved-location";
 
-export interface PickedLocation extends Coordinates {
-  /** Human-readable name; empty means "resolve from the place list". */
-  readonly label: string;
-  readonly source: "device" | "search" | "map" | "saved";
-  readonly accuracyM?: number;
-}
+export type { PickedLocation };
 
 /** A place name for a point, or its coordinates if no place is near / the list failed. */
 export async function labelForPoint(point: Coordinates): Promise<string> {

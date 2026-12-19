@@ -44,6 +44,9 @@ export const metadata: Metadata = {
   description:
     "Монгол орны NOAA GFS урьдчилсан төлөв, салхи, хур тунадас, цасыг интерактив газрын зураг дээр үзүүлэх Tsag-uur платформ.",
   applicationName: "Tsag-uur",
+  // A static file (public/): lets phones install the app; iOS delivers Web
+  // Push only to installed web apps.
+  manifest: "/manifest.webmanifest",
   keywords: [
     "Монгол цаг агаар",
     "цаг уур",

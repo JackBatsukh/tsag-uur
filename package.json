@@ -8,10 +8,15 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev:worker": "wrangler dev --port 8787",
+    "build": "next build && node --experimental-strip-types scripts/write-asset-headers.ts",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply tsag-uur-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tsag-uur-db --remote",
+    "cf:types": "wrangler types worker/worker-configuration.d.ts --strict-vars=false",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p worker",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "perf:lighthouse": "node scripts/performance/run-lighthouse.mjs",
     "perf:lifecycle": "node scripts/performance/cdp-lifecycle.mjs",
@@ -21,16 +26,15 @@
     "maplibre-gl": "^6.15.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "web-push": "^3.6.7"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.176.0"
   }
 }

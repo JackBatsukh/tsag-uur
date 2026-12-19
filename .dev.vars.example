@@ -1,0 +1,11 @@
+# Local secrets for `wrangler dev`. Copy to .dev.vars (git-ignored).
+# Production: `npx wrangler secret put NAME` (never commit real values).
+
+# NASA FIRMS Area API map key (free: https://firms.modaps.eosdis.nasa.gov/api/map_key/).
+NASA_FIRMS_MAP_KEY=
+
+# Web Push. Generate the pair once with `npx web-push generate-vapid-keys`.
+# The public key and subject also go in wrangler.jsonc "vars".
+VAPID_PRIVATE_KEY=
+VAPID_PUBLIC_KEY=
+VAPID_SUBJECT=mailto:you@example.com

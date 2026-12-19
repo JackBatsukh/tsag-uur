@@ -252,3 +252,11 @@ export function normalizeOpenMeteoPoint(raw: unknown, fetchedAt: string): PointF
     source: { name: "Open-Meteo", model: "Best Match", url: "https://open-meteo.com/en/docs" },
   };
 }
+
+/** What the forecast views render: loading, outside Mongolia, failed, or a forecast. */
+export type PointForecastState =
+  | { readonly status: "loading" }
+  | { readonly status: "outside" }
+  | { readonly status: "error"; readonly message: string; readonly retry: () => void }
+  /** stale: a saved or server-side older copy; `fetchedAt` says how old. */
+  | { readonly status: "ready" | "stale"; readonly forecast: PointForecast };

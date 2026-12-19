@@ -57,30 +57,25 @@ export async function startProductionServer() {
   }
 
   const projectRoot = process.cwd();
-  const buildId = path.join(projectRoot, ".next", "BUILD_ID");
-  if (!(await fileExists(buildId))) {
+  const exportedHome = path.join(projectRoot, "out", "index.html");
+  if (!(await fileExists(exportedHome))) {
     throw new Error(
       "No production build found. Run `npm run build` before the performance checks.",
     );
   }
 
+  // The real production stack: the Worker plus Static Assets, run locally
+  // by Wrangler (local D1/KV/R2/Durable Objects). Wrangler needs Node 24.
   const port = await findFreePort();
   const origin = `http://${LOOPBACK}:${port}`;
-  const nextCli = path.join(
-    projectRoot,
-    "node_modules",
-    "next",
-    "dist",
-    "bin",
-    "next",
-  );
+  const wranglerCli = path.join(projectRoot, "node_modules", "wrangler", "bin", "wrangler.js");
   const output = [];
   const child = spawn(
     process.execPath,
-    [nextCli, "start", "--hostname", LOOPBACK, "--port", String(port)],
+    [wranglerCli, "dev", "--ip", LOOPBACK, "--port", String(port), "--show-interactive-dev-session=false"],
     {
       cwd: projectRoot,
-      env: { ...process.env, NODE_ENV: "production" },
+      env: { ...process.env },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     },
@@ -95,7 +90,7 @@ export async function startProductionServer() {
         child.once("exit", (code) => {
           reject(
             new Error(
-              `Next.js exited before it became ready (code ${code ?? "unknown"}).\n${output.join("")}`,
+              `Wrangler exited before it became ready (code ${code ?? "unknown"}).\n${output.join("")}`,
             ),
           );
         });

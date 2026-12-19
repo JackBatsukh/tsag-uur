@@ -287,3 +287,48 @@ working, used feature unless noted.
   - `npm run dev`, which ships React's development build and HMR;
   - browser extensions, as seen with Edge;
   - the Vercel preview toolbar.
+
+## Cloudflare migration (Workers Free plan)
+
+The backend moved from Vercel to one Cloudflare Worker. Every API path, query parameter and response shape is unchanged. See `CLOUDFLARE.md` and ADR-024 to ADR-026.
+
+### Removed
+
+| What | Why |
+| --- | --- |
+| `src/app/api/**` (9 Next.js route handlers) | Ported to `worker/routes/*`. |
+| `src/lib/upstash.ts`, `src/features/alerts/push-config.ts` | Upstash Redis replaced by D1 (`worker/push/store.ts`). |
+| `.github/workflows/weather-alerts.yml`, `CRON_SECRET` | Replaced by the Worker's own cron and the JobRunner; there is no public "check" endpoint any more. |
+| `web-push`, `@types/web-push` | Replaced by a WebCrypto implementation (`worker/push/webpush.ts`) with no dependencies. |
+| `.env.example` | Replaced by `.dev.vars.example`. |
+| `src/app/manifest.ts` | Replaced by the static `public/manifest.webmanifest` (same content), which a static export needs. |
+| `cacheComponents`, `partialPrefetching`, the server-side `"use cache"` hero fetch | These cannot be used in a static export. The hero is now rendered by the JobRunner and injected at the edge. |
+
+### Added
+
+- `wrangler.jsonc`, `worker/` (routes, three Durable Objects, jobs, push), `migrations/0001_push.sql`, and `scripts/write-asset-headers.ts`, which generates `out/_headers` from `worker/security.ts`.
+- `src/features/weather-explorer/live-updates.ts`: a WebSocket that is open only while the page is visible. When a new grid is stored, the map reloads it. It is off in data-saver mode.
+- New dev dependency: `wrangler`. No runtime dependency was added; `web-push` was removed.
+
+### Measured
+
+- **Checks.** `npm run typecheck` and `npm run lint` pass. `npm test` passes 84 of 84; the new tests are `tests/push-store.test.ts`, which runs D1 queries on `node:sqlite` with the real migration, and `tests/webpush.test.ts`, which does an RFC 8291 decrypt and a JWT verify. `npm run build` passes.
+- **Local `wrangler dev`.**
+  - The cron ran every pipeline.
+  - `/api/weather-grid` returned 232 KB with 24 steps, and 304 on a repeat request with its ETag.
+  - Point forecast: 0.5 s cold, 26 ms cached.
+  - Push: subscribe and delete work. A cross-site request gets 403. The 11th write in a minute gets 429.
+  - WebSocket: pong in 34 ms. A new grid reached the open page in about 1.7 s.
+- **CPU per job task** on real Open-Meteo data, against the Free plan's 10 ms:
+  - grid batch: 1.1–1.8 ms;
+  - grid assemble: 4.3 ms;
+  - hero render: 0.2 ms;
+  - one push encryption: 0.9 ms.
+  
+  The grid was built in a single request before. That took 16–25 ms, which is why the jobs are split into tasks.
+- **Lighthouse mobile `/`** (local Worker): 97, LCP 2.58–2.60 s, CLS 0, TBT 51–72 ms. The baseline before was 97 with an LCP of 2.88 s. Swapping the edge hero for an identical React copy after hydration had cost 93 and 3.09 s, so that swap was removed (ADR-026).
+
+### Not tested
+
+- A real deploy, the remote D1 migration and delivery through real push services. These need the owner's Cloudflare account, and the D1/KV ids in `wrangler.jsonc` are still placeholders.
+- The Cache API on a custom domain, because `caches.default` does nothing locally and on `workers.dev`.

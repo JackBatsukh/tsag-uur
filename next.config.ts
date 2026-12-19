@@ -1,47 +1,30 @@
 import type { NextConfig } from "next";
 
-const developmentScriptPolicy = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
-
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  `script-src 'self' 'unsafe-inline'${developmentScriptPolicy}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org",
-  "connect-src 'self' https://tile.openstreetmap.org",
-  "worker-src 'self' blob:",
-  "font-src 'self' data:",
-].join("; ");
+/**
+ * Production builds are a static export (./out), served by Cloudflare
+ * Workers Static Assets; the API is the Worker in ./worker (see
+ * wrangler.jsonc). Security and cache headers for static files are written
+ * to out/_headers by scripts/write-asset-headers.ts, and the Worker sets
+ * the same headers on its own responses (worker/security.ts).
+ *
+ * `next dev` keeps hot reload and forwards /api/* to `wrangler dev` on
+ * port 8787 (WORKER_DEV_URL to change it).
+ */
+const isDev = process.env.NODE_ENV === "development";
+const workerDevUrl = process.env.WORKER_DEV_URL ?? "http://127.0.0.1:8787";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: isDev ? undefined : "export",
+  // No server rendering at request time: every page is prerendered once
+  // (Cache Components / PPR need a Next.js server and cannot be exported).
   poweredByHeader: false,
-  compress: true,
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "Content-Security-Policy", value: contentSecurityPolicy },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
-        ],
+  ...(isDev
+    ? {
+      async rewrites() {
+        return [{ source: "/api/:path*", destination: `${workerDevUrl}/api/:path*` }];
       },
-      {
-        source: "/sw.js",
-        headers: [
-          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Service-Worker-Allowed", value: "/" },
-        ],
-      },
-    ];
-  },
+    }
+    : {}),
 };
 
 export default nextConfig;

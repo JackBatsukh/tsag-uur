@@ -1,7 +1,7 @@
 /* Tsag-uur bounded offline shell. No API, map tile, or user-location caching.
    The public place-name list (/data/places-mn.json) is cached so place search
    works offline. */
-const VERSION = "tsag-uur-v8";
+const VERSION = "tsag-uur-v9";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline";

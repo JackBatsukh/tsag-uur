@@ -42,6 +42,30 @@ The current browser implementation is intentionally backend-independent. Its typ
 `WeatherDataProvider` boundary keeps the UI, map, point sampling, and timeline stable
 when the temporary GFS adapter is replaced by versioned processed WRF products.
 
+### 2.1 Deployment today: one Cloudflare Worker (Free plan)
+
+```text
+Browser ── HTTPS ──> Cloudflare Worker "tsag-uur" (worker/index.ts)
+  static files ──────> Static Assets (out/, Next.js static export; no Worker run)
+  "/" ───────────────> assets index.html + KV hero snapshot, joined by HTMLRewriter
+  /api/* ────────────> routes in worker/routes/*, each with security headers
+       point, farm, alerts, herder, livestock ─> Open-Meteo (Cache API + isolate LRU,
+                                                 single-flight, stale fallback)
+       weather-grid ──> R2 weather-grid/latest.json (ETag / 304)
+       fire-hotspots ─> KV FIRMS snapshot
+       push/subscribe ─> D1 (same-origin, rate limited, 8 KB body cap)
+       live ──────────> Durable Object LiveHub (hibernating WebSockets)
+  rate limits ───────> Durable Object RateLimiter (16 shards, per hashed IP, fails open)
+Cron */15 ─> Durable Object JobRunner: SQLite task queue, one task per alarm
+       hero ─> KV · grid:0..3 ─> grid:assemble ─> R2 (+ LiveHub "grid-updated")
+       firms:0..2 ─> firms:merge ─> KV · alerts:plan ─> alerts:points:N ─> alerts:send ─> Web Push
+```
+
+Each storage keeps one kind of data: D1 holds records that are queried, R2 holds a large
+product file, KV holds small snapshots that may be up to a minute stale, and Durable Objects
+coordinate (jobs, rate limits, live clients). Deploy steps and Free-plan limits are in
+[`CLOUDFLARE.md`](./CLOUDFLARE.md).
+
 ## 3. Technology decisions
 | Layer | Choice | Timing |
 |---|---|---|
@@ -144,12 +168,13 @@ NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API re
 
 - **Rules.** `src/features/alerts/alert-rules.ts` holds every threshold (road, herder and farmer groups) and checks the next 24 h of the Open-Meteo forecast. Surface dust comes from the CAMS air-quality API. The cold-snap rule compares against the same hour a day earlier.
 - **In-app banner.** `/api/alerts` serves the same rules for one point, rounded to about 5 km and cached for 30 min. A fixed banner shows them in every mode, so alerts work without push.
-- **Subscriptions.** `/api/push/subscribe` stores the browser's push endpoint and keys, up to 3 points rounded to about 5 km with a place name, and the chosen alert types in Upstash Redis through its REST API. It is the only server-side user data. A record expires after 90 days unless a visit renews it; turning alerts off deletes it immediately.
-- **Delivery.** GitHub Actions (`.github/workflows/weather-alerts.yml`) calls `POST /api/push/check` every 15 minutes with `CRON_SECRET`. The check:
-  - groups points into multi-location Open-Meteo requests;
-  - sends each alert once per Ulaanbaatar day, and at most 4 notifications a day per subscription;
-  - drops subscriptions that the push service answers with 404 or 410.
-- **Configuration.** Without `VAPID_*` or `UPSTASH_*` set, the subscribe API says "not configured" and only the banner works.
+- **Subscriptions.** `/api/push/subscribe` stores the browser's push endpoint and keys, up to 3 points rounded to about 5 km with a place name, and the chosen alert types in D1 (`migrations/0001_push.sql`). It is the only server-side user data. A record expires after 90 days unless a visit renews it; turning alerts off deletes it and its points immediately (foreign keys cascade).
+- **Delivery.** The 15-minute cron enqueues `alerts:plan` in the JobRunner. The pipeline:
+  - groups points into multi-location Open-Meteo requests, 50 points per task;
+  - claims each alert per subscription in D1 so it is sent at most once in 36 h, and allows at most 4 notifications in any 24 h per subscription;
+  - sends with WebCrypto only (VAPID ES256 JWT, RFC 8291 aes128gcm; `worker/push/webpush.ts`), 5 subscriptions per task;
+  - deletes subscriptions that the push service answers with 404 or 410, and releases the claim on other failures so the next cycle retries.
+- **Configuration.** Without `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and the `VAPID_PRIVATE_KEY` secret, the subscribe API says "not configured" and only the banner works.
 
 Future provider adapters should expose:
 
@@ -172,8 +197,9 @@ Open-Meteo GFS point batches (temporary live source)
   -> Canvas colour raster + vector-driven wind, rain, snow, and dust particles
   -> point panel + hourly timeline
 
-If the live source fails, the server serves its last grid (up to 6 h) with a
-`Warning` header and the browser falls back to the last grid it stored in the Cache
+The grid is built in the background (four Open-Meteo batches, then one assemble task) and
+stored in R2; requests only read it. If a refresh fails, the Worker keeps serving the last
+grid (up to 6 h) with a `Warning` header and the browser falls back to the last grid it stored in the Cache
 API. Both are labelled stale with their fetch time. With no real grid the UI shows an
 error and a retry button; it never substitutes synthetic values.
 
@@ -257,3 +283,6 @@ All chosen core frameworks/libraries are free/open source. Running infrastructur
 - **ADR-021:** One design system (`DESIGN.md`) for every mode: tokens in `globals.css`, dark mode only on `.ds` roots, mode accent via `data-mode`, one shared `AppBar`, `BottomNav` and `BottomSheet`. No UI kit, chart or 3D dependency; charts are hand-written SVG.
 - **ADR-022:** Decoration (hero gradient, glow, drifting clouds, web font) waits for `html.fx` after load and is off in Lite Mode and for reduced motion. WebGL/3D is deferred: it cannot meet the weak-phone budget today.
 - **ADR-023:** The Researcher mode is not built. Its page must not show tools that do not work; it lists the sources in use until real export/comparison features exist.
+- **ADR-024:** The backend runs entirely on Cloudflare Workers (Free plan): Static Assets for the Next.js static export, D1 for push records, R2 for the weather grid, KV for snapshots, and Durable Objects for jobs, rate limits and live updates. Vercel, Upstash and the GitHub Actions cron are removed. API paths and response shapes are unchanged.
+- **ADR-025:** Work that does not fit the Free plan's 10 ms CPU or 50 subrequests per invocation runs as small tasks in the JobRunner Durable Object (one task per alarm, at most 3 attempts with backoff). Request handlers read the stored products and never build them.
+- **ADR-026:** The home hero is rendered by the same `<ForecastHero>` in the JobRunner and injected at the edge. The client keeps that DOM while its inputs match and replaces it only when the place or forecast changes, so the LCP element is painted once.
