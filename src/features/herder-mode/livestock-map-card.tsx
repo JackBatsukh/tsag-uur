@@ -24,6 +24,7 @@ import {
   useLivestockDraft,
   useLivestockTerrain,
   useLivestockWeather,
+  useNaturalZones,
   useWaterFeatures,
   weatherKey,
 } from "./livestock-store";
@@ -55,6 +56,7 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
   const weather = useLivestockWeather();
   const terrain = useLivestockTerrain(draft);
   const water = useWaterFeatures(weather !== null);
+  const zones = useNaturalZones(weather !== null);
   const [expanded, setExpanded] = useState(liteMode);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -80,8 +82,9 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
       home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
       terrain,
       water,
+      zones,
     });
-  }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water]);
+  }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water, zones]);
   const overlay = useMemo(
     () => (estimate && key ? livestockOverlay(estimate, previous, key) : null),
     [estimate, key, previous],

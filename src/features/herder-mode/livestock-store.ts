@@ -6,6 +6,8 @@ import { LIVESTOCK_CHANGE_EVENT, subscribeLivestock } from "./livestock-map-flag
 import type { LivestockWeatherHour } from "./livestock-estimate";
 import { MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
 import { sightingTimeProblem } from "./safety";
+import { decodeNaturalZones } from "./natural-zones";
+import type { NaturalZoneFile, NaturalZoneMap } from "./natural-zones";
 import { assembleTerrain, demTilesFor, terrainRadiusFor } from "./terrain";
 import type { TerrainGrid, WaterFeatures } from "./terrain";
 import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft, WindHour } from "./types";
@@ -153,27 +155,46 @@ export function useLivestockTerrain(draft: MissingLivestockDraft): TerrainGrid |
   return snapshot && point && snapshot.point === `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}` ? snapshot.grid : null;
 }
 
-let waterRequest: Promise<WaterFeatures | null> | null = null;
+const staticRequests = new Map<string, Promise<unknown>>();
 
 /**
- * Major rivers and lakes (~25 KB gzip), fetched once per page and only when
- * `enabled` (an estimate is on screen). null until loaded or on failure.
+ * A static data file, fetched once per page and only when `enabled` (an
+ * estimate is on screen). null until loaded, on failure, or when `parse`
+ * rejects it; a failed fetch is retried the next time it is needed.
  */
-export function useWaterFeatures(enabled: boolean): WaterFeatures | null {
-  const [water, setWater] = useState<WaterFeatures | null>(null);
+function useStaticData<T>(url: string, enabled: boolean, parse: (raw: unknown) => T | null): T | null {
+  const [value, setValue] = useState<T | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    waterRequest ??= fetch("/data/mn-water.json")
-      .then((response) => (response.ok ? response.json() as Promise<WaterFeatures> : null))
-      .catch(() => null);
-    void waterRequest.then((value) => {
-      if (value === null) waterRequest = null;
-      if (active) setWater(value);
+    let request = staticRequests.get(url) as Promise<T | null> | undefined;
+    if (!request) {
+      request = fetch(url)
+        .then((response) => (response.ok ? response.json() as Promise<unknown> : null))
+        .then((raw) => (raw === null ? null : parse(raw)))
+        .catch(() => null);
+      staticRequests.set(url, request);
+    }
+    void request.then((result) => {
+      if (result === null) staticRequests.delete(url);
+      if (active) setValue(result);
     });
     return () => { active = false; };
-  }, [enabled]);
-  return water;
+  }, [enabled, parse, url]);
+  return value;
+}
+
+const parseWater = (raw: unknown) => raw as WaterFeatures;
+const parseZones = (raw: unknown) => decodeNaturalZones(raw as NaturalZoneFile);
+
+/** Major rivers and lakes (~25 KB gzip). */
+export function useWaterFeatures(enabled: boolean): WaterFeatures | null {
+  return useStaticData("/data/mn-water.json", enabled, parseWater);
+}
+
+/** Natural-zone grid (~3 KB gzip). */
+export function useNaturalZones(enabled: boolean): NaturalZoneMap | null {
+  return useStaticData("/data/mn-zones.json", enabled, parseZones);
 }
 
 /** Saves the draft; false when the browser refused to store it. */

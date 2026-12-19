@@ -11,7 +11,7 @@ const KM_PER_LON = 111.32 * Math.cos((ORIGIN.latitude * Math.PI) / 180);
 
 function hours(count: number, overrides: Partial<LivestockWeatherHour> = {}): LivestockWeatherHour[] {
   return Array.from({ length: count }, (_, index) => ({
-    time: new Date(Date.UTC(2026, 10, 2, index)).toISOString(),
+    time: new Date(Date.UTC(2026, 6, 2, index)).toISOString(),
     windSpeedMps: 2,
     windDirectionDegrees: 270,
     windGustMps: 3,

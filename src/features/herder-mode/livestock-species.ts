@@ -144,6 +144,21 @@ export const SLOPE_BIAS_MIN = 10;
 export const SLOPE_STEP_KM = 0.5;
 /** A herd stopped by water stays this share of the step short of the bank. */
 export const WATER_STOP_SHARE = 0.9;
+/**
+ * Winter–spring grazing reach relative to summer–autumn. GPS-collared sheep
+ * in forest steppe, steppe and desert steppe walked ~4 km a day in
+ * winter–spring and ~6 km in summer–autumn, with no real difference between
+ * the zones (Lkhamaachin et al. 2026, Pastoralism 16:15693,
+ * doi:10.3389/past.2026.15693). Applied to the grazing spread's distance, so
+ * its variance scales by the square. The species values are summer–autumn.
+ */
+export const WINTER_GRAZE_DISTANCE_RATIO = 4 / 6;
+/**
+ * Assumption, not a measured herd figure: inside taiga and mountain forest
+ * the trees slow the wind near the ground, so a herd there drifts at this
+ * share of its open-ground speed.
+ */
+export const FOREST_DRIFT_FACTOR = 0.5;
 /** A camp farther than this from the last sighting does not pull (km). */
 export const HOME_MAX_KM = 40;
 /** Rank of each search zone, innermost first: search here first. */

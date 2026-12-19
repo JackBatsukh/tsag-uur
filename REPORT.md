@@ -356,3 +356,23 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 
 ### Not tested
 - The rules against real herd tracks. The tiles' ~2 km cells smooth out small gullies and cliffs, and fences and small streams are not in the data.
+
+## Herder livestock search: natural zone and season (phase 3)
+
+### Evidence
+- The plan was to tune the model per natural zone or aimag. The most direct source, a 2026 GPS study of sheep in Arkhangai (forest steppe), Töv (steppe) and Govisümber (desert steppe), found no real difference in daily walking distance between the zones: 4–7 km/day in summer–autumn and 3.5–5 km/day in winter–spring. It used 6 and 4 km/day for all zones (Lkhamaachin et al. 2026, doi:10.3389/past.2026.15693).
+- An Altai GPS study reports 13–14 km/day for sheep and goats, but it measured distance differently, so it was not used as a zone factor.
+- The owner chose the evidence-based option: season, not zone, sets the grazing spread. The zone is shown, and a forest rule is added as a labelled assumption.
+
+### Added
+- **Zone map.** `public/data/mn-zones.json`: RESOLVE Ecoregions 2017 (CC-BY 4.0) grouped into high mountain, taiga and mountain forest, forest steppe, steppe, desert steppe and desert. It covers 0.1° cells over 40–54° N, 86–122° E: 9.8 KB, 3 KB gzip. Spot checks: Ulaanbaatar forest steppe, Dalanzadgad and Khovd desert steppe, Choibalsan steppe, Otgontenger high mountain. Ecoregions are coarse; Khatgal falls in high mountain.
+- **Season.** From November to April the grazing spread uses 4/6 of the summer distance. The species values are taken as summer–autumn.
+- **Forest.** Inside taiga and mountain forest, wind drift is halved. This is an assumption, and the UI says so.
+- **UI.** The note under the estimate names the zone and the season and says when the forest rule applied. "Яаж тооцсон" cites both sources, and the assumption list says the zone grid is coarse.
+
+### Checks
+- `npm run typecheck` and `npm run lint` pass. `npm test` passes 101 of 101; `tests/livestock-zones.test.ts` adds 5 tests. The shared test weather in `livestock-estimate.test.ts` moved from November to July, so those tests still check the summer formula. `npm run build` passes.
+- Headless Chrome at 390 px with real weather: horse in the Khangai (forest steppe), sheep near Dalanzadgad (desert steppe) and yak west of Khövsgöl (taiga). Each showed its zone and the winter note, with no console errors.
+
+### Not tested
+- The forest factor against real herds, and whether the season ratio from sheep holds for other species.

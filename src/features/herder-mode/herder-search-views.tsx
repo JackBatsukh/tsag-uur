@@ -14,6 +14,7 @@ import { setLivestockOnMap } from "./livestock-map-flag";
 import { livestockOverlay } from "./livestock-overlay";
 import {
   LIVESTOCK_ASSUMPTIONS_MN,
+  settingSummaryMn,
   terrainSummaryMn,
   LivestockLegend,
   LivestockSchematic,
@@ -30,6 +31,7 @@ import {
   useLivestockDraft,
   useLivestockTerrain,
   useLivestockWeather,
+  useNaturalZones,
   useWaterFeatures,
   weatherKey,
 } from "./livestock-store";
@@ -80,6 +82,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const weather = useLivestockWeather();
   const terrain = useLivestockTerrain(draft);
   const water = useWaterFeatures(weather !== null);
+  const zones = useNaturalZones(weather !== null);
   const [preview, setPreview] = useState(false);
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [status, setStatus] = useState("");
@@ -112,8 +115,9 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
       terrain,
       water,
+      zones,
     });
-  }, [currentKey, draft.species, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water]);
+  }, [currentKey, draft.species, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water, zones]);
   const overlay = useMemo(
     () => (estimate && currentKey ? livestockOverlay(estimate, previousSightings, currentKey) : null),
     [estimate, currentKey, previousSightings],
@@ -244,7 +248,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         {estimate.terrain.shelterHours > 0 ? <div><dt>Нөмөрт хоргодсон</dt><dd>{estimate.terrain.shelterHours} цаг</dd></div> : null}
         {estimate.terrain.waterStopHours > 0 ? <div><dt>Гол, нуурт тулсан</dt><dd>{estimate.terrain.waterStopHours} цаг</dd></div> : null}
       </dl>
-      <p className="livestock-terrain-note">{terrainSummaryMn(estimate)}</p>
+      <p className="livestock-terrain-note">{terrainSummaryMn(estimate)} {settingSummaryMn(estimate)}</p>
       <p className="livestock-behaviour">{species.behaviourMn}</p>
       {species.homingKmh > 0 && !estimate.home ? <p className="probability-card__note">«Миний байршил»-д хотонгоо хадгалбал {species.labelMn} хотон руугаа буцах замыг тооцно.</p> : null}
       {weather?.windWeek?.length ? <WindRoseCard hours={weather.windWeek} /> : null}
@@ -253,6 +257,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <summary>Яаж тооцсон, юуг шалгах вэ</summary>
         <p>Алга болсноос хойших цаг бүрийн салхи, цасыг (7 хоног хүртэл) ашиглан {species.labelMn} салхи {species.driftStartWindMps} м/с-ээс хүчтэй үед салхи даган туугдана гэж тооцсон. Салхины чиг, явсан зайг бага зэрэг өөрчилсөн олон хувилбарыг давхцуулсан тул бүс сүүлд харсан газраас нарийн эхэлж, салхины уруу өргөсдөг. Санамсаргүй тоо ашиглаагүй: ижил мэдээлэл үргэлж ижил хариу өгнө.</p>
         <p>Газрын гадаргыг ~2 км торын өндрийн мэдээгээр (SRTM, GMTED2010) тооцсон: мал эгц өгсүүр авирахгүй хөндий даган эргэх, уулын нөмөрт хоргодох, адуу уруудах, ямаа өгсөх хандлагатай. Том гол, нуурыг (Natural Earth) 5–10-р сард саад гэж, мөстэй үед гатлах боломжтой гэж үзсэн.</p>
+        <p>Байгалийн бүсийг RESOLVE Ecoregions 2017 (CC-BY 4.0) зургаас тодорхойлсон. Монголын ойт хээр, хээр, цөлөрхөг хээрт GPS зүүсэн хонины судалгаагаар (Lkhamaachin нар, 2026) бүсүүдийн хооронд өдөрт явах зай бараг ялгаагүй, харин улирлаар ялгаатай байсан (зун, намар ~6 км, өвөл, хавар ~4 км) тул бүсээр биш, улирлаар тохируулсан. Тайга, уулын ойд модод салхи сулруулдаг тул туугдалтыг хагасаар бууруулсан нь хэмжилтгүй таамаг.</p>
         <p className="advice-unknowns-title">Өөрөө шалгах зүйлс:</p>
         <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
       </details>

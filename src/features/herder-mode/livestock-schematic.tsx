@@ -3,6 +3,7 @@ import { compassLabelMn } from "@/features/location/places";
 import "./livestock.css";
 import type { LivestockEstimate, LonLat } from "./livestock-estimate";
 import { ZONE_LABELS_MN, ZONE_PROBABILITIES } from "./livestock-species";
+import { NATURAL_ZONE_LABELS_MN } from "./natural-zones";
 import { localWater } from "./terrain";
 import type { WaterFeatures } from "./terrain";
 import type { LivestockSighting, WindHour } from "./types";
@@ -245,11 +246,24 @@ export function terrainSummaryMn(estimate: LivestockEstimate): string {
   return parts.join(" ");
 }
 
+/** One or two sentences on the natural zone and grazing season used. */
+export function settingSummaryMn(estimate: LivestockEstimate): string {
+  const { setting } = estimate;
+  const parts: string[] = [];
+  if (setting.zone) parts.push(`${NATURAL_ZONE_LABELS_MN[setting.zone]}.`);
+  parts.push(setting.season === "winter-spring"
+    ? "Өвөл, хаврын улиралд мал бэлчээрт бага явдаг (өдөрт ~4 км, зун, намар ~6 км) тул бүсийг нарийн тооцсон."
+    : "Зун, намрын улиралд мал бэлчээрт их явдаг (өдөрт ~6 км) гэж тооцсон.");
+  if (setting.forestHours > 0) parts.push(`Ойд салхи суларна гэж үзэж ${setting.forestHours} цагийн туугдалтыг хагасаар бууруулсан.`);
+  return parts.join(" ");
+}
+
 /** What the herder should check that the model cannot know. */
 export const LIVESTOCK_ASSUMPTIONS_MN: readonly string[] = [
   "Зөвхөн том гол, нуурыг тооцсон; жижиг гол горхи, булаг, худаг, хашаа, зам тооцоогүй.",
   "Газрын өндрийг ~2 км торын дундаж утгаар авсан тул жижиг жалга, хад, хавцал харагдахгүй.",
   "Малын онцлог (хонь бөөнөөрөө туугдах, үхэр хотон руугаа буцах, тэмээ шуурганд хэвтэх) нь малчдын туршлага, гадаадын судалгаанд үндэслэсэн ойролцоо тоо; Монголд газар дээр нь баталгаажаагүй.",
   "Салхи нь ~10 км торын загварын утга; уулархаг газарт бодит салхи өөр байж болно.",
+  "Байгалийн бүсийг ~10 км торын экобүсийн зургаас тодорхойлсон: ойн бүсэд задгай энгэр, хээрт төгөл байж болно. Ойд салхи сулрах дүрэм нь хэмжилтгүй таамаг.",
   "Мөр, хөрш айлын мэдээ, нутгийн мэдлэг энэ тооцооноос үргэлж давуу.",
 ];

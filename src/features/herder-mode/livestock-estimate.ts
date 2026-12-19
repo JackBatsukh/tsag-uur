@@ -37,6 +37,7 @@
 import {
   HOME_MAX_KM,
   LEE_DISTANCE_KM,
+  FOREST_DRIFT_FACTOR,
   LEE_DRIFT_FACTOR,
   LEE_RISE_M,
   OBSERVED_HEADING_HOURS,
@@ -47,12 +48,15 @@ import {
   SNOW_HOUR_CM,
   TERRAIN_SLOW_SLOPE,
   TERRAIN_TURN_SLOPE,
+  WINTER_GRAZE_DISTANCE_RATIO,
   WATER_STOP_SHARE,
   WIND_DIRECTION_SIGMA_DEGREES,
   ZONE_PROBABILITIES,
   speciesByLabel,
 } from "./livestock-species.ts";
 import type { LivestockSpecies } from "./livestock-species.ts";
+import { grazingSeason, naturalZoneAt } from "./natural-zones.ts";
+import type { GrazingSeason, NaturalZone, NaturalZoneMap } from "./natural-zones.ts";
 import { firstWaterCrossing, isIceFreeSeason, localWater, terrainSampler } from "./terrain.ts";
 import type { LocalWater, TerrainGrid, WaterFeatures } from "./terrain.ts";
 
@@ -79,6 +83,8 @@ export interface LivestockEstimateInput {
   readonly terrain?: TerrainGrid | null;
   /** Major rivers and lakes; without them water is ignored. */
   readonly water?: WaterFeatures | null;
+  /** Natural-zone grid; without it the forest rule is skipped. */
+  readonly zones?: NaturalZoneMap | null;
 }
 
 export type LonLat = readonly [number, number];
@@ -140,6 +146,15 @@ export interface LivestockEstimate {
     readonly waterStopHours: number;
     /** Rivers and lakes within the search distance. */
     readonly waterNames: readonly string[];
+  };
+  /** Natural zone and grazing season used for the estimate. */
+  readonly setting: {
+    /** Zone at the last sighting; null without zone data or outside it. */
+    readonly zone: NaturalZone | null;
+    /** From the sighting time; winter–spring narrows the grazing spread. */
+    readonly season: GrazingSeason;
+    /** Hours the herd drifted slower inside forest (central walk). */
+    readonly forestHours: number;
   };
 }
 
@@ -204,12 +219,15 @@ interface Walk {
   readonly turnHours: number;
   readonly shelterHours: number;
   readonly waterStopHours: number;
+  readonly forestHours: number;
 }
 
 interface Ground {
   readonly elevation: ((x: number, y: number) => number | null) | null;
   /** Rivers and lakes that stop the herd now (ice-free), or null. */
   readonly water: LocalWater | null;
+  /** True where the natural zone is taiga or mountain forest, or null. */
+  readonly forest: ((x: number, y: number) => boolean) | null;
 }
 
 /** Slope (m per km) at a point, or null where the grid has no data. */
@@ -241,6 +259,7 @@ function walk(
   let turnHours = 0;
   let shelterHours = 0;
   let waterStopHours = 0;
+  let forestHours = 0;
   const positions: Point[] = [[0, 0]];
   /** Moves by (dx, dy) unless a river or lake is in the way; then stops short of it. */
   const move = (dx: number, dy: number) => {
@@ -270,6 +289,10 @@ function walk(
       const downwind = (hour.windDirectionDegrees + 180) * DEG + turn;
       let dx = Math.sin(downwind);
       let dy = Math.cos(downwind);
+      if (ground.forest?.(x, y)) {
+        forestHours += 1;
+        drift *= FOREST_DRIFT_FACTOR;
+      }
       if (ground.elevation) {
         const here = ground.elevation(x, y);
         const upwind = ground.elevation(x - dx * LEE_DISTANCE_KM, y - dy * LEE_DISTANCE_KM);
@@ -327,7 +350,7 @@ function walk(
     }
     positions.push([x, y]);
   });
-  return { positions, driftKm, observedKm, homingKm, driftHours, haltHours, turnHours, shelterHours, waterStopHours };
+  return { positions, driftKm, observedKm, homingKm, driftHours, haltHours, turnHours, shelterHours, waterStopHours, forestHours };
 }
 
 export function estimateLivestockArea(input: LivestockEstimateInput): LivestockEstimate | null {
@@ -360,7 +383,9 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
   const headingSigma = Math.hypot(species.headingSpreadDegrees, WIND_DIRECTION_SIGMA_DEGREES) * DEG;
   const elapsed = hours.length;
   const sampleEvery = Math.max(1, Math.ceil(elapsed / MAX_SAMPLES_PER_WALK));
-  const grazeSigma = (hour: number) => Math.sqrt(SIGHTING_SIGMA_KM ** 2 + species.grazeSpreadKm2PerHour * hour);
+  const season = grazingSeason(hours[0]!.time);
+  const grazeSpread = species.grazeSpreadKm2PerHour * (season === "winter-spring" ? WINTER_GRAZE_DISTANCE_RATIO ** 2 : 1);
+  const grazeSigma = (hour: number) => Math.sqrt(SIGHTING_SIGMA_KM ** 2 + grazeSpread * hour);
   const dirX = new Float64Array(OUTLINE_DIRECTIONS);
   const dirY = new Float64Array(OUTLINE_DIRECTIONS);
   for (let index = 0; index < OUTLINE_DIRECTIONS; index += 1) {
@@ -369,6 +394,7 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     dirY[index] = Math.cos(angle);
   }
 
+  const zoneMap = input.zones ?? null;
   const elevation = input.terrain ? terrainSampler(input.terrain, origin) : null;
   const elevationUsed = elevation !== null && elevation(0, 0) !== null;
   const nearbyWater = input.water ? localWater(input.water, origin, radiusKm + 5) : null;
@@ -376,6 +402,9 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
   const ground: Ground = {
     elevation: elevationUsed ? elevation : null,
     water: waterState === "open" && nearbyWater && (nearbyWater.segments.length || nearbyWater.lakes.length) ? nearbyWater : null,
+    forest: zoneMap
+      ? (x, y) => naturalZoneAt(zoneMap, origin.latitude + y / KM_PER_DEGREE, origin.longitude + x / kmPerLongitude) === "forest"
+      : null,
   };
 
   const central = walk(species, hours, observed, home, 0, 1, ground);
@@ -526,6 +555,11 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
       water: waterState,
       waterStopHours: central.waterStopHours,
       waterNames: Object.freeze([...(nearbyWater?.names ?? [])]),
+    }),
+    setting: Object.freeze({
+      zone: zoneMap ? naturalZoneAt(zoneMap, origin.latitude, origin.longitude) : null,
+      season,
+      forestHours: central.forestHours,
     }),
   });
 }
