@@ -1,11 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { LIVESTOCK_CHANGE_EVENT, subscribeLivestock } from "./livestock-map-flag";
 import type { LivestockWeatherHour } from "./livestock-estimate";
 import { MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
 import { sightingTimeProblem } from "./safety";
+import { assembleTerrain, demTilesFor, terrainRadiusFor } from "./terrain";
+import type { TerrainGrid, WaterFeatures } from "./terrain";
 import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft, WindHour } from "./types";
 
 /**
@@ -14,6 +16,7 @@ import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft, 
  */
 const DRAFT_KEY = "tsag-uur-herder-v2-livestock";
 const WEATHER_KEY = "tsag-uur-livestock-weather-v1";
+const TERRAIN_KEY = "tsag-uur-livestock-terrain-v2";
 const MAX_PREVIOUS_SIGHTINGS = 5;
 
 export const EMPTY_LIVESTOCK_DRAFT: MissingLivestockDraft = {
@@ -115,7 +118,24 @@ function parseWeather(raw: string): LivestockWeatherSnapshot | null {
     : null;
 }
 
+export interface LivestockTerrainSnapshot {
+  /** "lat,lon" of the sighting (5 decimals) the grid was fetched for. */
+  readonly point: string;
+  /** Half-width the grid covers, km. */
+  readonly radiusKm: number;
+  readonly grid: TerrainGrid;
+}
+
+function parseTerrain(raw: string): LivestockTerrainSnapshot | null {
+  const stored = JSON.parse(raw) as Partial<LivestockTerrainSnapshot>;
+  return typeof stored.point === "string" && typeof stored.radiusKm === "number" && stored.grid
+    && Array.isArray(stored.grid.elevationsM) && stored.grid.elevationsM.length === stored.grid.rows * stored.grid.columns
+    ? stored as LivestockTerrainSnapshot
+    : null;
+}
+
 const readDraft = () => readJson(DRAFT_KEY, parseDraft, EMPTY_LIVESTOCK_DRAFT);
+const readTerrain = () => readJson<LivestockTerrainSnapshot | null>(TERRAIN_KEY, parseTerrain, null);
 const readWeather = () => readJson<LivestockWeatherSnapshot | null>(WEATHER_KEY, parseWeather, null);
 
 export function useLivestockDraft(): MissingLivestockDraft {
@@ -124,6 +144,36 @@ export function useLivestockDraft(): MissingLivestockDraft {
 
 export function useLivestockWeather(): LivestockWeatherSnapshot | null {
   return useSyncExternalStore(subscribeLivestock, readWeather, () => null);
+}
+
+/** The elevation grid for the current sighting, if it was fetched. */
+export function useLivestockTerrain(draft: MissingLivestockDraft): TerrainGrid | null {
+  const snapshot = useSyncExternalStore(subscribeLivestock, readTerrain, () => null);
+  const point = lastSeenPoint(draft);
+  return snapshot && point && snapshot.point === `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}` ? snapshot.grid : null;
+}
+
+let waterRequest: Promise<WaterFeatures | null> | null = null;
+
+/**
+ * Major rivers and lakes (~25 KB gzip), fetched once per page and only when
+ * `enabled` (an estimate is on screen). null until loaded or on failure.
+ */
+export function useWaterFeatures(enabled: boolean): WaterFeatures | null {
+  const [water, setWater] = useState<WaterFeatures | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    waterRequest ??= fetch("/data/mn-water.json")
+      .then((response) => (response.ok ? response.json() as Promise<WaterFeatures> : null))
+      .catch(() => null);
+    void waterRequest.then((value) => {
+      if (value === null) waterRequest = null;
+      if (active) setWater(value);
+    });
+    return () => { active = false; };
+  }, [enabled]);
+  return water;
 }
 
 /** Saves the draft; false when the browser refused to store it. */
@@ -191,4 +241,43 @@ export async function fetchLivestockWeather(draft: MissingLivestockDraft): Promi
     })),
   };
   if (!writeJson(WEATHER_KEY, snapshot)) throw new Error("Тооцоог энэ төхөөрөмжид хадгалж чадсангүй.");
+}
+
+const demTileRequests = new Map<string, Promise<Int16Array | null>>();
+
+/** One static 1°x1° elevation tile (5 KB, cached by the browser and the CDN). */
+function demTile(name: string): Promise<Int16Array | null> {
+  let request = demTileRequests.get(name);
+  if (!request) {
+    request = fetch(`/data/dem/${name}.bin`)
+      .then(async (response) => (response.ok ? new Int16Array(await response.arrayBuffer()) : null))
+      .catch(() => null)
+      .then((tile) => {
+        if (!tile) demTileRequests.delete(name);
+        return tile;
+      });
+    demTileRequests.set(name, request);
+  }
+  return request;
+}
+
+/**
+ * Loads the elevation around the sighting from the static tiles. Returns
+ * false when it could not (the estimate then runs without terrain); never
+ * throws.
+ */
+export async function fetchLivestockTerrain(draft: MissingLivestockDraft): Promise<boolean> {
+  const point = lastSeenPoint(draft);
+  if (!point) return false;
+  const pointKey = `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}`;
+  const radius = terrainRadiusFor(radiusKm(draft));
+  const existing = readTerrain();
+  if (existing && existing.point === pointKey && existing.radiusKm >= radius) return true;
+  const names = demTilesFor(point.latitude, point.longitude, radius);
+  if (names.length === 0) return false;
+  const loaded = await Promise.all(names.map(async (name) => [name, await demTile(name)] as const));
+  const tiles = new Map<string, Int16Array>();
+  for (const [name, tile] of loaded) if (tile) tiles.set(name, tile);
+  const grid = assembleTerrain(point.latitude, point.longitude, radius, tiles);
+  return grid !== null && writeJson(TERRAIN_KEY, { point: pointKey, radiusKm: radius, grid } satisfies LivestockTerrainSnapshot);
 }

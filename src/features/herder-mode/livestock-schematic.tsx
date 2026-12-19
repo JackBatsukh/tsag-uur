@@ -3,6 +3,8 @@ import { compassLabelMn } from "@/features/location/places";
 import "./livestock.css";
 import type { LivestockEstimate, LonLat } from "./livestock-estimate";
 import { ZONE_LABELS_MN, ZONE_PROBABILITIES } from "./livestock-species";
+import { localWater } from "./terrain";
+import type { WaterFeatures } from "./terrain";
 import type { LivestockSighting, WindHour } from "./types";
 
 const KM_PER_DEGREE = 111.32;
@@ -61,13 +63,15 @@ export function WindArrow({ fromDegrees, size = 28 }: { readonly fromDegrees: nu
 interface SchematicProps {
   readonly estimate: LivestockEstimate;
   readonly previousSightings?: readonly LivestockSighting[];
+  /** Major rivers and lakes, drawn when loaded. */
+  readonly water?: WaterFeatures | null;
 }
 
 /**
  * Tile-free north-up sketch of the estimate: rings, search limit, sightings,
  * scale and wind. Used in Lite Mode and on the herder screen.
  */
-export function LivestockSchematic({ estimate, previousSightings = [] }: SchematicProps) {
+export function LivestockSchematic({ estimate, previousSightings = [], water = null }: SchematicProps) {
   const kmPerLongitude = KM_PER_DEGREE * Math.max(0.2, Math.cos((estimate.origin.latitude * Math.PI) / 180));
   const toKm = ([longitude, latitude]: LonLat): [number, number] => [
     (longitude - estimate.origin.longitude) * kmPerLongitude,
@@ -88,10 +92,21 @@ export function LivestockSchematic({ estimate, previousSightings = [] }: Schemat
   const polygonPoints = (polygon: readonly LonLat[]) => polygon.map((point) => project(toKm(point))).join(" ");
   const scaleKm = niceScaleKm(extent * 2);
   const label = `Тооцоолсон хайх бүсийн схем: ${estimateHeadline(estimate)}.`;
+  const nearbyWater = water ? localWater(water, estimate.origin, extent) : null;
+  const kmPoint = ([x, y]: readonly [number, number]) => project([x, y]);
 
   return (
     <svg className="livestock-schematic" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={label}>
       <rect width={SIZE} height={SIZE} className="livestock-schematic__bg" />
+      <defs>
+        <clipPath id="livestock-schematic-clip"><rect width={SIZE} height={SIZE} /></clipPath>
+      </defs>
+      {nearbyWater ? (
+        <g className="livestock-water" clipPath="url(#livestock-schematic-clip)">
+          {nearbyWater.lakes.map((ring, index) => <polygon key={`lake-${index}`} points={ring.map(kmPoint).join(" ")} />)}
+          {nearbyWater.segments.map(([x1, y1, x2, y2], index) => <polyline key={`river-${index}`} points={`${kmPoint([x1, y1])} ${kmPoint([x2, y2])}`} />)}
+        </g>
+      ) : null}
       <circle
         className="livestock-limit"
         cx={SIZE / 2}
@@ -213,9 +228,27 @@ export function WindRoseCard({ hours }: { readonly hours: readonly WindHour[] })
   );
 }
 
+/** One sentence on how terrain and water entered this estimate. */
+export function terrainSummaryMn(estimate: LivestockEstimate): string {
+  const { terrain } = estimate;
+  const parts: string[] = [];
+  parts.push(terrain.used
+    ? "Уул, хөндий, нөмрийг газрын өндрийн мэдээгээр тооцсон."
+    : "Газрын өндрийн мэдээ байхгүй тул уул, хөндийг тооцоогүй.");
+  const names = terrain.waterNames.filter((name) => /[А-Яа-яӨөҮү]/.test(name));
+  const listed = names.length ? ` (${names.join(", ")})` : "";
+  if (terrain.water === "open") {
+    parts.push(terrain.waterNames.length ? `Ойролцоох том гол, нуурыг${listed} саад гэж тооцсон.` : "Ойролцоо том гол, нуур байхгүй.");
+  } else if (terrain.water === "frozen" && terrain.waterNames.length) {
+    parts.push(`Ойролцоох гол, нуур${listed} мөстэй үе тул гатлах боломжтой гэж үзсэн.`);
+  }
+  return parts.join(" ");
+}
+
 /** What the herder should check that the model cannot know. */
 export const LIVESTOCK_ASSUMPTIONS_MN: readonly string[] = [
-  "Газрын бартаа, гол ус, хашаа, зам одоогоор тооцоогүй: мал хотгор, нөмөр, жалга, усны зүг явах нь элбэг.",
+  "Зөвхөн том гол, нуурыг тооцсон; жижиг гол горхи, булаг, худаг, хашаа, зам тооцоогүй.",
+  "Газрын өндрийг ~2 км торын дундаж утгаар авсан тул жижиг жалга, хад, хавцал харагдахгүй.",
   "Малын онцлог (хонь бөөнөөрөө туугдах, үхэр хотон руугаа буцах, тэмээ шуурганд хэвтэх) нь малчдын туршлага, гадаадын судалгаанд үндэслэсэн ойролцоо тоо; Монголд газар дээр нь баталгаажаагүй.",
   "Салхи нь ~10 км торын загварын утга; уулархаг газарт бодит салхи өөр байж болно.",
   "Мөр, хөрш айлын мэдээ, нутгийн мэдлэг энэ тооцооноос үргэлж давуу.",

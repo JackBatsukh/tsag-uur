@@ -22,22 +22,39 @@
  *    zones reduce to the Gaussian circles around the sighting.
  * 4. The search distance chosen by the herder caps every point.
  *
- * It is an estimate for planning a search, not a location. Terrain, water,
+ * 5. Terrain, when an elevation grid is given: a drifting herd turns along
+ *    slopes steeper than TERRAIN_TURN_SLOPE instead of climbing (so it
+ *    follows valleys), climbing slows it, and behind a ridge (ground upwind
+ *    LEE_RISE_M higher) it shelters and barely drifts. In calm hours horses
+ *    drift downhill and goats uphill. Rivers and lakes stop drift and slope
+ *    walks in the ice-free months; frozen ones are crossed.
+ *
+ * It is an estimate for planning a search, not a location. Small streams,
  * fences and other herds are not modelled; parameters live in
  * `livestock-species.ts` and are not field-validated.
  */
 
 import {
   HOME_MAX_KM,
+  LEE_DISTANCE_KM,
+  LEE_DRIFT_FACTOR,
+  LEE_RISE_M,
   OBSERVED_HEADING_HOURS,
   SIGHTING_SIGMA_KM,
   SNOW_DRIFT_BOOST,
+  SLOPE_BIAS_MIN,
+  SLOPE_STEP_KM,
   SNOW_HOUR_CM,
+  TERRAIN_SLOW_SLOPE,
+  TERRAIN_TURN_SLOPE,
+  WATER_STOP_SHARE,
   WIND_DIRECTION_SIGMA_DEGREES,
   ZONE_PROBABILITIES,
   speciesByLabel,
 } from "./livestock-species.ts";
 import type { LivestockSpecies } from "./livestock-species.ts";
+import { firstWaterCrossing, isIceFreeSeason, localWater, terrainSampler } from "./terrain.ts";
+import type { LocalWater, TerrainGrid, WaterFeatures } from "./terrain.ts";
 
 export interface LivestockWeatherHour {
   readonly time: string;
@@ -58,6 +75,10 @@ export interface LivestockEstimateInput {
   readonly observedBearingDegrees: number | null;
   /** The herd's camp, for species that walk home; ignored when far away. */
   readonly home?: { readonly latitude: number; readonly longitude: number } | null;
+  /** Elevation grid around the sighting; without it terrain is ignored. */
+  readonly terrain?: TerrainGrid | null;
+  /** Major rivers and lakes; without them water is ignored. */
+  readonly water?: WaterFeatures | null;
 }
 
 export type LonLat = readonly [number, number];
@@ -105,6 +126,21 @@ export interface LivestockEstimate {
   readonly prevailingWind: { readonly fromDegrees: number; readonly meanSpeedMps: number } | null;
   /** The search distance capped the centre or clipped a zone. */
   readonly limitedByRadius: boolean;
+  /** How terrain and water entered the estimate (central walk counts). */
+  readonly terrain: {
+    /** An elevation grid covered the sighting. */
+    readonly used: boolean;
+    /** Hours the herd turned along a slope instead of climbing. */
+    readonly turnHours: number;
+    /** Hours it sheltered behind a ridge. */
+    readonly shelterHours: number;
+    /** "open": rivers and lakes stop the herd; "frozen": they are crossed; null: no water data. */
+    readonly water: "open" | "frozen" | null;
+    /** Hours a river or lake stopped it. */
+    readonly waterStopHours: number;
+    /** Rivers and lakes within the search distance. */
+    readonly waterNames: readonly string[];
+  };
 }
 
 const KM_PER_DEGREE = 111.32;
@@ -165,6 +201,25 @@ interface Walk {
   readonly homingKm: number;
   readonly driftHours: number;
   readonly haltHours: number;
+  readonly turnHours: number;
+  readonly shelterHours: number;
+  readonly waterStopHours: number;
+}
+
+interface Ground {
+  readonly elevation: ((x: number, y: number) => number | null) | null;
+  /** Rivers and lakes that stop the herd now (ice-free), or null. */
+  readonly water: LocalWater | null;
+}
+
+/** Slope (m per km) at a point, or null where the grid has no data. */
+function slopeAt(elevation: (x: number, y: number) => number | null, x: number, y: number): [number, number] | null {
+  const east = elevation(x + SLOPE_STEP_KM, y);
+  const west = elevation(x - SLOPE_STEP_KM, y);
+  const north = elevation(x, y + SLOPE_STEP_KM);
+  const south = elevation(x, y - SLOPE_STEP_KM);
+  if (east === null || west === null || north === null || south === null) return null;
+  return [(east - west) / (2 * SLOPE_STEP_KM), (north - south) / (2 * SLOPE_STEP_KM)];
 }
 
 function walk(
@@ -174,6 +229,7 @@ function walk(
   home: Point | null,
   turn: number,
   scale: number,
+  ground: Ground,
 ): Walk {
   let x = 0;
   let y = 0;
@@ -182,24 +238,75 @@ function walk(
   let homingKm = 0;
   let driftHours = 0;
   let haltHours = 0;
+  let turnHours = 0;
+  let shelterHours = 0;
+  let waterStopHours = 0;
   const positions: Point[] = [[0, 0]];
+  /** Moves by (dx, dy) unless a river or lake is in the way; then stops short of it. */
+  const move = (dx: number, dy: number) => {
+    if (ground.water) {
+      const crossing = firstWaterCrossing(ground.water, x, y, x + dx, y + dy);
+      if (crossing !== null) {
+        waterStopHours += 1;
+        x += dx * crossing * WATER_STOP_SHARE;
+        y += dy * crossing * WATER_STOP_SHARE;
+        return;
+      }
+    }
+    x += dx;
+    y += dy;
+  };
   hours.forEach((hour, index) => {
     const wind = Math.max(0, hour.windSpeedMps);
     const halted = species.stormHaltWindMps !== null && wind >= species.stormHaltWindMps;
     if (halted) haltHours += 1;
     const snowBoost = hour.snowfallCm >= SNOW_HOUR_CM ? 1 + SNOW_DRIFT_BOOST : 1;
-    const drift = halted ? 0 : Math.min(
+    let drift = halted ? 0 : Math.min(
       species.maxDriftKmh,
       species.driftKmhPerMps * Math.max(0, wind - species.driftStartWindMps) * snowBoost,
     ) * scale;
     if (drift > 0) {
       // Wind direction is where the wind comes from; the herd drifts the other way.
       const downwind = (hour.windDirectionDegrees + 180) * DEG + turn;
-      driftHours += 1;
-      driftKm += drift;
-      x += Math.sin(downwind) * drift;
-      y += Math.cos(downwind) * drift;
-    } else if (home && !halted && species.homingKmh > 0) {
+      let dx = Math.sin(downwind);
+      let dy = Math.cos(downwind);
+      if (ground.elevation) {
+        const here = ground.elevation(x, y);
+        const upwind = ground.elevation(x - dx * LEE_DISTANCE_KM, y - dy * LEE_DISTANCE_KM);
+        if (here !== null && upwind !== null && upwind - here >= LEE_RISE_M) {
+          shelterHours += 1;
+          drift *= LEE_DRIFT_FACTOR;
+        }
+        const slope = slopeAt(ground.elevation, x, y);
+        const climb = slope ? slope[0] * dx + slope[1] * dy : 0;
+        if (slope && climb > 0) {
+          drift /= 1 + climb / TERRAIN_SLOW_SLOPE;
+          // Remove a share of the uphill component: at TERRAIN_TURN_SLOPE and
+          // steeper the herd walks along the slope, not up it.
+          const share = Math.min(1, climb / TERRAIN_TURN_SLOPE);
+          const squared = slope[0] ** 2 + slope[1] ** 2;
+          const ax = dx - share * (climb / squared) * slope[0];
+          const ay = dy - share * (climb / squared) * slope[1];
+          const length = Math.hypot(ax, ay);
+          if (share >= 0.5) turnHours += 1;
+          if (length > 1e-6) { dx = ax / length; dy = ay / length; } else drift = 0;
+        }
+      }
+      if (drift > 0) {
+        driftHours += 1;
+        driftKm += drift;
+        move(dx * drift, dy * drift);
+      }
+    } else if (!halted && ground.elevation && species.slopeBiasKmh !== 0 && !(home && species.homingKmh > 0)) {
+      const slope = slopeAt(ground.elevation, x, y);
+      const steepness = slope ? Math.hypot(slope[0], slope[1]) : 0;
+      if (slope && steepness >= SLOPE_BIAS_MIN) {
+        // Positive bias walks downhill (against the gradient).
+        const step = species.slopeBiasKmh * scale / steepness;
+        move(-slope[0] * step, -slope[1] * step);
+      }
+    }
+    if (drift <= 0 && home && !halted && species.homingKmh > 0) {
       const dx = home[0] - x;
       const dy = home[1] - y;
       const distance = Math.hypot(dx, dy);
@@ -220,7 +327,7 @@ function walk(
     }
     positions.push([x, y]);
   });
-  return { positions, driftKm, observedKm, homingKm, driftHours, haltHours };
+  return { positions, driftKm, observedKm, homingKm, driftHours, haltHours, turnHours, shelterHours, waterStopHours };
 }
 
 export function estimateLivestockArea(input: LivestockEstimateInput): LivestockEstimate | null {
@@ -262,14 +369,23 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     dirY[index] = Math.cos(angle);
   }
 
-  const central = walk(species, hours, observed, home, 0, 1);
+  const elevation = input.terrain ? terrainSampler(input.terrain, origin) : null;
+  const elevationUsed = elevation !== null && elevation(0, 0) !== null;
+  const nearbyWater = input.water ? localWater(input.water, origin, radiusKm + 5) : null;
+  const waterState = nearbyWater ? (isIceFreeSeason(hours[0]!.time) ? "open" : "frozen") : null;
+  const ground: Ground = {
+    elevation: elevationUsed ? elevation : null,
+    water: waterState === "open" && nearbyWater && (nearbyWater.segments.length || nearbyWater.lakes.length) ? nearbyWater : null,
+  };
+
+  const central = walk(species, hours, observed, home, 0, 1, ground);
   // Walks are shared between zones; the key is the (turn, scale) pair.
   const walks = new Map<string, Walk>([["0|1", central]]);
   const walkFor = (turn: number, scale: number) => {
     const key = `${turn.toFixed(6)}|${scale.toFixed(6)}`;
     let result = walks.get(key);
     if (!result) {
-      result = walk(species, hours, observed, home, turn, scale);
+      result = walk(species, hours, observed, home, turn, scale, ground);
       walks.set(key, result);
     }
     return result;
@@ -403,5 +519,13 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     snowfallCm: round(snowfallCm),
     prevailingWind: prevailingWind ? Object.freeze(prevailingWind) : null,
     limitedByRadius: clipped,
+    terrain: Object.freeze({
+      used: elevationUsed,
+      turnHours: central.turnHours,
+      shelterHours: central.shelterHours,
+      water: waterState,
+      waterStopHours: central.waterStopHours,
+      waterNames: Object.freeze([...(nearbyWater?.names ?? [])]),
+    }),
   });
 }

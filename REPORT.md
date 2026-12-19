@@ -332,3 +332,27 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 
 - A real deploy, the remote D1 migration and delivery through real push services. These need the owner's Cloudflare account, and the D1/KV ids in `wrangler.jsonc` are still placeholders.
 - The Cache API on a custom domain, because `caches.default` does nothing locally and on `workers.dev`.
+
+## Herder livestock search: terrain and water (phase 2)
+
+### Added
+- **Elevation.** 504 static tiles in `public/data/dem` (1°×1°, 50×50 int16 m, 5 KB each, 4.1 MB in all), built by `scripts/data/build-dem-tiles.py` from the AWS Terrain Tiles (SRTM, GMTED2010; public domain), averaged to 0.02° (~2 km). Spot checks: Ulaanbaatar 1315 m, Khövsgöl lake 1642 m, Uvs lake 759 m, Dalanzadgad 1469 m.
+- **Water.** `public/data/mn-water.json`: 68 river lines and 39 lakes from Natural Earth 10m (public domain), 79 KB, 25 KB gzip, with Mongolian names for the main ones.
+- **Model** (`livestock-estimate.ts`, `terrain.ts`):
+  - a herd driven up a slope steeper than 80 m/km loses the uphill part of its drift and slows;
+  - when the ground upwind is at least 60 m higher within 1.5 km, the drift is cut to 30% (shelter in the lee);
+  - in calm hours horses drift downhill and goats uphill on slopes of 10 m/km or more;
+  - from May to October, rivers and lakes stop the walk; in frozen months they are crossed.
+- **UI.** The estimate lists hours spent turning, sheltering and stopped at water, names the nearby rivers and lakes, and the schematic draws them. If the tiles fail, the estimate runs without terrain and says so.
+- **Loading.** Only the 1–12 tiles a search needs (5–60 KB) and the water file, after "Хаана байж болохыг тооцох". Nothing extra on page load.
+
+### Changed
+- The first version fetched a 25×25 grid from the Open-Meteo Elevation API through a new `/api/terrain` Worker route. The upstream returned 429, so the route was removed and replaced by static tiles. No API path from before phase 2 changed.
+
+### Checks
+- `npm run typecheck` and `npm run lint` pass. `npm test` passes 96 of 96; `tests/livestock-terrain.test.ts` adds 8 tests. `npm run build` passes.
+- Local `wrangler dev`: a tile returns 200 (5000 bytes, cached for a day), a tile outside the area 404.
+- Headless Chrome at 390 px, with a real weather request: horse in the Khangai and sheep by Khövsgöl lake. In both cases the terrain note was shown, the lake was drawn, and there were no console errors.
+
+### Not tested
+- The rules against real herd tracks. The tiles' ~2 km cells smooth out small gullies and cliffs, and fences and small streams are not in the data.

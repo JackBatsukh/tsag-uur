@@ -14,6 +14,7 @@ import { setLivestockOnMap } from "./livestock-map-flag";
 import { livestockOverlay } from "./livestock-overlay";
 import {
   LIVESTOCK_ASSUMPTIONS_MN,
+  terrainSummaryMn,
   LivestockLegend,
   LivestockSchematic,
   WindRoseCard,
@@ -21,12 +22,15 @@ import {
 } from "./livestock-schematic";
 import { LIVESTOCK_SPECIES, MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
 import {
+  fetchLivestockTerrain,
   fetchLivestockWeather,
   lastSeenPoint,
   radiusKm,
   saveLivestockDraft,
   useLivestockDraft,
+  useLivestockTerrain,
   useLivestockWeather,
+  useWaterFeatures,
   weatherKey,
 } from "./livestock-store";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
@@ -74,6 +78,8 @@ const DIRECTION_OPTIONS: readonly { readonly value: string; readonly label: stri
 function LivestockView({ contacts, onBack }: { readonly contacts: string; readonly onBack: () => void }) {
   const draft = useLivestockDraft();
   const weather = useLivestockWeather();
+  const terrain = useLivestockTerrain(draft);
+  const water = useWaterFeatures(weather !== null);
   const [preview, setPreview] = useState(false);
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [status, setStatus] = useState("");
@@ -104,8 +110,10 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       radiusKm: radius,
       observedBearingDegrees: observedBearing,
       home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
+      terrain,
+      water,
     });
-  }, [currentKey, draft.species, observedBearing, radius, weather, homeLatitude, homeLongitude]);
+  }, [currentKey, draft.species, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water]);
   const overlay = useMemo(
     () => (estimate && currentKey ? livestockOverlay(estimate, previousSightings, currentKey) : null),
     [estimate, currentKey, previousSightings],
@@ -131,7 +139,10 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       return;
     }
     setSearching(true); setStatus("");
-    try { await fetchLivestockWeather(draft); }
+    try {
+      const [, terrainOk] = await Promise.all([fetchLivestockWeather(draft), fetchLivestockTerrain(draft)]);
+      if (!terrainOk) setStatus("Газрын гадаргын мэдээ татагдсангүй тул уул, хөндийг тооцоогүй. Дахин оролдож болно.");
+    }
     catch (reason) { setStatus(reason instanceof Error ? reason.message : "Цаг агаарын архив татаж чадсангүй."); }
     finally { setSearching(false); }
   };
@@ -211,7 +222,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       <div className="probability-card__visual" data-visual={visual}>
         {visual === "map" && overlay
           ? <LivestockAreaMap overlay={overlay} onFail={mapFailed} />
-          : <LivestockSchematic estimate={estimate} previousSightings={previousSightings} />}
+          : <LivestockSchematic estimate={estimate} previousSightings={previousSightings} water={water} />}
         <LivestockLegend estimate={estimate} hasPrevious={previousSightings.length > 0} />
       </div>
       <p className="livestock-centre">
@@ -229,7 +240,11 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <div><dt>Цас</dt><dd>{estimate.snowfallCm} см</dd></div>
         {estimate.homingKm > 0 ? <div><dt>Хотон руу буцсан</dt><dd>~{estimate.homingKm} км</dd></div> : null}
         {estimate.stormHaltHours > 0 ? <div><dt>Шуурга хүлээсэн</dt><dd>{estimate.stormHaltHours} цаг</dd></div> : null}
+        {estimate.terrain.turnHours > 0 ? <div><dt>Уул тойрсон</dt><dd>{estimate.terrain.turnHours} цаг</dd></div> : null}
+        {estimate.terrain.shelterHours > 0 ? <div><dt>Нөмөрт хоргодсон</dt><dd>{estimate.terrain.shelterHours} цаг</dd></div> : null}
+        {estimate.terrain.waterStopHours > 0 ? <div><dt>Гол, нуурт тулсан</dt><dd>{estimate.terrain.waterStopHours} цаг</dd></div> : null}
       </dl>
+      <p className="livestock-terrain-note">{terrainSummaryMn(estimate)}</p>
       <p className="livestock-behaviour">{species.behaviourMn}</p>
       {species.homingKmh > 0 && !estimate.home ? <p className="probability-card__note">«Миний байршил»-д хотонгоо хадгалбал {species.labelMn} хотон руугаа буцах замыг тооцно.</p> : null}
       {weather?.windWeek?.length ? <WindRoseCard hours={weather.windWeek} /> : null}
@@ -237,6 +252,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       <details className="probability-card__details">
         <summary>Яаж тооцсон, юуг шалгах вэ</summary>
         <p>Алга болсноос хойших цаг бүрийн салхи, цасыг (7 хоног хүртэл) ашиглан {species.labelMn} салхи {species.driftStartWindMps} м/с-ээс хүчтэй үед салхи даган туугдана гэж тооцсон. Салхины чиг, явсан зайг бага зэрэг өөрчилсөн олон хувилбарыг давхцуулсан тул бүс сүүлд харсан газраас нарийн эхэлж, салхины уруу өргөсдөг. Санамсаргүй тоо ашиглаагүй: ижил мэдээлэл үргэлж ижил хариу өгнө.</p>
+        <p>Газрын гадаргыг ~2 км торын өндрийн мэдээгээр (SRTM, GMTED2010) тооцсон: мал эгц өгсүүр авирахгүй хөндий даган эргэх, уулын нөмөрт хоргодох, адуу уруудах, ямаа өгсөх хандлагатай. Том гол, нуурыг (Natural Earth) 5–10-р сард саад гэж, мөстэй үед гатлах боломжтой гэж үзсэн.</p>
         <p className="advice-unknowns-title">Өөрөө шалгах зүйлс:</p>
         <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
       </details>

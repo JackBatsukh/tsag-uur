@@ -17,11 +17,14 @@ import {
   estimateHeadline,
 } from "./livestock-schematic";
 import {
+  fetchLivestockTerrain,
   fetchLivestockWeather,
   radiusKm,
   saveLivestockDraft,
   useLivestockDraft,
+  useLivestockTerrain,
   useLivestockWeather,
+  useWaterFeatures,
   weatherKey,
 } from "./livestock-store";
 
@@ -50,6 +53,8 @@ interface LivestockMapCardProps {
 export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: LivestockMapCardProps) {
   const draft = useLivestockDraft();
   const weather = useLivestockWeather();
+  const terrain = useLivestockTerrain(draft);
+  const water = useWaterFeatures(weather !== null);
   const [expanded, setExpanded] = useState(liteMode);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -73,8 +78,10 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
       radiusKm: radius,
       observedBearingDegrees: observedBearing,
       home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
+      terrain,
+      water,
     });
-  }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude]);
+  }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water]);
   const overlay = useMemo(
     () => (estimate && key ? livestockOverlay(estimate, previous, key) : null),
     [estimate, key, previous],
@@ -94,8 +101,8 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
     setBusy(true);
     setStatus("Тооцоолж байна…");
     try {
-      await fetchLivestockWeather(next);
-      setStatus("Шинэчиллээ.");
+      const [, terrainOk] = await Promise.all([fetchLivestockWeather(next), fetchLivestockTerrain(next)]);
+      setStatus(terrainOk ? "Шинэчиллээ." : "Шинэчиллээ. Газрын гадаргын мэдээ татагдсангүй тул гадаргыг тооцоогүй.");
     } catch (reason) {
       setStatus(reason instanceof Error ? reason.message : "Цаг агаарын архив татаж чадсангүй.");
     } finally {
@@ -147,7 +154,7 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
 
       {estimate && expanded ? (
         <div className="livestock-map-card__body">
-          {liteMode ? <LivestockSchematic estimate={estimate} previousSightings={previous} /> : null}
+          {liteMode ? <LivestockSchematic estimate={estimate} previousSightings={previous} water={water} /> : null}
           <LivestockLegend estimate={estimate} hasPrevious={previous.length > 0} />
           <p className="livestock-map-card__text">
             {estimate.hours} цагийн салхи, цасаар тооцсон{weather ? ` (${formatTime(weather.fetchedAt)}-ийн байдлаар)` : ""}.

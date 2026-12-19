@@ -18,6 +18,9 @@
 
 .livestock-schematic__bg { fill: var(--surface-2); }
 
+.livestock-water polygon { fill: rgba(56, 132, 200, 0.35); stroke: #3884c8; stroke-width: 1; }
+.livestock-water polyline { fill: none; stroke: #3884c8; stroke-width: 2.2; stroke-linecap: round; }
+
 .livestock-limit {
   fill: none;
   stroke: var(--ls-muted);

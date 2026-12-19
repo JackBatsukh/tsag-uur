@@ -900,6 +900,13 @@
   line-height: 1.5;
 }
 
+.livestock-terrain-note {
+  margin: var(--s-3) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .livestock-behaviour {
   margin: var(--s-3) 0;
   padding: var(--s-3);
