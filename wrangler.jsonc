@@ -1,0 +1,67 @@
+// Tsag-uur on Cloudflare (Workers Free plan). One Worker serves everything:
+//   Static Assets  the Next.js static export in ./out (no Worker CPU spent)
+//   Worker         /api/* and "/" (edge forecast for the home hero)
+//   D1             push subscriptions, sent-alert log, daily send counters
+//   KV             small, read-heavy snapshots: home hero forecast, FIRMS fires
+//   R2             the weather-grid product (~170 KB JSON)
+//   Durable Objs   JobRunner (cron work split into <10 ms tasks), RateLimiter,
+//                  LiveHub (WebSocket "new data" hints, Hibernation API)
+// Create the resources once and paste their ids here; see CLOUDFLARE.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tsag-uur",
+  "main": "worker/index.ts",
+  "tsconfig": "worker/tsconfig.json",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // Only these reach Worker code; every other path is a static file.
+    "run_worker_first": ["/", "/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tsag-uur-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    { "binding": "WEATHER_KV", "id": "00000000000000000000000000000000" }
+  ],
+  "r2_buckets": [
+    { "binding": "PRODUCTS", "bucket_name": "tsag-uur-products" }
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "JOBS", "class_name": "JobRunner" },
+      { "name": "LIMITER", "class_name": "RateLimiter" },
+      { "name": "LIVE", "class_name": "LiveHub" }
+    ]
+  },
+  // The Free plan offers only SQLite-backed Durable Objects.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["JobRunner", "RateLimiter", "LiveHub"] }
+  ],
+
+  // One trigger (the Free plan allows 5 per account). It only enqueues the
+  // cycle; JobRunner runs each step in its own alarm invocation.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // Public values. Secrets (VAPID_PRIVATE_KEY, NASA_FIRMS_MAP_KEY) are set
+  // with `wrangler secret put`, or in .dev.vars for local development.
+  "vars": {
+    "VAPID_PUBLIC_KEY": "",
+    "VAPID_SUBJECT": ""
+  }
+}

@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { errorMessage, json, log, NO_STORE } from "../http";
+import { allowRequest } from "../objects/rate-limiter";
+
 
 import { analyzeLivestockWeather } from "@/features/herder-mode/forecast-utils";
 import { MAX_SIGHTING_AGE_MS } from "@/features/herder-mode/safety";
@@ -56,7 +58,8 @@ function hourlyWeather(source: OpenMeteoHistoryResponse): readonly HerderHourlyW
   })));
 }
 
-export async function GET(request: Request) {
+/** GET /api/livestock-search?lat=&lon=&lastSeen= — archived hourly weather since the last sighting. */
+export async function livestockSearch(request: Request, env: Env): Promise<Response> {
   const requestUrl = new URL(request.url);
   const latitude = parseCoordinate(requestUrl.searchParams.get("lat"), -90, 90);
   const longitude = parseCoordinate(requestUrl.searchParams.get("lon"), -180, 180);
@@ -66,13 +69,14 @@ export async function GET(request: Request) {
   const earliestAllowed = nowMs - MAX_SIGHTING_AGE_MS;
 
   if (latitude === null || longitude === null) {
-    return NextResponse.json({ error: "Сүүлд харсан газрын координат хүчинтэй биш байна." }, { status: 400 });
+    return json({ error: "Сүүлд харсан газрын координат хүчинтэй биш байна." }, 400);
   }
   if (!Number.isFinite(lastSeenMs) || lastSeenMs < earliestAllowed || lastSeenMs > nowMs + 60 * 60 * 1000) {
-    return NextResponse.json(
-      { error: "Сүүлд харсан цагийг одооноос өмнөх 7 хоногийн дотор сонгоно уу." },
-      { status: 400 },
-    );
+    return json({ error: "Сүүлд харсан цагийг одооноос өмнөх 7 хоногийн дотор сонгоно уу." }, 400);
+  }
+
+  if (!await allowRequest(env, request, "upstream")) {
+    return json({ error: "Хэт олон хүсэлт ирлээ. Нэг минутын дараа дахин оролдоно уу." }, 429, NO_STORE, { "Retry-After": "60" });
   }
 
   const providerUrl = new URL("https://api.open-meteo.com/v1/forecast");
@@ -90,7 +94,6 @@ export async function GET(request: Request) {
 
   try {
     const response = await fetch(providerUrl, {
-      cache: "no-store",
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(10_000),
     });
@@ -102,10 +105,7 @@ export async function GET(request: Request) {
     });
     const analysis = analyzeLivestockWeather(hours);
     if (!analysis) {
-      return NextResponse.json(
-        { error: "Сонгосон хугацааны цаг агаарын архив олдсонгүй." },
-        { status: 404 },
-      );
+      return json({ error: "Сонгосон хугацааны цаг агаарын архив олдсонгүй." }, 404);
     }
 
     const payload: LivestockSearchPayload = Object.freeze({
@@ -126,12 +126,9 @@ export async function GET(request: Request) {
         "Хайлтын дээд зайг малчин өөрийн нутгийн мэдлэгээр оруулна; систем малын явсан зайг таахгүй.",
       ]),
     });
-    return NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store" } });
+    return json(payload, 200, "private, no-store");
   } catch (error) {
-    console.error("Livestock history fetch failed", error);
-    return NextResponse.json(
-      { error: "Өнгөрсөн цаг агаарын мэдээлэл татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." },
-      { status: 502 },
-    );
+    log("error", "livestock_search.failed", { error: errorMessage(error) });
+    return json({ error: "Өнгөрсөн цаг агаарын мэдээлэл татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." }, 502);
   }
 }

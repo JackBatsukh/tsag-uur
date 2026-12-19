@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { errorMessage, json, log, NO_STORE } from "../http";
+import { allowRequest } from "../objects/rate-limiter";
+
 
 import {
   DIRECTION_META,
@@ -85,16 +87,18 @@ function parseCoordinate(value: string | null, min: number, max: number): number
   return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : null;
 }
 
-export async function GET(request: Request) {
+/** GET /api/herder-forecast?lat=&lon= — current + 36 h and four 12 km direction summaries. */
+export async function herderForecast(request: Request, env: Env): Promise<Response> {
   const requestUrl = new URL(request.url);
   const latitude = parseCoordinate(requestUrl.searchParams.get("lat"), -90, 90);
   const longitude = parseCoordinate(requestUrl.searchParams.get("lon"), -180, 180);
 
   if (latitude === null || longitude === null) {
-    return NextResponse.json(
-      { error: "Байршлын өргөрөг, уртраг хүчинтэй биш байна." },
-      { status: 400 },
-    );
+    return json({ error: "Байршлын өргөрөг, уртраг хүчинтэй биш байна." }, 400);
+  }
+
+  if (!await allowRequest(env, request, "upstream")) {
+    return json({ error: "Хэт олон хүсэлт ирлээ. Нэг минутын дараа дахин оролдоно уу." }, 429, NO_STORE, { "Retry-After": "60" });
   }
 
   const origin = Object.freeze({ latitude, longitude });
@@ -118,7 +122,6 @@ export async function GET(request: Request) {
 
   try {
     const response = await fetch(providerUrl, {
-      cache: "no-store",
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(10_000),
     });
@@ -159,14 +162,9 @@ export async function GET(request: Request) {
         "Бэлчээрийн өвс, ус, цасны зузаан, мөс, зам ба газрын бартааг үнэлээгүй.",
       ]),
     });
-    return NextResponse.json(payload, {
-      headers: { "Cache-Control": "private, no-store" },
-    });
+    return json(payload, 200, "private, no-store");
   } catch (error) {
-    console.error("Herder forecast fetch failed", error);
-    return NextResponse.json(
-      { error: "Цаг агаарын бодит төлөвийг одоогоор татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." },
-      { status: 502 },
-    );
+    log("error", "herder_forecast.failed", { error: errorMessage(error) });
+    return json({ error: "Цаг агаарын бодит төлөвийг одоогоор татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." }, 502);
   }
 }

@@ -1,3 +1,8 @@
+/* The hero's wrapper (edge-rendered during hydration, see weather-explorer.tsx) takes no box of its own. */
+.hero-slot {
+  display: contents;
+}
+
 /* Hero sky tokens: here, not in globals.css, because only the hero uses
    them and every byte of the shared stylesheet is on the first-paint path. */
 .hero {
