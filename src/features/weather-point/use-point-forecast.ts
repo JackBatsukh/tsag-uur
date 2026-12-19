@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { insidePointBounds, roundToGrid } from "./point-forecast";
-import type { PointForecast } from "./point-forecast";
+import type { PointForecast, PointForecastState } from "./point-forecast";
+
+export type { PointForecastState };
 
 const STORAGE_KEY = "tsag-uur-point-forecast-v1";
 // A copy older than this is shown as "хуучирсан" until the fresh one arrives.
@@ -13,13 +15,6 @@ const FRESH_MS = 90 * 60 * 1_000;
 const REFETCH_AFTER_MS = 15 * 60 * 1_000;
 // A copy older than this is not shown at all.
 const MAX_AGE_MS = 24 * 60 * 60 * 1_000;
-
-export type PointForecastState =
-  | { readonly status: "loading" }
-  | { readonly status: "outside" }
-  | { readonly status: "error"; readonly message: string; readonly retry: () => void }
-  /** stale: a saved or server-side older copy; `fetchedAt` says how old. */
-  | { readonly status: "ready" | "stale"; readonly forecast: PointForecast };
 
 interface Stored {
   readonly key: string;

@@ -1,4 +1,4 @@
-import type { PickedLocation } from "@/features/location/location-picker";
+import type { PickedLocation } from "@/features/location/types";
 
 /**
  * live: fresh grid from /api/weather-grid. stale: the server or the browser

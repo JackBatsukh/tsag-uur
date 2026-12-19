@@ -3,7 +3,7 @@ import { WeatherIcon } from "@/components/weather-icon";
 import { weatherCodeLabelMn } from "@/lib/weather-code";
 
 import { formatTemperature, skyFor } from "./forecast-format";
-import type { PointForecastState } from "./use-point-forecast";
+import type { PointForecastState } from "./point-forecast";
 
 /* ---------- Hero: the sheet header, visible even at "peek" ---------- */
 
