@@ -2,11 +2,17 @@ import { compassLabelMn } from "@/features/location/places";
 
 import "./livestock.css";
 import type { LivestockEstimate, LonLat } from "./livestock-estimate";
-import type { LivestockSighting } from "./types";
+import { ZONE_LABELS_MN, ZONE_PROBABILITIES } from "./livestock-species";
+import type { LivestockSighting, WindHour } from "./types";
 
 const KM_PER_DEGREE = 111.32;
 const SIZE = 320;
-const PERCENT = (probability: number) => `${Math.round(probability * 100)}%`;
+
+/** "Эхлээд хайх" for the innermost zone, and so on outward. */
+export function zoneLabelMn(probability: number): string {
+  const index = ZONE_PROBABILITIES.findIndex((value) => Math.abs(value - probability) < 1e-6);
+  return ZONE_LABELS_MN[index] ?? ZONE_LABELS_MN[ZONE_LABELS_MN.length - 1];
+}
 
 /** One-line answer, e.g. "16 км зүүн тийш" or "сүүлд харсан газрын ойролцоо". */
 export function estimateHeadline(estimate: LivestockEstimate): string {
@@ -15,8 +21,10 @@ export function estimateHeadline(estimate: LivestockEstimate): string {
     : `сүүлд харсан газраас ${estimate.centre.distanceKm.toFixed(estimate.centre.distanceKm < 10 ? 1 : 0)} км ${compassLabelMn(estimate.centre.bearingDegrees)} тийш`;
 }
 
+/** Area as the side of an equal square, read at a glance: "~12 км орчим талбай". */
 export function formatAreaKm2(value: number): string {
-  return `${value.toFixed(value < 10 ? 1 : 0)} км²`;
+  const side = Math.sqrt(Math.max(0, value));
+  return `~${side.toFixed(side < 10 ? 1 : 0)} км орчим талбай`;
 }
 
 const ABLATIVE_MN: Readonly<Record<string, string>> = {
@@ -68,6 +76,8 @@ export function LivestockSchematic({ estimate, previousSightings = [] }: Schemat
   const outer = estimate.rings[estimate.rings.length - 1];
   const extentPoints: [number, number][] = [[0, 0], ...(outer?.polygon ?? []).map(toKm)];
   for (const sighting of previousSightings) extentPoints.push(toKm([sighting.longitude, sighting.latitude]));
+  const home = estimate.home ? toKm([estimate.home.longitude, estimate.home.latitude]) : null;
+  if (home) extentPoints.push(home);
   let extent = 0.5;
   for (const [x, y] of extentPoints) extent = Math.max(extent, Math.abs(x), Math.abs(y));
   // Show the whole search circle when it is not much larger than the rings.
@@ -102,6 +112,11 @@ export function LivestockSchematic({ estimate, previousSightings = [] }: Schemat
         const [x, y] = project(toKm([sighting.longitude, sighting.latitude])).split(",");
         return <circle key={`${sighting.time}-${sighting.latitude}`} className="livestock-previous" cx={x} cy={y} r="5" />;
       })}
+      {home ? (
+        <g className="livestock-home" transform={`translate(${project(home).replace(",", " ")})`}>
+          <path d="M-7 3-7-3 0-8 7-3 7 3Z" />
+        </g>
+      ) : null}
       <circle className="livestock-origin" cx={SIZE / 2} cy={SIZE / 2} r="7" />
       <g className="livestock-schematic__north" transform={`translate(${SIZE - 22} 24)`}>
         <path d="M0 -14 6 4 0 0 -6 4Z" />
@@ -129,29 +144,79 @@ export function LivestockLegend({ estimate, hasPrevious }: { readonly estimate: 
       {estimate.rings.map((ring) => (
         <li key={ring.probability}>
           <i className={`livestock-swatch livestock-swatch--${Math.round(ring.probability * 100)}`} aria-hidden="true" />
-          {PERCENT(ring.probability)} магадлалтай бүс · {formatAreaKm2(ring.areaKm2)}
+          {zoneLabelMn(ring.probability)} · {formatAreaKm2(ring.areaKm2)}
         </li>
       ))}
       <li><i className="livestock-swatch livestock-swatch--origin" aria-hidden="true" />Сүүлд харсан газар</li>
       {hasPrevious ? <li><i className="livestock-swatch livestock-swatch--previous" aria-hidden="true" />Өмнө харсан газар</li> : null}
+      {estimate.home ? <li><i className="livestock-swatch livestock-swatch--home" aria-hidden="true" />Хотон</li> : null}
       <li><i className="livestock-swatch livestock-swatch--limit" aria-hidden="true" />Хайх дээд зай · {estimate.limit.radiusKm} км</li>
       <li>
         {estimate.prevailingWind ? (
           <>
             <WindArrow fromDegrees={estimate.prevailingWind.fromDegrees} size={22} />
-            Салхи {windFromLabelMn(estimate.prevailingWind.fromDegrees)} · дунджаар {estimate.prevailingWind.meanSpeedMps} м/с
+            Алга болсноос хойш салхи {windFromLabelMn(estimate.prevailingWind.fromDegrees)} · дунджаар {estimate.prevailingWind.meanSpeedMps} м/с
           </>
-        ) : "Салхины чиглэл тогтворгүй байсан"}
+        ) : "Алга болсноос хойш салхины чиг тогтворгүй байсан"}
       </li>
     </ul>
   );
 }
 
+const ROSE_SECTORS = ["хойд", "зүүн хойд", "зүүн", "зүүн өмнөд", "өмнөд", "баруун өмнөд", "баруун", "баруун хойд"] as const;
+
+/** Share of the week's wind (speed-weighted) blowing FROM each of 8 sectors. */
+export function windRose(hours: readonly WindHour[]): readonly number[] | null {
+  const sums = new Array<number>(8).fill(0);
+  let total = 0;
+  for (const hour of hours) {
+    if (!Number.isFinite(hour.windSpeedMps) || !Number.isFinite(hour.windDirectionDegrees) || hour.windSpeedMps <= 0) continue;
+    const sector = Math.round((((hour.windDirectionDegrees % 360) + 360) % 360) / 45) % 8;
+    sums[sector]! += hour.windSpeedMps;
+    total += hour.windSpeedMps;
+  }
+  return total > 0 ? sums.map((value) => value / total) : null;
+}
+
+/**
+ * The past week's wind at the sighting as an 8-petal rose: each petal points
+ * to where the wind came FROM, longer = more and stronger wind.
+ */
+export function WindRoseCard({ hours }: { readonly hours: readonly WindHour[] }) {
+  const rose = windRose(hours);
+  if (!rose || hours.length < 24) return null;
+  const top = rose.indexOf(Math.max(...rose));
+  const max = Math.max(...rose);
+  const days = Math.round(hours.length / 24);
+  const label = `Сүүлийн ${days} хоногт салхи ихэвчлэн ${ROSE_SECTORS[top]} зүгээс`;
+  return (
+    <figure className="wind-rose">
+      <svg viewBox="-60 -60 120 120" role="img" aria-label={`${label} салхилсан.`}>
+        <circle r="50" className="wind-rose__ring" />
+        <circle r="25" className="wind-rose__ring" />
+        {rose.map((share, index) => {
+          const length = 8 + (share / max) * 42;
+          const angle = index * 45;
+          return (
+            <path
+              key={ROSE_SECTORS[index]}
+              className={index === top ? "wind-rose__petal is-top" : "wind-rose__petal"}
+              transform={`rotate(${angle})`}
+              d={`M0 0 L${(-length * Math.tan(Math.PI / 16)).toFixed(1)} ${(-length).toFixed(1)} L${(length * Math.tan(Math.PI / 16)).toFixed(1)} ${(-length).toFixed(1)}Z`}
+            />
+          );
+        })}
+        <text y="-53" textAnchor="middle" className="wind-rose__north">Х</text>
+      </svg>
+      <figcaption><strong>{label}</strong> салхилсан. Мал салхи даган туугдах нь элбэг тул энэ зүгийн эсрэг талыг анхаарч хайна уу.</figcaption>
+    </figure>
+  );
+}
+
 /** What the herder should check that the model cannot know. */
 export const LIVESTOCK_ASSUMPTIONS_MN: readonly string[] = [
-  "Газрын бартаа, гол ус, хашаа, зам тооцоогүй: мал хотгор, нөмөр, усны зүг явах нь элбэг.",
-  "Малын зуршил (бэлчээр, худаг, буцаж ирдэг зам) загварт байхгүй.",
-  "Салхи нь ~10–25 км торын загварын утга; уулархаг газарт бодит салхи өөр байж болно.",
-  "Малын явах хурд ойролцоо тоо, Монголын нөхцөлд баталгаажаагүй.",
+  "Газрын бартаа, гол ус, хашаа, зам одоогоор тооцоогүй: мал хотгор, нөмөр, жалга, усны зүг явах нь элбэг.",
+  "Малын онцлог (хонь бөөнөөрөө туугдах, үхэр хотон руугаа буцах, тэмээ шуурганд хэвтэх) нь малчдын туршлага, гадаадын судалгаанд үндэслэсэн ойролцоо тоо; Монголд газар дээр нь баталгаажаагүй.",
+  "Салхи нь ~10 км торын загварын утга; уулархаг газарт бодит салхи өөр байж болно.",
   "Мөр, хөрш айлын мэдээ, нутгийн мэдлэг энэ тооцооноос үргэлж давуу.",
 ];

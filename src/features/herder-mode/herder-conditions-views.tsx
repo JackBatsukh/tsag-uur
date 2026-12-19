@@ -2,7 +2,10 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 
-import { SpriteIcon } from "@/components/sprite-icon";
+import { SpriteIcon, type SpriteIconName } from "@/components/sprite-icon";
+import { fetchAlerts } from "@/features/alerts/alert-client";
+import { ALERT_DEFINITIONS, formatAlertTime } from "@/features/alerts/alert-rules";
+import type { WeatherAlert } from "@/features/alerts/alert-rules";
 import { FireHotspotsPanel } from "@/features/fire/fire-hotspots-panel";
 import { labelForPoint, LocationPicker, useMyLocation } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
@@ -21,7 +24,7 @@ async function requestForecast(latitude: number, longitude: number): Promise<Her
 
 function FireView({ onBack }: { readonly onBack: () => void }) {
   return <>
-    <ScreenHeading title="Гал түймрийн мэдээлэл" description="Хиймэл дагуулын дулааны цэг, танаас хэр хол, хэзээ илэрсэн" onBack={onBack} />
+    <ScreenHeading title="Гал түймрийн мэдээлэл" description="Хиймэл дагуулаас илэрсэн гал, танаас хэр хол, хэзээ илэрсэн" onBack={onBack} />
     <Notice tone="danger" icon="fire"><strong>Гал харвал 101.</strong> NASA FIRMS-ийн цэг нь хиймэл дагуулын дулааны илрүүлэлт (~375 м); батлагдсан түймэр эсвэл түүний хил биш.</Notice>
     <section className="data-card">
       <div className="data-card__header"><div><DataBadge kind="satellite">Хиймэл дагуулын өгөгдөл</DataBadge><h2>NASA FIRMS · VIIRS (3 хиймэл дагуул)</h2></div><a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noreferrer">Эх сурвалж</a></div>
@@ -108,7 +111,65 @@ function RoadView({ onBack }: { readonly onBack: () => void }) {
   </>;
 }
 
-export function ConditionsViews({ view, onBack }: { readonly view: HerderView; readonly onBack: () => void }) {
+const HAZARD_DETAILS: readonly { view: HerderView; icon: SpriteIconName; title: string; description: string }[] = [
+  { view: "weather", icon: "weather", title: "Цаг агаар", description: "Одоо ба дараагийн 24 цаг" },
+  { view: "fire", icon: "fire", title: "Гал түймэр", description: "Хиймэл дагуулаас илэрсэн гал" },
+  { view: "road", icon: "road", title: "Замын нөхцөл", description: "Хоёр газрын хоорондох цаг агаар" },
+  { view: "notifications", icon: "bell", title: "Утсанд мэдэгдэл авах", description: "Аюулт үзэгдэл ойртоход сануулна" },
+];
+
+/**
+ * Herder mode's second main system: the next 24 h of dangerous weather for
+ * the herder's place (the same rules as push alerts), then the detail views.
+ */
+function HazardsView({ onBack, openView }: { readonly onBack: () => void; readonly openView: (view: HerderView) => void }) {
+  const [location, setLocation] = useMyLocation();
+  const key = location ? `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)}` : "";
+  const [result, setResult] = useState<{ readonly key: string; readonly alerts?: readonly WeatherAlert[]; readonly error?: string } | null>(null);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    if (!location) return;
+    const controller = new AbortController();
+    fetchAlerts(location, controller.signal)
+      .then((alerts) => setResult({ key, alerts: alerts.filter((alert) => ALERT_DEFINITIONS[alert.type].group !== "farmer") }))
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) setResult({ key, error: reason instanceof Error ? reason.message : "Мэдээлэл татаж чадсангүй." });
+      });
+    return () => controller.abort();
+    // `key` is the location's value; the object may be rebuilt every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, reload]);
+  const current = result?.key === key ? result : null;
+  const loading = Boolean(location) && !current;
+  return <>
+    <ScreenHeading title="Цаг агаарын аюулт үзэгдэл" description="Таны нутагт ойрын 24 цагт аюултай цаг агаар байгаа эсэх" onBack={onBack} />
+    <section className="form-card"><LocationPicker label="Нутаг, байршил" value={location} onChange={setLocation} rememberAsMine /></section>
+    {loading ? <p className="loading-row" role="status">Шалгаж байна…</p> : null}
+    {current?.error ? <div className="action-status" role="alert">{current.error} <button type="button" className="link-button" onClick={() => { setResult(null); setReload((value) => value + 1); }}>Дахин оролдох</button></div> : null}
+    {!location ? <section className="empty-state"><SpriteIcon name="weather" /><h2>Байршлаа сонгоно уу</h2><p>«Миний байршил» дарах эсвэл сум, аймгийн нэрээр хайна уу.</p></section> : null}
+    {current?.alerts ? (current.alerts.length
+      ? <ul className="hazard-list" aria-label="Ойрын 24 цагийн аюулт үзэгдэл">
+        {current.alerts.map((alert) => <li key={`${alert.type}-${alert.startTime}`} className="hazard-item">
+          <strong>{alert.titleMn}</strong>
+          <span>{alert.detailMn}</span>
+          <small>{formatAlertTime(alert.startTime)} – {formatAlertTime(alert.endTime)} (УБ цагаар)</small>
+        </li>)}
+      </ul>
+      : <section className="hazard-clear" role="status"><SpriteIcon name="check" /><div><strong>Ойрын 24 цагт аюултай үзэгдэл илрээгүй</strong><p>Цасан шуурга, хахир хүйтэн, огцом хүйтрэлт, хүчтэй салхи, шороон шуурга, зам мөстөлтийг шалгасан.</p></div></section>)
+      : null}
+    {current?.alerts ? <p className="muted-note">Урьдчилсан мэдээний загварын тооцоо, албан ёсны сэрэмжлүүлэг биш. Цаг уурын албаны мэдээг давхар сонсоно уу.</p> : null}
+    <div className="other-list hazard-details">
+      {HAZARD_DETAILS.map((item) => <button className="report-row" type="button" key={item.view} onClick={() => openView(item.view)}>
+        <SpriteIcon name={item.icon} />
+        <span><strong>{item.title}</strong><small>{item.description}</small></span>
+        <SpriteIcon className="report-row__arrow" name="arrow" />
+      </button>)}
+    </div>
+  </>;
+}
+
+export function ConditionsViews({ view, onBack, openView }: { readonly view: HerderView; readonly onBack: () => void; readonly openView: (view: HerderView) => void }) {
+  if (view === "hazards") return <HazardsView onBack={onBack} openView={openView} />;
   if (view === "fire") return <FireView onBack={onBack} />;
   if (view === "weather") return <WeatherView onBack={onBack} />;
   if (view === "road") return <RoadView onBack={onBack} />;

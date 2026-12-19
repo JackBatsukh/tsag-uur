@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 
 import { SpriteIcon } from "@/components/sprite-icon";
 import { LocationPicker } from "@/features/location/location-picker";
+import { useSavedLocation } from "@/features/location/saved-location";
 import type { PickedLocation } from "@/features/location/location-picker";
 
 import { estimateLivestockArea } from "./livestock-estimate";
@@ -15,6 +16,7 @@ import {
   LIVESTOCK_ASSUMPTIONS_MN,
   LivestockLegend,
   LivestockSchematic,
+  WindRoseCard,
   estimateHeadline,
 } from "./livestock-schematic";
 import { LIVESTOCK_SPECIES, MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
@@ -86,6 +88,10 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const origin = lastSeenPoint(draft);
   const currentKey = weatherKey(draft);
   const observedBearing = draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null;
+  // The herder's saved place is their camp, which homing species walk back to.
+  const savedLocation = useSavedLocation();
+  const homeLatitude = savedLocation?.latitude ?? null;
+  const homeLongitude = savedLocation?.longitude ?? null;
   // Analytic and instant: species, heading and radius re-run it locally.
   // `currentKey` pins the sighting point and time the weather belongs to.
   const estimate = useMemo(() => {
@@ -97,15 +103,16 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       speciesLabel: draft.species,
       radiusKm: radius,
       observedBearingDegrees: observedBearing,
+      home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
     });
-  }, [currentKey, draft.species, observedBearing, radius, weather]);
+  }, [currentKey, draft.species, observedBearing, radius, weather, homeLatitude, homeLongitude]);
   const overlay = useMemo(
     () => (estimate && currentKey ? livestockOverlay(estimate, previousSightings, currentKey) : null),
     [estimate, currentKey, previousSightings],
   );
 
   const save = (next: MissingLivestockDraft) => {
-    if (!saveLivestockDraft(next)) setStatus("Нооргийг энэ төхөөрөмжид хадгалж чадсангүй.");
+    if (!saveLivestockDraft(next)) setStatus("Тэмдэглэлийг энэ утсанд хадгалж чадсангүй.");
     setPreview(false);
   };
   const update = <Key extends keyof MissingLivestockDraft>(key: Key, value: MissingLivestockDraft[Key]) => save({ ...draft, [key]: value });
@@ -181,7 +188,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <div className="wide"><LocationPicker label={previousSightings.length ? "Шинээр харсан газар" : "Сүүлд харсан газар"} value={lastSeen} onChange={changeLastSeen} hint="Үндсэн газрын зураг дээр дарж ч засаж болно." /></div>
         <label className="wide"><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
-        <label className="range-field wide"><span>Хайх дээд зай: <strong>{radius} км</strong></span><input type="range" min={MIN_RADIUS_KM} max={MAX_RADIUS_KM} step="1" value={radius} onChange={(event) => update("maxSearchKm", event.target.value)} aria-valuetext={`${radius} километр`} /><small>{species.labelMn}-нд санал болгох: {species.defaultRadiusKm} км{draft.maxSearchKm ? <> · <button type="button" className="text-button" onClick={() => update("maxSearchKm", "")}>Буцаах</button></> : null}</small></label>
+        <label className="range-field wide"><span>Хайх дээд зай: <strong>{radius} км</strong></span><input type="range" min={MIN_RADIUS_KM} max={MAX_RADIUS_KM} step="1" value={radius} onChange={(event) => update("maxSearchKm", event.target.value)} aria-valuetext={`${radius} километр`} /><small>{species.labelMn}: санал болгох зай {species.defaultRadiusKm} км{draft.maxSearchKm ? <> · <button type="button" className="text-button" onClick={() => update("maxSearchKm", "")}>Буцаах</button></> : null}</small></label>
         <label className="wide"><span>Зүс, им, онцлог</span><textarea rows={2} value={draft.directionNote} onChange={(event) => update("directionNote", event.target.value)} placeholder="Улаан будагтай, хар толгойтой..." /></label>
       </div>
       <div className="button-row">
@@ -195,7 +202,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
     {estimate ? <section className="analysis-card probability-card" aria-labelledby="probability-title">
       <div className="probability-card__head">
         <DataBadge kind="forecast">Тооцоолсон таамаглал</DataBadge>
-        <h2 id="probability-title">Хамгийн магадлалтай: <strong>{estimateHeadline(estimate)}</strong></h2>
+        <h2 id="probability-title">Хамгийн их байж болох газар: <strong>{estimateHeadline(estimate)}</strong></h2>
       </div>
       <div className="livestock-visual-toggle" role="group" aria-label="Харах хэлбэр">
         <button type="button" aria-pressed={visual === "map"} onClick={() => setVisual("map")}>Газрын зураг</button>
@@ -220,25 +227,30 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <div><dt>Салхинд туугдсан</dt><dd>{estimate.driftHours ? `${estimate.driftHours} цаг · ~${estimate.windDriftKm} км` : "Үгүй"}</dd></div>
         <div><dt>Хамгийн хүчтэй салхи</dt><dd>{estimate.strongestWindMps} м/с</dd></div>
         <div><dt>Цас</dt><dd>{estimate.snowfallCm} см</dd></div>
+        {estimate.homingKm > 0 ? <div><dt>Хотон руу буцсан</dt><dd>~{estimate.homingKm} км</dd></div> : null}
+        {estimate.stormHaltHours > 0 ? <div><dt>Шуурга хүлээсэн</dt><dd>{estimate.stormHaltHours} цаг</dd></div> : null}
       </dl>
+      <p className="livestock-behaviour">{species.behaviourMn}</p>
+      {species.homingKmh > 0 && !estimate.home ? <p className="probability-card__note">«Миний байршил»-д хотонгоо хадгалбал {species.labelMn} хотон руугаа буцах замыг тооцно.</p> : null}
+      {weather?.windWeek?.length ? <WindRoseCard hours={weather.windWeek} /> : null}
       {estimate.limitedByRadius ? <p className="probability-card__note">Тооцоолсон бүс таны {estimate.limit.radiusKm} км хязгаараас давсан тул хязгаараар таслав. Мал үүнээс цааш явсан байж болно.</p> : null}
       <details className="probability-card__details">
         <summary>Яаж тооцсон, юуг шалгах вэ</summary>
-        <p>Сүүлд харсан цагаас хойших цаг бүрийн салхи, цасыг (Open-Meteo загвар) ашиглан {species.labelMn} салхи {species.driftStartWindMps} м/с-ээс хүчтэй үед салхины уруу туугдана гэж тооцсон. Тархалт нь хугацааны квадрат язгуураар өснө. Санамсаргүй тоо ашиглаагүй: ижил өгөгдөл үргэлж ижил хариу өгнө.</p>
+        <p>Алга болсноос хойших цаг бүрийн салхи, цасыг (7 хоног хүртэл) ашиглан {species.labelMn} салхи {species.driftStartWindMps} м/с-ээс хүчтэй үед салхи даган туугдана гэж тооцсон. Салхины чиг, явсан зайг бага зэрэг өөрчилсөн олон хувилбарыг давхцуулсан тул бүс сүүлд харсан газраас нарийн эхэлж, салхины уруу өргөсдөг. Санамсаргүй тоо ашиглаагүй: ижил мэдээлэл үргэлж ижил хариу өгнө.</p>
         <p className="advice-unknowns-title">Өөрөө шалгах зүйлс:</p>
         <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
       </details>
     </section> : null}
 
     {preview ? <section className="preview-card">
-      <DataBadge kind="local">Илгээгээгүй ноорог</DataBadge>
+      <DataBadge kind="local">Илгээгээгүй тэмдэглэл</DataBadge>
       <h2>Мессеж</h2>
       <pre>{message}</pre>
       <div className="share-actions">
         <button type="button" onClick={copyMessage}><SpriteIcon name="copy" />Хуулах</button>
-        <a href={manualSmsHref(message)} onClick={() => setStatus("SMS апп нээгдлээ. Илгээх үйлдлийг та өөрөө хийнэ.")}><SpriteIcon name="message" />SMS нээх</a>
+        <a href={manualSmsHref(message)} onClick={() => setStatus("Мессеж бичих цонх нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />Мессеж бичих</a>
       </div>
-      <p className="contact-note"><SpriteIcon name="person" /><span>{trustedCount ? `${trustedCount} итгэлтэй хүнд илгээхэд бэлэн. Яг байршлыг нийтэд бүү нийтэл.` : "«Миний хэсэг»-т итгэлтэй хүний дугаар нэмнэ үү."}</span></p>
+      <p className="contact-note"><SpriteIcon name="person" /><span>{trustedCount ? `${trustedCount} итгэлтэй хүнд илгээхэд бэлэн. Яг байршлыг нийтэд бүү нийтэл.` : "«Миний мэдээлэл»-д итгэлтэй хүний дугаар нэмнэ үү."}</span></p>
     </section> : null}
   </>;
 }
@@ -249,15 +261,15 @@ function PersonView({ onBack }: { readonly onBack: () => void }) {
   const [saved, setSaved] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setDraft(restore(PERSON_KEY, EMPTY_PERSON)), 0); return () => window.clearTimeout(timer); }, []);
   const update = <Key extends keyof MissingPersonDraft>(key: Key, value: MissingPersonDraft[Key]) => { setDraft({ ...draft, [key]: value }); setSaved(false); };
-  const save = (event: FormEvent) => { event.preventDefault(); const nextErrors = validateMissingPersonDraft(draft); setErrors(nextErrors); if (nextErrors.length) return; try { window.localStorage.setItem(PERSON_KEY, JSON.stringify(draft)); setSaved(true); } catch { setErrors(["Нооргийг энэ төхөөрөмжид хадгалж чадсангүй."]); setSaved(false); } };
+  const save = (event: FormEvent) => { event.preventDefault(); const nextErrors = validateMissingPersonDraft(draft); setErrors(nextErrors); if (nextErrors.length) return; try { window.localStorage.setItem(PERSON_KEY, JSON.stringify(draft)); setSaved(true); } catch { setErrors(["Тэмдэглэлийг энэ утсанд хадгалж чадсангүй."]); setSaved(false); } };
   return <>
-    <ScreenHeading title="Сураггүй болсон хүн хайх" description="Нийтэд нээлттэй сан биш — зохион байгуулагчийн дотоод төлөвлөгөө" onBack={onBack} />
+    <ScreenHeading title="Сураггүй болсон хүн хайх" description="Нийтэд нээлттэй биш — хайлт зохион байгуулагчийн төлөвлөгөө" onBack={onBack} />
     <Notice tone="warning" icon="shield"><strong>Эмзэг мэдээлэл:</strong> зөвшөөрөлгүй нэр, зураг, яг байршлыг нийтэд бүү тавь. Хүүхдийн мэдээллийг эрх бүхий байгууллагатай хуваалцана.</Notice>
     <section className="official-actions"><a href="tel:102"><strong>102</strong><span>Цагдаад мэдэгдэх</span></a><a href="tel:105"><strong>105</strong><span>Онцгой байдлаас тусламж авах</span></a></section>
-    <form className="form-card" onSubmit={save}><div className="section-title"><span>1</span><div><h2>Хайлтын дотоод ноорог</h2><p>Сервер рүү илгээхгүй, нийтэд харуулахгүй.</p></div></div><div className="form-grid">
+    <form className="form-card" onSubmit={save}><div className="section-title"><span>1</span><div><h2>Хайлтын дотоод тэмдэглэл</h2><p>Сервер рүү илгээхгүй, нийтэд харуулахгүй.</p></div></div><div className="form-grid">
       <label className="wide"><span>Нэр эсвэл таних тайлбар</span><input value={draft.identifyingDescription} onChange={(event) => update("identifyingDescription", event.target.value)} placeholder="Зөвшөөрөгдсөн хэмжээнд" /></label><label><span>Сүүлд байсан газар</span><input value={draft.lastKnownPlace} onChange={(event) => update("lastKnownPlace", event.target.value)} /></label><label><span>Сүүлд харсан цаг</span><input type="datetime-local" value={draft.lastSeenTime} onChange={(event) => update("lastSeenTime", event.target.value)} /></label><label><span>Тухайн үеийн цаг агаар</span><input value={draft.weatherNote} onChange={(event) => update("weatherNote", event.target.value)} placeholder="Мэдэж байвал" /></label><label><span>Зохицуулагчийн холбоо</span><input value={draft.coordinatorContact} onChange={(event) => update("coordinatorContact", event.target.value)} /></label><label className="check-field"><input type="checkbox" checked={draft.vulnerablePerson} onChange={(event) => update("vulnerablePerson", event.target.checked)} /><span>Хүүхэд эсвэл эмзэг хүн</span></label><label className="check-field wide"><input type="checkbox" checked={draft.authorizationConfirmed} onChange={(event) => update("authorizationConfirmed", event.target.checked)} /><span>Би энэ мэдээллийг дотоод төлөвлөгөөнд ашиглах зохих эрх / зөвшөөрөлтэй.</span></label>
-    </div>{errors.length ? <ul className="form-errors" role="alert">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}<button className="primary-button" type="submit">Энэ төхөөрөмжид ноорог хадгалах</button></form>
-    {saved ? <div className="success-card" role="status"><SpriteIcon name="shield" /><div><strong>Дотоод ноорог хадгалагдлаа</strong><p>Нийтлээгүй, хэн нэгэнд илгээгээгүй.</p></div></div> : null}
+    </div>{errors.length ? <ul className="form-errors" role="alert">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}<button className="primary-button" type="submit">Энэ утсанд тэмдэглэл хадгалах</button></form>
+    {saved ? <div className="success-card" role="status"><SpriteIcon name="shield" /><div><strong>Тэмдэглэл хадгалагдлаа</strong><p>Нийтлээгүй, хэн нэгэнд илгээгээгүй.</p></div></div> : null}
     <section className="planner-card"><h2>Хайлтын бүс төлөвлөх зарчим</h2><ol><li>Сүүлд баталгаатай байсан цэгийг тэмдэглэ.</li><li>Хайсан бүсээ зохион байгуулагч өөрөө тэмдэглэ.</li><li>Баталгаатай ба баталгаагүй ажиглалтыг тусад нь хөтөл.</li><li>Салхинаас хүний одоогийн байршлыг бүү таа.</li></ol><p className="muted-note">Мэдээллийг хянах, хандах эрхийн систем байхгүй тул олон нийтэд нийтлэх боломжийг зориудаар хаасан.</p></section>
   </>;
 }

@@ -20,7 +20,7 @@ test("emergency preview is pure text and never claims automatic dispatch", () =>
     latitude: "47.9184",
     longitude: "106.9177",
   });
-  assert.match(message, /SOS/);
+  assert.match(message, /ЯАРАЛТАЙ ТУСЛАМЖ ХЭРЭГТЭЙ/);
   assert.match(message, /47\.91840, 106\.91770/);
   assert.doesNotMatch(message, /Ойролцоо/);
   assert.match(

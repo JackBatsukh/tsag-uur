@@ -37,13 +37,13 @@ export function SosView({ contacts, onBack }: { readonly contacts: string; reado
     catch { setStatus("Автоматаар хуулж чадсангүй. Текстийг гараар хуулна уу."); }
   };
   const share = async () => {
-    if (!navigator.share) { setStatus("Хуваалцах цонх дэмжигдээгүй. SMS эсвэл хуулахыг ашиглана уу."); return; }
-    try { await navigator.share({ title: "SOS тусламж", text: message }); setStatus("Хуваалцах цонх хаагдсан. Хүргэлтийг Tsag-uur батлах боломжгүй."); }
+    if (!navigator.share) { setStatus("Хуваалцах цонх дэмжигдээгүй. «Мессеж бичих» эсвэл «Хуулах»-ыг ашиглана уу."); return; }
+    try { await navigator.share({ title: "Яаралтай тусламж", text: message }); setStatus("Хуваалцах цонх хаагдсан. Хүргэлтийг Tsag-uur батлах боломжгүй."); }
     catch { setStatus("Хуваалцах үйлдэл цуцлагдсан эсвэл дуусаагүй."); }
   };
 
   return <>
-    <ScreenHeading title="SOS тусламж" description="Дуудлага хийх эсвэл итгэлтэй хүндээ мессеж бэлтгэх" onBack={onBack} />
+    <ScreenHeading title="Яаралтай тусламж" description="Дуудлага хийх эсвэл итгэлтэй хүндээ мессеж бэлтгэх" onBack={onBack} />
     <section className="emergency-numbers" aria-label="Албан ёсны яаралтай тусламжийн дугаар">{NUMBERS.map((item) => <a href={`tel:${item.number}`} key={item.number}><strong>{item.number}</strong><span>{item.label}</span><small>Залгах</small></a>)}</section>
     <Notice tone="danger" icon="sos"><strong>Автоматаар дуудлага хийхгүй.</strong> Дугаар дээр дарахад утасны цонх нээгдэнэ; эцсийн залгах үйлдлийг та хийнэ.</Notice>
     <section className="form-card"><div className="section-title"><span>1</span><div><h2>Тусламжийн мэдээлэл</h2><p>Хамгийн чухал зүйлээ товч бичнэ үү.</p></div></div><div className="form-grid">
@@ -51,9 +51,9 @@ export function SosView({ contacts, onBack }: { readonly contacts: string; reado
       <label><span>Таны нэр эсвэл таних нэр</span><input value={draft.contactName} onChange={(event) => { setDraft({ ...draft, contactName: event.target.value }); setPreview(false); }} placeholder="Бат — Хар-Ус баг" /></label>
       <label className="wide"><span>Юу болсон бэ?</span><textarea value={draft.description} onChange={(event) => { setDraft({ ...draft, description: event.target.value }); setPreview(false); }} placeholder="Нөхцөл, хэдэн хүн, ямар тусламж хэрэгтэйг бичнэ үү." /></label>
       <div className="wide"><LocationPicker label="Таны байршил" value={location} onChange={changeLocation} hint="Байршилгүй ч мессеж бэлдэж болно. Ойрын уул, ус, багийн нэрээ тайлбарт бичээрэй." /></div>
-    </div><div className="contact-note"><SpriteIcon name="person" /><span>Итгэлтэй хүмүүс: {contacts.trim() || "Миний хэсэгт дугаар оруулаагүй"}</span></div><button className="primary-button" type="button" onClick={() => setPreview(true)}>2. Мессежээ урьдчилан харах</button></section>
-    {preview ? <section className="preview-card" aria-live="polite"><div className="section-title"><span>2</span><div><h2>Та өөрөө баталж хуваалцана</h2><p>Tsag-uur хүргэлтийг баталгаажуулахгүй.</p></div></div><pre>{message}</pre><div className="share-actions"><button type="button" onClick={copy}><SpriteIcon name="copy" />Хуулах</button><button type="button" onClick={share}><SpriteIcon name="share" />Хуваалцах</button><a href={manualSmsHref(message)} onClick={() => setStatus("SMS апп нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />SMS нээх</a></div></section> : null}
+    </div><div className="contact-note"><SpriteIcon name="person" /><span>Итгэлтэй хүмүүс: {contacts.trim() || "«Миний мэдээлэл»-д дугаар оруулаагүй"}</span></div><button className="primary-button" type="button" onClick={() => setPreview(true)}>2. Мессежээ урьдчилан харах</button></section>
+    {preview ? <section className="preview-card" aria-live="polite"><div className="section-title"><span>2</span><div><h2>Та өөрөө баталж хуваалцана</h2><p>Tsag-uur хүргэлтийг баталгаажуулахгүй.</p></div></div><pre>{message}</pre><div className="share-actions"><button type="button" onClick={copy}><SpriteIcon name="copy" />Хуулах</button><button type="button" onClick={share}><SpriteIcon name="share" />Хуваалцах</button><a href={manualSmsHref(message)} onClick={() => setStatus("Мессеж бичих цонх нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />Мессеж бичих</a></div></section> : null}
     {status ? <p className="action-status" role="status">{status}</p> : null}
-    <details className="offline-help"><summary>Офлайн үед хийх зүйл</summary><ol><li>105 эсвэл нөхцөлдөө тохирох дугаар руу залгах.</li><li>Координат, ойрын уул ус, багийн нэрээ хэлэх.</li><li>Дулаан, хоргодох байр, ус, цэнэгээ хамгаалах.</li><li>Мессеж хүрсэн эсэхийг утас/SMS апп дээрээ шалгах.</li></ol></details>
+    <details className="offline-help"><summary>Сүлжээгүй үед хийх зүйл</summary><ol><li>105 эсвэл нөхцөлдөө тохирох дугаар руу залгах.</li><li>Координат, ойрын уул ус, багийн нэрээ хэлэх.</li><li>Дулаан, хоргодох байр, ус, цэнэгээ хамгаалах.</li><li>Мессеж хүрсэн эсэхийг утасныхаа мессеж хэсгээс шалгах.</li></ol></details>
   </>;
 }

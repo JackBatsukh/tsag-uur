@@ -24,7 +24,7 @@ function parseCoordinate(value: string, minimum: number, maximum: number): numbe
 
 export function buildEmergencyMessage(draft: EmergencyDraft): string {
   const lines = [
-    "SOS — ТУСЛАМЖ ХЭРЭГТЭЙ",
+    "ЯАРАЛТАЙ ТУСЛАМЖ ХЭРЭГТЭЙ",
     `Төрөл: ${CATEGORY_LABELS[draft.category]}`,
   ];
   if (draft.description.trim()) lines.push(`Тайлбар: ${draft.description.trim()}`);

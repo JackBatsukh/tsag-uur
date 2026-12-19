@@ -99,7 +99,9 @@ export async function livestockSearch(request: Request, env: Env): Promise<Respo
     });
     if (!response.ok) throw new Error(`Open-Meteo ${response.status}`);
     const source = await response.json() as OpenMeteoHistoryResponse;
-    const hours = hourlyWeather(source).filter((hour) => {
+    const parsed = hourlyWeather(source);
+    const allHours = parsed.filter((hour) => Date.parse(hour.time) <= nowMs);
+    const hours = parsed.filter((hour) => {
       const time = Date.parse(hour.time);
       return time >= lastSeenMs && time <= nowMs + 60 * 60 * 1000;
     });
@@ -113,6 +115,13 @@ export async function livestockSearch(request: Request, env: Env): Promise<Respo
       timezone: source.timezone,
       location: Object.freeze({ latitude, longitude }),
       hourly: hours,
+      // The whole past week, before the sighting too: the wind the herder can
+      // compare with what they know of the area.
+      windWeek: allHours.map((hour) => Object.freeze({
+        time: hour.time,
+        windSpeedMps: hour.windSpeedMps,
+        windDirectionDegrees: hour.windDirectionDegrees,
+      })),
       analysis,
       source: Object.freeze({
         name: "Open-Meteo",

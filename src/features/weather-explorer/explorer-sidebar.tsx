@@ -69,7 +69,7 @@ export function ExplorerSidebar({
         <label className="switch-row">
           <span className="switch-row__icon" aria-hidden="true"><LiteIcon /></span>
           <span>
-            <strong>Хөнгөн горим</strong>
+            <strong>Хэмнэлттэй горим</strong>
             <small>Газрын зураггүй, бага дата</small>
           </span>
           <input

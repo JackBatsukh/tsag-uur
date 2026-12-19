@@ -94,11 +94,20 @@ export interface LivestockWeatherAnalysis {
   readonly notesMn: readonly string[];
 }
 
+export interface WindHour {
+  readonly time: string;
+  readonly windSpeedMps: number;
+  /** Where the wind blows FROM, degrees. */
+  readonly windDirectionDegrees: number;
+}
+
 export interface LivestockSearchPayload {
   readonly fetchedAt: string;
   readonly timezone: string;
   readonly location: HerderCoordinates;
   readonly hourly: readonly HerderHourlyWeather[];
+  /** Hourly wind of the past 7 days at the sighting (added later; may be absent). */
+  readonly windWeek?: readonly WindHour[];
   readonly analysis: LivestockWeatherAnalysis;
   readonly source: {
     readonly name: string;
@@ -111,6 +120,7 @@ export interface LivestockSearchPayload {
 export type HerderView =
   | "home"
   | "livestock"
+  | "hazards"
   | "sos"
   | "person"
   | "fire"

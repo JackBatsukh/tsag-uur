@@ -15,7 +15,7 @@ const SOURCES: readonly { readonly name: string; readonly url: string; readonly 
   { name: "Open-Meteo Forecast API", url: "https://open-meteo.com/en/docs", use: "Цэгийн урьдчилсан төлөв (Best Match загвар), тариалангийн 7 хоног" },
   { name: "Open-Meteo GFS", url: "https://open-meteo.com/en/docs/gfs-api", use: "Газрын зургийн давхаргууд ба цагийн шугам" },
   { name: "Open-Meteo Air Quality", url: "https://open-meteo.com/en/docs/air-quality-api", use: "Шороон шуурга, тоосны анхааруулга" },
-  { name: "NASA FIRMS", url: "https://firms.modaps.eosdis.nasa.gov/", use: "Хиймэл дагуулын дулааны цэг (гал түймэр)" },
+  { name: "NASA FIRMS", url: "https://firms.modaps.eosdis.nasa.gov/", use: "Хиймэл дагуулаас илэрсэн гал" },
   { name: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright", use: "Суурь газрын зураг, газрын нэр" },
 ];
 

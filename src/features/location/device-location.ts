@@ -8,7 +8,7 @@ export interface DevicePosition extends Coordinates {
 export type DeviceLocationError = "unsupported" | "insecure" | "denied" | "unavailable" | "timeout";
 
 export const DEVICE_LOCATION_ERROR_MN: Record<DeviceLocationError, string> = {
-  unsupported: "Энэ утас эсвэл browser байршил тодорхойлохыг дэмжихгүй. Газрын нэрээр хайна уу.",
+  unsupported: "Энэ утас эсвэл хөтөч байршил тодорхойлохыг дэмжихгүй. Газрын нэрээр хайна уу.",
   insecure: "Байршил зөвхөн аюулгүй (https) холболтоор ажиллана. Газрын нэрээр хайна уу.",
   denied: "Байршлын зөвшөөрөл өгөөгүй байна. Утасны тохиргооноос зөвшөөрөх эсвэл газрын нэрээр хайна уу.",
   unavailable: "Байршил тодорхойлж чадсангүй. Гадаа, тэнгэр харагдах газар дахин оролдох эсвэл газрын нэрээр хайна уу.",

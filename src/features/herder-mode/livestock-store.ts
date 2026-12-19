@@ -6,7 +6,7 @@ import { LIVESTOCK_CHANGE_EVENT, subscribeLivestock } from "./livestock-map-flag
 import type { LivestockWeatherHour } from "./livestock-estimate";
 import { MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
 import { sightingTimeProblem } from "./safety";
-import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft } from "./types";
+import type { LivestockSearchPayload, LivestockSighting, MissingLivestockDraft, WindHour } from "./types";
 
 /**
  * The missing-livestock draft and the weather fetched for it, shared by the
@@ -35,6 +35,8 @@ export interface LivestockWeatherSnapshot {
   readonly key: string;
   readonly fetchedAt: string;
   readonly hours: readonly LivestockWeatherHour[];
+  /** Hourly wind of the past 7 days; missing in snapshots stored before. */
+  readonly windWeek?: readonly WindHour[];
 }
 
 const cache = new Map<string, { raw: string | null; value: unknown }>();
@@ -181,6 +183,11 @@ export async function fetchLivestockWeather(draft: MissingLivestockDraft): Promi
       windDirectionDegrees: hour.windDirectionDegrees,
       windGustMps: hour.windGustMps,
       snowfallCm: hour.snowfallCm,
+    })),
+    windWeek: (body.windWeek ?? []).map((hour) => ({
+      time: hour.time,
+      windSpeedMps: hour.windSpeedMps,
+      windDirectionDegrees: hour.windDirectionDegrees,
     })),
   };
   if (!writeJson(WEATHER_KEY, snapshot)) throw new Error("Тооцоог энэ төхөөрөмжид хадгалж чадсангүй.");

@@ -436,7 +436,7 @@ export function WeatherExplorer() {
               <i className={`layer-dot layer-dot--${activeLayer}`} aria-hidden="true" />
               {activeLayerDefinition.labelMn}
               <span className="map-chip__source">
-                {liteMode ? "· Хөнгөн" : { live: "· GFS", stale: "· Хуучирсан", loading: "· …", error: "· Мэдээгүй" }[dataStatus]}
+                {liteMode ? "· Хэмнэлттэй" : { live: "· GFS", stale: "· Хуучирсан", loading: "· …", error: "· Мэдээгүй" }[dataStatus]}
               </span>
             </span>
             {!liteMode && provider ? (

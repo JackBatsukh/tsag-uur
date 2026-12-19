@@ -19,7 +19,7 @@ export default function OfflinePage() {
           хадгалагдсан бол «Буцах» товчоор харж болно. Хадгалсан мэдээ хуучирсан
           байж болох тул огноо, хүчинтэй цагийг нь заавал шалгаарай.
         </p>
-        <p>SOS дуудлага (105, 103, 102, 101) сүлжээгүй үед ч утсаар шууд ажиллана.</p>
+        <p>Яаралтай дуудлага (105, 103, 102, 101) сүлжээгүй үед ч утсаар шууд ажиллана.</p>
         <div className="state-page__actions">
           <Link className="btn btn--primary" href="/">Дахин оролдох</Link>
           <Link className="btn btn--secondary" href="/herder">Малчин горим</Link>

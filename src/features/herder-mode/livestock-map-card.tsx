@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { labelForPoint } from "@/features/location/location-picker";
+import { useSavedLocation } from "@/features/location/saved-location";
 import type { MapAreaOverlay } from "@/features/map";
 
 import { estimateLivestockArea } from "./livestock-estimate";
@@ -58,6 +59,10 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
   const radius = radiusKm(draft);
   const previous = useMemo(() => draft.previousSightings ?? [], [draft.previousSightings]);
   const observedBearing = draft.observedDirectionDegrees ? Number(draft.observedDirectionDegrees) : null;
+  // The herder's saved place is their camp, which homing species walk back to.
+  const savedLocation = useSavedLocation();
+  const homeLatitude = savedLocation?.latitude ?? null;
+  const homeLongitude = savedLocation?.longitude ?? null;
   const estimate = useMemo(() => {
     if (!weather || weather.key !== key) return null;
     const [latitude, longitude] = weather.key.split(",").map(Number);
@@ -67,8 +72,9 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
       speciesLabel: draft.species,
       radiusKm: radius,
       observedBearingDegrees: observedBearing,
+      home: homeLatitude !== null && homeLongitude !== null ? { latitude: homeLatitude, longitude: homeLongitude } : null,
     });
-  }, [draft.species, key, observedBearing, radius, weather]);
+  }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude]);
   const overlay = useMemo(
     () => (estimate && key ? livestockOverlay(estimate, previous, key) : null),
     [estimate, key, previous],
@@ -135,7 +141,7 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
 
       {!estimate ? (
         <p className="livestock-map-card__text">
-          Тооцоо алга эсвэл ноорог өөрчлөгдсөн. <Link href="/herder#livestock" prefetch={false}>Малчин хэсэгт тооцоолох</Link>
+          Тооцоо алга эсвэл мэдээлэл өөрчлөгдсөн. <Link href="/herder#livestock" prefetch={false}>Малчин хэсэгт тооцоолох</Link>
         </p>
       ) : null}
 

@@ -33,7 +33,7 @@ export function LiteMap({ sample, activeLayer, metadata, onEnableFullMap }: Lite
       <div className="lite-map__card">
         <span className="lite-map__icon" aria-hidden="true"><LiteIcon /></span>
         <div>
-          <h2 id="lite-map-title">Хөнгөн горим</h2>
+          <h2 id="lite-map-title">Хэмнэлттэй горим</h2>
           <p>Газрын зураг ачаалаагүй тул дата бага зарцуулна. Мэдээ бүрэн ажиллана.</p>
         </div>
         <button type="button" className="btn btn--primary" onClick={onEnableFullMap}>

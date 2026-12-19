@@ -247,6 +247,118 @@
   font-size: var(--text-sm);
 }
 
+/* Herder home: two main systems, the emergency call, then the rest. */
+.quick-actions--systems {
+  grid-template-columns: 1fr 1fr;
+}
+
+.action-card--system {
+  min-height: 9rem;
+}
+
+.action-card--system strong {
+  font-size: var(--text-lg);
+}
+
+.emergency-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.emergency-bar__call {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-lg);
+  background: #b42f35;
+  color: #fff;
+  text-decoration: none;
+}
+
+.emergency-bar__call svg {
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.emergency-bar__call strong,
+.emergency-bar__call small {
+  display: block;
+}
+
+.emergency-bar__call small {
+  opacity: 0.92;
+  font-size: var(--text-sm);
+}
+
+.emergency-bar__more {
+  min-height: 3.5rem;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.other-title {
+  margin: var(--s-6) 0 var(--s-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.other-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--s-3);
+}
+
+.hazard-list {
+  display: grid;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hazard-item {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--danger-line);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  color: var(--ink);
+}
+
+.hazard-item span { color: var(--ink-2); font-size: var(--text-sm); line-height: 1.45; }
+.hazard-item small { color: var(--ink-3); font-size: var(--text-sm); }
+
+.hazard-clear {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.hazard-clear > svg { flex: 0 0 auto; color: var(--accent); }
+.hazard-clear p { margin: var(--s-1) 0 0; color: var(--ink-2); font-size: var(--text-sm); }
+.hazard-details { margin-top: var(--s-3); }
+.hazard-clear + .muted-note,
+.hazard-list + .muted-note { margin-top: var(--s-2); }
+
 .trust-line {
   display: flex;
   align-items: center;
@@ -788,6 +900,17 @@
   line-height: 1.5;
 }
 
+.livestock-behaviour {
+  margin: var(--s-3) 0;
+  padding: var(--s-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm, 0.25rem);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .probability-card__visual {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1310,6 +1433,31 @@
 
   .weather-now > div > strong {
     font-size: 3.75rem;
+  }
+}
+
+@media (max-width: 38rem) {
+  /* The two main systems stay full-width rows with the icon beside the text. */
+  .quick-actions--systems {
+    grid-template-columns: 1fr;
+  }
+
+  .action-card--system {
+    min-height: 6.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .action-card--system .action-card__icon {
+    grid-column: auto;
+  }
+
+  .action-card--system .action-card__arrow {
+    align-self: center;
+  }
+
+  .emergency-bar,
+  .other-list {
+    grid-template-columns: 1fr;
   }
 }
 

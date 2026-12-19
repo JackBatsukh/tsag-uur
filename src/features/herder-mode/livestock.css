@@ -49,6 +49,7 @@
 
 .livestock-origin { fill: var(--ls-track); }
 .livestock-previous { fill: var(--ls-muted); }
+.livestock-home path { fill: var(--ls-ink); stroke: var(--surface); stroke-width: 2; }
 
 .livestock-schematic__north path { fill: var(--ls-ink); }
 
@@ -99,6 +100,26 @@
 .livestock-swatch--origin { background: var(--accent); }
 .livestock-swatch--previous { background: var(--ink-3); }
 .livestock-swatch--limit { height: 0; border-top: 2px dashed var(--ink-3); border-radius: 0; }
+.livestock-swatch--home { width: 0.8rem; background: var(--ink); clip-path: polygon(0 40%, 50% 0, 100% 40%, 100% 100%, 0 100%); border-radius: 0; }
+
+/* Past week's wind at the sighting. */
+.wind-rose {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.wind-rose svg { flex: 0 0 auto; width: 5.5rem; height: 5.5rem; }
+.wind-rose__ring { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+.wind-rose__petal { fill: var(--ink-3); }
+.wind-rose__petal.is-top { fill: var(--kind-forecast); }
+.wind-rose__north { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.wind-rose figcaption { color: var(--ink-2); font-size: var(--text-sm); line-height: 1.4; }
+.wind-rose figcaption strong { color: var(--ink); }
 
 .livestock-wind-arrow {
   flex: 0 0 auto;
