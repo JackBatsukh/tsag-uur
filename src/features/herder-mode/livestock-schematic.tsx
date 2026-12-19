@@ -246,6 +246,18 @@ export function terrainSummaryMn(estimate: LivestockEstimate): string {
   return parts.join(" ");
 }
 
+/** Which way the fan points in calm hours and why. */
+export function directionSummaryMn(estimate: LivestockEstimate): string {
+  const { direction } = estimate;
+  if (direction.bearingDegrees === null || direction.source === null) {
+    return "Салхины чиг байнга өөрчлөгдсөн тул тодорхой зүг гаргах боломжгүй: бүсийг бүх зүгт адил тооцсон.";
+  }
+  const toward = `${compassLabelMn(direction.bearingDegrees)} тийш`;
+  if (direction.source === "observed") return `Таны харсан зүгээр (${toward}) нарийнаас өргөсөх бүс тооцсон.`;
+  if (direction.source === "home") return `Хотон руугаа (${toward}) буцах замаар тооцсон.`;
+  return `Салхи сул үед ч мал салхины уруу бэлчинэ гэж үзэж, өмнөх 7 хоногийн салхины чигээр (${toward}) нарийнаас өргөсөх бүс тооцсон.`;
+}
+
 /** One or two sentences on the natural zone and grazing season used. */
 export function settingSummaryMn(estimate: LivestockEstimate): string {
   const { setting } = estimate;
@@ -265,5 +277,6 @@ export const LIVESTOCK_ASSUMPTIONS_MN: readonly string[] = [
   "Малын онцлог (хонь бөөнөөрөө туугдах, үхэр хотон руугаа буцах, тэмээ шуурганд хэвтэх) нь малчдын туршлага, гадаадын судалгаанд үндэслэсэн ойролцоо тоо; Монголд газар дээр нь баталгаажаагүй.",
   "Салхи нь ~10 км торын загварын утга; уулархаг газарт бодит салхи өөр байж болно.",
   "Байгалийн бүсийг ~10 км торын экобүсийн зургаас тодорхойлсон: ойн бүсэд задгай энгэр, хээрт төгөл байж болно. Ойд салхи сулрах дүрэм нь хэмжилтгүй таамаг.",
+  "Бүс нэг зүг рүү чиглэсэн ч мал эсрэг зүг рүү явсан байж болно: эхлээд сүүлд харсан газрын эргэн тойронд мөр шалгаарай.",
   "Мөр, хөрш айлын мэдээ, нутгийн мэдлэг энэ тооцооноос үргэлж давуу.",
 ];

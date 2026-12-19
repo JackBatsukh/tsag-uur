@@ -106,18 +106,19 @@ test("an open river stops the drift in summer; a frozen one does not in winter",
   assert.ok(eastKm(winter) > 10, `${eastKm(winter)}`);
 });
 
-test("in calm hours horses walk downhill and goats uphill; sheep stay", () => {
-  // Ground falls 30 m per km toward the south.
+test("in calm hours horses walk downhill and goats uphill; sheep only graze downwind", () => {
+  // Ground falls 30 m per km toward the south; a light west wind sets the grazing direction (east).
   const slope = grid((_, y) => 1500 + y * 30);
   const calm = hours(12, SUMMER, { windSpeedMps: 2, windGustMps: 3 });
   const horse = estimateLivestockArea(input({ speciesLabel: "Адуу", terrain: slope, hours: calm }));
   const goat = estimateLivestockArea(input({ speciesLabel: "Ямаа", terrain: slope, hours: calm }));
   const sheep = estimateLivestockArea(input({ terrain: slope, hours: calm }));
   assert.ok(horse && goat && sheep);
-  assert.equal(horse.centre.bearingDegrees, 180);
-  assert.ok(Math.abs(horse.centre.distanceKm - 1.8) < 0.05, `${horse.centre.distanceKm}`);
-  assert.equal(goat.centre.bearingDegrees, 0);
-  assert.equal(sheep.centre.distanceKm, 0);
+  const northKm = (estimate: typeof horse) => (estimate.centre.latitude - ORIGIN.latitude) * 111.32;
+  assert.ok(Math.abs(northKm(horse) + 1.8) < 0.05, `${northKm(horse)}`);
+  assert.ok(northKm(goat) > 1);
+  assert.ok(Math.abs(northKm(sheep)) < 0.01);
+  for (const estimate of [horse, goat, sheep]) assert.ok(eastKm(estimate) > 1);
 });
 
 test("terrain estimates stay deterministic and fast with seven days of weather", () => {

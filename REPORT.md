@@ -376,3 +376,9 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 
 ### Not tested
 - The forest factor against real herds, and whether the season ratio from sheep holds for other species.
+
+## Herder livestock search: always a fan
+
+- **Change.** In light wind the zone was a circle. Now the herd grazes away along one direction in calm hours, so the zone always starts narrow at the sighting and widens. The direction is the heading the herder saw, else downwind of the last 7 days' wind, else toward the camp. Its width follows how steady that wind was (ADR-030).
+- **UI.** The note names the direction and its source. "Яаж тооцсон" explains the rule, and the assumption list reminds the herder that the animals may have gone the other way.
+- **Checks.** typecheck and lint pass. `npm test` passes 103 of 103: the calm test now checks a fan east of a light west wind growing with √t; new tests cover cancelling winds (circle) and the past week's wind setting the direction. `npm run build` passes. In headless Chrome, a horse in the Khangai gave a fan east that bent north downhill; a sheep near Dalanzadgad gave a wide fan to the south-west under changeable wind. No console errors.

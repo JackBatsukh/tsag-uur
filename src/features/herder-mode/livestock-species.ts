@@ -159,6 +159,14 @@ export const WINTER_GRAZE_DISTANCE_RATIO = 4 / 6;
  * share of its open-ground speed.
  */
 export const FOREST_DRIFT_FACTOR = 0.5;
+/**
+ * Grazing direction (owner's request and herders' knowledge, not measured):
+ * in calm hours the herd still grazes away from the sighting in one
+ * direction, downwind of the speed-weighted wind since the sighting and over
+ * the past 7 days, so the zone is a fan, not a circle. The fan's spread is
+ * the circular standard deviation of those winds, at most this many degrees.
+ */
+export const CALM_DIRECTION_MAX_SIGMA_DEGREES = 60;
 /** A camp farther than this from the last sighting does not pull (km). */
 export const HOME_MAX_KM = 40;
 /** Rank of each search zone, innermost first: search here first. */

@@ -15,11 +15,15 @@
  *    distance scaled by fixed multiples of the species' distance spread.
  *    Heading error grows with distance, so the herds fan out: the zone is
  *    narrow at the sighting and widens downwind.
- * 3. Grazing. Around every hourly position the herd may have grazed σ_g(t)
- *    away, σ_g² = σ₀² + grazeSpread · t. A zone is the convex hull of those
- *    circles (radius k · σ_g with the 2-D Gaussian factor k) over all walks
- *    in the zone; zones are nested by construction. In calm weather the
- *    zones reduce to the Gaussian circles around the sighting.
+ * 3. Grazing. In calm hours the herd grazes away along one direction: the
+ *    heading the herder saw, else downwind of the wind since the sighting
+ *    and over the past week, else toward its camp. It covers the 50% reach
+ *    k₀·σ_g(t) of the old circle, σ_g² = σ₀² + grazeSpread · t, so the zone
+ *    is a fan whose width comes from the heading spread (for wind, the
+ *    winds' own circular spread). A zone is the convex hull of small
+ *    circles (radius k · σ₀) around every hourly position of every walk;
+ *    zones nest by construction. Only with no direction at all does the
+ *    zone fall back to the Gaussian circles k · σ_g around the sighting.
  * 4. The search distance chosen by the herder caps every point.
  *
  * 5. Terrain, when an elevation grid is given: a drifting herd turns along
@@ -37,6 +41,7 @@
 import {
   HOME_MAX_KM,
   LEE_DISTANCE_KM,
+  CALM_DIRECTION_MAX_SIGMA_DEGREES,
   FOREST_DRIFT_FACTOR,
   LEE_DRIFT_FACTOR,
   LEE_RISE_M,
@@ -85,6 +90,8 @@ export interface LivestockEstimateInput {
   readonly water?: WaterFeatures | null;
   /** Natural-zone grid; without it the forest rule is skipped. */
   readonly zones?: NaturalZoneMap | null;
+  /** Wind of the past week (before the sighting too), for the grazing direction. */
+  readonly windWeek?: readonly { readonly time: string; readonly windSpeedMps: number; readonly windDirectionDegrees: number }[];
 }
 
 export type LonLat = readonly [number, number];
@@ -146,6 +153,14 @@ export interface LivestockEstimate {
     readonly waterStopHours: number;
     /** Rivers and lakes within the search distance. */
     readonly waterNames: readonly string[];
+  };
+  /** Which way the fan points in calm hours, and why. */
+  readonly direction: {
+    /** Bearing the herd grazes toward (0 = north); null: no direction, round zone. */
+    readonly bearingDegrees: number | null;
+    readonly source: "observed" | "wind" | "home" | null;
+    /** σ of the heading used for the fan's width, degrees. */
+    readonly spreadDegrees: number;
   };
   /** Natural zone and grazing season used for the estimate. */
   readonly setting: {
@@ -222,6 +237,13 @@ interface Walk {
   readonly forestHours: number;
 }
 
+interface Graze {
+  /** Bearing of calm-hour grazing, radians. */
+  readonly bearing: number;
+  /** Distance grazed in hour `index` (km). */
+  readonly stepKm: (index: number) => number;
+}
+
 interface Ground {
   readonly elevation: ((x: number, y: number) => number | null) | null;
   /** Rivers and lakes that stop the herd now (ice-free), or null. */
@@ -248,6 +270,7 @@ function walk(
   turn: number,
   scale: number,
   ground: Ground,
+  graze: Graze | null,
 ): Walk {
   let x = 0;
   let y = 0;
@@ -329,6 +352,10 @@ function walk(
         move(-slope[0] * step, -slope[1] * step);
       }
     }
+    if (drift <= 0 && !halted && graze && !(home && species.homingKmh > 0)) {
+      const step = graze.stepKm(index) * scale;
+      move(Math.sin(graze.bearing + turn) * step, Math.cos(graze.bearing + turn) * step);
+    }
     if (drift <= 0 && home && !halted && species.homingKmh > 0) {
       const dx = home[0] - x;
       const dy = home[1] - y;
@@ -380,12 +407,51 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     if (Math.hypot(...candidate) <= HOME_MAX_KM) home = candidate;
   }
 
-  const headingSigma = Math.hypot(species.headingSpreadDegrees, WIND_DIRECTION_SIGMA_DEGREES) * DEG;
+  // Calm-hour grazing direction: what the herder saw, else the wind of the
+  // past week (speed-weighted, downwind), else the camp.
+  let windX = 0;
+  let windY = 0;
+  let windSum = 0;
+  const firstHour = Date.parse(hours[0]!.time);
+  const windSamples = [
+    ...(input.windWeek ?? []).filter((hour) => Date.parse(hour.time) < firstHour),
+    ...hours,
+  ];
+  for (const hour of windSamples) {
+    const speed = Math.max(0, hour.windSpeedMps);
+    if (!Number.isFinite(speed) || !Number.isFinite(hour.windDirectionDegrees)) continue;
+    const downwind = (hour.windDirectionDegrees + 180) * DEG;
+    windX += Math.sin(downwind) * speed;
+    windY += Math.cos(downwind) * speed;
+    windSum += speed;
+  }
+  const windSteadiness = windSum > 0 ? Math.hypot(windX, windY) / windSum : 0;
+  let direction: { bearing: number; source: "observed" | "wind" | "home"; sigma: number } | null = null;
+  const speciesSigma = Math.hypot(species.headingSpreadDegrees, WIND_DIRECTION_SIGMA_DEGREES) * DEG;
+  if (observed !== null) {
+    direction = { bearing: observed, source: "observed", sigma: speciesSigma };
+  } else if (windSteadiness > 1e-6) {
+    // Circular standard deviation √(−2 ln R) of the winds, capped.
+    const windSigma = Math.min(CALM_DIRECTION_MAX_SIGMA_DEGREES * DEG, Math.sqrt(-2 * Math.log(Math.min(1, windSteadiness))));
+    direction = { bearing: Math.atan2(windX, windY), source: "wind", sigma: Math.hypot(species.headingSpreadDegrees * DEG, windSigma) };
+  } else if (home) {
+    direction = { bearing: Math.atan2(home[0], home[1]), source: "home", sigma: speciesSigma };
+  }
+  const headingSigma = direction?.sigma ?? speciesSigma;
   const elapsed = hours.length;
   const sampleEvery = Math.max(1, Math.ceil(elapsed / MAX_SAMPLES_PER_WALK));
   const season = grazingSeason(hours[0]!.time);
   const grazeSpread = species.grazeSpreadKm2PerHour * (season === "winter-spring" ? WINTER_GRAZE_DISTANCE_RATIO ** 2 : 1);
   const grazeSigma = (hour: number) => Math.sqrt(SIGHTING_SIGMA_KM ** 2 + grazeSpread * hour);
+  // With a direction the herd walks the 50% reach k₀·√(grazeSpread·t) along it
+  // and only the sighting's own uncertainty stays round.
+  const reach0 = ringScale(ZONE_PROBABILITIES[0]) * Math.sqrt(grazeSpread);
+  const graze: Graze | null = direction && direction.source !== "home"
+    ? { bearing: direction.bearing, stepKm: (index) => reach0 * (Math.sqrt(index + 1) - Math.sqrt(index)) }
+    : null;
+  // A homing species near its camp walks home instead and keeps its round grazing spread.
+  const directional = graze !== null && !(home && species.homingKmh > 0);
+  const discSigma = (hour: number) => (directional ? SIGHTING_SIGMA_KM : grazeSigma(hour));
   const dirX = new Float64Array(OUTLINE_DIRECTIONS);
   const dirY = new Float64Array(OUTLINE_DIRECTIONS);
   for (let index = 0; index < OUTLINE_DIRECTIONS; index += 1) {
@@ -407,14 +473,14 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
       : null,
   };
 
-  const central = walk(species, hours, observed, home, 0, 1, ground);
+  const central = walk(species, hours, observed, home, 0, 1, ground, graze);
   // Walks are shared between zones; the key is the (turn, scale) pair.
   const walks = new Map<string, Walk>([["0|1", central]]);
   const walkFor = (turn: number, scale: number) => {
     const key = `${turn.toFixed(6)}|${scale.toFixed(6)}`;
     let result = walks.get(key);
     if (!result) {
-      result = walk(species, hours, observed, home, turn, scale, ground);
+      result = walk(species, hours, observed, home, turn, scale, ground, graze);
       walks.set(key, result);
     }
     return result;
@@ -436,7 +502,7 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
         for (let hour = 0; hour < positions.length; hour += 1) {
           if (hour % sampleEvery !== 0 && hour !== positions.length - 1) continue;
           const [px, py] = positions[hour]!;
-          const r = k * grazeSigma(hour);
+          const r = k * discSigma(hour);
           for (let index = 0; index < OUTLINE_DIRECTIONS; index += 1) {
             const ux = dirX[index]!;
             const uy = dirY[index]!;
@@ -504,8 +570,8 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     limitPolygon.push(toLonLat([Math.sin(angle) * radiusKm, Math.cos(angle) * radiusKm]));
   }
 
-  let windX = 0;
-  let windY = 0;
+  let sinceX = 0;
+  let sinceY = 0;
   let windSpeedSum = 0;
   let strongestWindMps = 0;
   let snowfallCm = 0;
@@ -514,14 +580,14 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
     strongestWindMps = Math.max(strongestWindMps, wind, hour.windGustMps);
     snowfallCm += Math.max(0, hour.snowfallCm);
     const downwind = (hour.windDirectionDegrees + 180) * DEG;
-    windX += Math.sin(downwind) * wind;
-    windY += Math.cos(downwind) * wind;
+    sinceX += Math.sin(downwind) * wind;
+    sinceY += Math.cos(downwind) * wind;
     windSpeedSum += wind;
   }
-  const windResultant = Math.hypot(windX, windY);
+  const windResultant = Math.hypot(sinceX, sinceY);
   // Below ~1/3 the winds mostly cancelled out: no single prevailing direction.
   const prevailingWind = windSpeedSum > 0 && windResultant / windSpeedSum >= 0.35
-    ? { fromDegrees: Math.round((bearingOf(windX, windY) + 180) % 360), meanSpeedMps: round(windSpeedSum / elapsed) }
+    ? { fromDegrees: Math.round((bearingOf(sinceX, sinceY) + 180) % 360), meanSpeedMps: round(windSpeedSum / elapsed) }
     : null;
 
   const [centreLongitude, centreLatitude] = toLonLat(centreKm);
@@ -555,6 +621,11 @@ export function estimateLivestockArea(input: LivestockEstimateInput): LivestockE
       water: waterState,
       waterStopHours: central.waterStopHours,
       waterNames: Object.freeze([...(nearbyWater?.names ?? [])]),
+    }),
+    direction: Object.freeze({
+      bearingDegrees: direction ? Math.round(bearingOf(Math.sin(direction.bearing), Math.cos(direction.bearing))) : null,
+      source: direction?.source ?? null,
+      spreadDegrees: Math.round(headingSigma / DEG),
     }),
     setting: Object.freeze({
       zone: zoneMap ? naturalZoneAt(zoneMap, origin.latitude, origin.longitude) : null,

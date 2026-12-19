@@ -46,10 +46,9 @@ test("winter–spring narrows the calm grazing zone by the cited 4/6 distance ra
   assert.ok(summer && winter);
   assert.equal(summer.setting.season, "summer-autumn");
   assert.equal(winter.setting.season, "winter-spring");
-  // σ² = 0.3² + 0.3·16 in summer, 0.3² + 0.3·(4/6)²·16 in winter.
-  const expected = Math.sqrt((0.09 + 0.3 * WINTER_GRAZE_DISTANCE_RATIO ** 2 * 16) / (0.09 + 0.3 * 16));
-  const ratio = winter.rings[0]!.semiAlongKm / summer.rings[0]!.semiAlongKm;
-  assert.ok(Math.abs(ratio - expected) < 0.03, `${ratio} vs ${expected}`);
+  // The grazing walk covers k₀·√(spread·t); winter scales the distance by 4/6.
+  const ratio = winter.centre.distanceKm / summer.centre.distanceKm;
+  assert.ok(Math.abs(ratio - WINTER_GRAZE_DISTANCE_RATIO) < 0.02, `${ratio}`);
 });
 
 test("forest slows wind drift; other zones do not", () => {

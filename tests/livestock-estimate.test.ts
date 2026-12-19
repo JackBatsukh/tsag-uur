@@ -56,20 +56,52 @@ test("ring radii follow the 2-D Gaussian formula", () => {
   assert.ok(Math.abs(ringScale(0.95) - 2.4477) < 1e-3);
 });
 
-test("calm weather: no drift, a circle around the sighting that grows with √t", () => {
+test("calm weather: a fan downwind of the light wind, not a circle, growing with √t", () => {
   const short = estimateLivestockArea(input({ hours: hours(4) }));
   const long = estimateLivestockArea(input({ hours: hours(16) }));
   assert.ok(short && long);
-  assert.equal(long.centre.distanceKm, 0);
   assert.equal(long.driftHours, 0);
-  const [first] = long.rings;
-  assert.ok(first);
-  assert.ok(Math.abs(first.semiAlongKm - first.semiCrossKm) < 0.05);
+  assert.deepEqual(long.direction, { bearingDegrees: 90, source: "wind", spreadDegrees: 12 });
+  // Grazes the old 50% reach east: 1.1774 · √(0.3 · 16) ≈ 2.58 km.
+  assert.equal(long.centre.bearingDegrees, 90);
+  assert.ok(Math.abs(long.centre.distanceKm - 2.58) < 0.03, `${long.centre.distanceKm}`);
+  // 4× the time → 2× the distance (√t).
+  assert.ok(Math.abs(long.centre.distanceKm / short.centre.distanceKm - 2) < 0.05);
+  for (const ring of long.rings) {
+    assert.ok(ring.semiAlongKm > ring.semiCrossKm, `${ring.semiAlongKm} ${ring.semiCrossKm}`);
+    // Starts at the sighting: nothing lies more than the sighting error (k · 0.3 km) behind it.
+    const east = ring.polygon.map(([lon]) => (lon - ORIGIN.longitude) * KM_PER_LON);
+    assert.ok(Math.min(...east) > -ringScale(ring.probability) * 0.3 - 0.05, `${Math.min(...east)}`);
+    assert.ok(Math.max(...east) > 2.5);
+  }
+  // Each zone is wider than the one inside it.
+  assert.ok(long.rings[2]!.semiCrossKm > long.rings[0]!.semiCrossKm * 2);
+});
+
+test("winds that cancel out give no direction: the zone stays a circle", () => {
+  const swinging = hours(16).map((hour, index) => ({ ...hour, windDirectionDegrees: index % 2 ? 90 : 270 }));
+  const result = estimateLivestockArea(input({ hours: swinging }));
+  assert.ok(result);
+  assert.equal(result.direction.source, null);
+  assert.equal(result.centre.distanceKm, 0);
+  const [first] = result.rings;
+  assert.ok(first && Math.abs(first.semiAlongKm - first.semiCrossKm) < 0.05);
   // σ² = 0.3² + 0.3·16 → σ ≈ 2.21 km; first zone = 1.1774 σ ≈ 2.6 km.
   assert.ok(Math.abs(first.semiAlongKm - 2.6) < 0.06, `${first.semiAlongKm}`);
-  // 4× the time → close to 2× the radius (√t), not 4×.
-  const ratio = first.semiAlongKm / (short.rings[0]?.semiAlongKm ?? 1);
-  assert.ok(ratio > 1.8 && ratio < 2.1, `ratio ${ratio}`);
+});
+
+test("past week's wind sets the direction when the wind since the sighting was calm and variable", () => {
+  const swinging = hours(16).map((hour, index) => ({ ...hour, windDirectionDegrees: index % 2 ? 90 : 270 }));
+  const week = Array.from({ length: 48 }, (_, index) => ({
+    time: new Date(Date.UTC(2026, 6, 1, index - 24)).toISOString(),
+    windSpeedMps: 6,
+    windDirectionDegrees: 0,
+  }));
+  const result = estimateLivestockArea(input({ hours: swinging, windWeek: week }));
+  assert.ok(result);
+  assert.equal(result.direction.source, "wind");
+  assert.equal(result.direction.bearingDegrees, 180);
+  assert.equal(result.centre.bearingDegrees, 180);
 });
 
 test("a storm from the west drifts the herd east by the computed distance", () => {

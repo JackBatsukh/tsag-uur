@@ -83,6 +83,7 @@ export function LivestockMapCard({ liteMode, tappedPoint, onOverlayChange }: Liv
       terrain,
       water,
       zones,
+      windWeek: weather.windWeek,
     });
   }, [draft.species, key, observedBearing, radius, weather, homeLatitude, homeLongitude, terrain, water, zones]);
   const overlay = useMemo(
