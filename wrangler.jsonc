@@ -31,12 +31,12 @@
     {
       "binding": "DB",
       "database_name": "tsag-uur-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "5d92645c-1754-4899-b6e6-1ba5a3a3aa7d",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
-    { "binding": "WEATHER_KV", "id": "00000000000000000000000000000000" }
+    { "binding": "WEATHER_KV", "id": "c3c9824409264487badbe5bcaef1f109" }
   ],
   "r2_buckets": [
     { "binding": "PRODUCTS", "bucket_name": "tsag-uur-products" }
@@ -61,7 +61,7 @@
   // Public values. Secrets (VAPID_PRIVATE_KEY, NASA_FIRMS_MAP_KEY) are set
   // with `wrangler secret put`, or in .dev.vars for local development.
   "vars": {
-    "VAPID_PUBLIC_KEY": "",
-    "VAPID_SUBJECT": ""
+    "VAPID_PUBLIC_KEY": "BEdEK83PmEfIzMoVkynhAuof_dOWD_DemhBbJKY6sO991p3dyPHbQPUBZGVAH9OUIT5ojn5ztWL9I4dBMWN1Rus",
+    "VAPID_SUBJECT": "https://github.com/JackBatsukh/tsag-uur"
   }
 }
