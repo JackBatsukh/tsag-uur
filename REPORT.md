@@ -382,3 +382,11 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Change.** In light wind the zone was a circle. Now the herd grazes away along one direction in calm hours, so the zone always starts narrow at the sighting and widens. The direction is the heading the herder saw, else downwind of the last 7 days' wind, else toward the camp. Its width follows how steady that wind was (ADR-030).
 - **UI.** The note names the direction and its source. "Яаж тооцсон" explains the rule, and the assumption list reminds the herder that the animals may have gone the other way.
 - **Checks.** typecheck and lint pass. `npm test` passes 103 of 103: the calm test now checks a fan east of a light west wind growing with √t; new tests cover cancelling winds (circle) and the past week's wind setting the direction. `npm run build` passes. In headless Chrome, a horse in the Khangai gave a fan east that bent north downhill; a sheep near Dalanzadgad gave a wide fan to the south-west under changeable wind. No console errors.
+
+## Farmer mode: icons, plain days, less text
+
+- **Days.** Dates such as "12/20" became "өнөөдөр", "маргааш", "нөгөөдөр" and weekday names; more than three days read "энэ 7 хоногт N өдөр" (`relativeDayMn`, `daysListMn`, `fromDayMn`, `windowMn` in `farm-advisory.ts`, with tests).
+- **Advice.** Each card shows an icon, the title, a level shape (✓, !, ×) and one short line, e.g. "Маргааш 10–14 цаг шүршиж болно." Numbers, rules and caveats moved to "Дэлгэрэнгүй" (`moreMn`, `basisMn`, `unknownsMn`). A test keeps every line at 70 characters or fewer, with no "12/20" style dates.
+- **Week.** A row of day tiles (day, sky icon, high/low, rain, frost mark in the growing season). The full table and the sources moved into "Дэлгэрэнгүй".
+- **Icons.** Nine new line icons in `public/icons.svg` (sun, partly cloudy, cloud, rain, snow, storm, sprayer, wheat, alert), each 200–440 bytes. The unclear cow head for "Мал хайх" became a sheep. The sprite is 11.8 KB, 2.4 KB gzip, one cached file; farmer mode loads no weather images.
+- **Checks.** typecheck and lint pass, `npm test` passes 105 of 105, and `npm run build` passes. Headless Chrome at 390 px on /farmer (Darkhan, potato, December) and /herder showed no console errors.

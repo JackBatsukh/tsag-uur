@@ -3,6 +3,10 @@ import test from "node:test";
 
 import {
   buildFarmAdvice,
+  daysListMn,
+  fromDayMn,
+  relativeDayMn,
+  windowMn,
   frostAdvice,
   harvestAdvice,
   irrigationAdvice,
@@ -187,7 +191,8 @@ test("irrigation: wait for coming rain, flag a deficit, never claim field moistu
   // Past week: ET₀ 4 mm/day × 7 = 28 mm, no rain → 28 mm deficit.
   const dry = irrigationAdvice(forecast());
   assert.equal(dry.level, "watch");
-  assert.match(dry.summaryMn, /28\.0 мм/);
+  assert.match(dry.moreMn?.join(" ") ?? "", /28\.0 мм/);
+  assert.ok(dry.summaryMn.length <= 60, dry.summaryMn);
   const wetWeek = Array.from({ length: 14 }, (_, index) => (index < TODAY_INDEX ? { rain: 4 } : {}));
   assert.equal(irrigationAdvice(forecast(wetWeek)).level, "good");
   assert.match(dry.unknownsMn.join(" "), /бодит хөрсний чийг/);
@@ -224,4 +229,29 @@ test("v1 migration keeps a real field and notes but drops the untouched demo fie
   const real = migrateLegacyFarmerState(JSON.stringify({ version: 1, field: { name: "Миний талбай", cropType: "potato", location: { latitude: 49.1, longitude: 105.2 }, maturityObservation: "ready", plantingDate: "2026-05-10" }, notes: [] }), () => "id1");
   assert.deepEqual(real?.fields[0], { id: "id1", name: "Миний талбай", location: { latitude: 49.1, longitude: 105.2, label: "" }, cropType: "potato", plantingDate: "2026-05-10", maturity: "ready" });
   assert.equal(migrateLegacyFarmerState(null, () => "x"), null);
+});
+
+test("days are named the way people say them, not as 12/20", () => {
+  // 2026-12-20 is a Sunday.
+  const today = "2026-12-20";
+  assert.equal(relativeDayMn("2026-12-20", today), "өнөөдөр");
+  assert.equal(relativeDayMn("2026-12-21", today), "маргааш");
+  assert.equal(relativeDayMn("2026-12-22", today), "нөгөөдөр");
+  assert.equal(relativeDayMn("2026-12-24", today), "Пүрэв");
+  assert.equal(relativeDayMn("2026-12-19", today), "өчигдөр");
+  assert.equal(relativeDayMn("2027-01-05", today), "1/5");
+  assert.equal(daysListMn(["2026-12-21", "2026-12-24"], today), "маргааш, Пүрэв");
+  assert.equal(daysListMn(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"], today), "энэ 7 хоногт 4 өдөр");
+  assert.equal(fromDayMn("2026-12-20", today), "өнөөдрөөс");
+  assert.equal(fromDayMn("2026-12-21", today), "маргаашаас");
+  assert.equal(fromDayMn("2026-12-25", today), "Баасан гарагаас");
+  assert.equal(windowMn({ from: "2026-12-21T10:00", to: "2026-12-21T13:00" }, today), "маргааш 10–14 цаг");
+});
+
+test("every advice line is short; long text goes to the details", () => {
+  for (const advice of [...buildFarmAdvice(forecast(), { cropType: "wheat", maturity: "unknown" }),
+    ...buildFarmAdvice(forecast(coming({ 1: { min: -2 }, 2: { min: 1 } })), { cropType: "potato", maturity: "ready" })]) {
+    assert.ok(advice.summaryMn.length <= 70, `${advice.id}: ${advice.summaryMn}`);
+    assert.doesNotMatch(advice.summaryMn, /\d+\/\d+/, `${advice.id}: ${advice.summaryMn}`);
+  }
 });

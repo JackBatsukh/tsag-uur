@@ -5,13 +5,16 @@ import { type FormEvent, type ReactNode, useEffect, useMemo, useState, useSyncEx
 import Link from "next/link";
 
 import { AppBar } from "@/components/app-bar";
+import { SpriteIcon } from "@/components/sprite-icon";
+import type { SpriteIconName } from "@/components/sprite-icon";
 import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { LocationPicker, useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { formatMnCalendarDay, formatMnTime } from "@/lib/format-mn";
+import { weatherCodeLabelMn } from "@/lib/weather-code";
 
 import { CROP_LABELS_MN, CROP_TYPES, MATURITY_LABELS_MN, MATURITY_VALUES, NOTE_KIND_LABELS_MN, NOTE_KINDS } from "./config";
-import { buildFarmAdvice, shortDateMn } from "./farm-advisory";
+import { buildFarmAdvice, forecastToday, isOffSeason, relativeDayMn, windowMn } from "./farm-advisory";
 import type { AdviceLevel, FarmAdvice } from "./farm-advisory";
 import type { FarmForecast } from "./farm-forecast";
 import {
@@ -65,36 +68,69 @@ const LEVEL_LABELS_MN: Record<AdviceLevel, string> = {
   unknown: "Мэдээлэл дутуу",
 };
 
-/** "12/8 10:00–14:00" for hour windows, "12/8" for day windows. */
-function formatWindow(from: string, to: string): string {
-  if (from.length <= 10) return from === to ? shortDateMn(from) : `${shortDateMn(from)}–${shortDateMn(to)}`;
-  const endHour = String((Number(to.slice(11, 13)) + 1) % 24).padStart(2, "0");
-  return `${shortDateMn(from.slice(0, 10))} ${from.slice(11, 16)}–${endHour}:00`;
+const ADVICE_ICONS: Record<FarmAdvice["id"], SpriteIconName> = {
+  season: "snow",
+  frost: "snow",
+  spray: "spray",
+  planting: "sprout",
+  harvest: "wheat",
+  irrigation: "droplet",
+  wind: "wind",
+};
+
+/** Shape as well as colour tells the level apart. */
+const LEVEL_ICONS: Record<AdviceLevel, SpriteIconName> = {
+  good: "check",
+  watch: "alert",
+  avoid: "close",
+  "off-season": "pause",
+  unknown: "info",
+};
+
+/** A line icon for a WMO weather code (same groups as the citizen icons). */
+function skyIcon(code: number): SpriteIconName {
+  if (code === 0 || code === 1) return "sun";
+  if (code === 2) return "partly";
+  if ([95, 96, 97, 99].includes(code)) return "storm";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+  return "cloud";
 }
 
-function AdviceCard({ advice }: { readonly advice: FarmAdvice }) {
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function AdviceCard({ advice, today }: { readonly advice: FarmAdvice; readonly today: string }) {
   return (
     <article className="advice-card" data-level={advice.level}>
-      <header>
-        <h3>{advice.titleMn}</h3>
-        <span className="advice-level">{LEVEL_LABELS_MN[advice.level]}</span>
-      </header>
-      <p className="advice-summary">{advice.summaryMn}</p>
-      {advice.windows.length && advice.id === "spray" ? (
-        <ul className="advice-windows" aria-label="Тохиромжтой цагууд">
-          {advice.windows.slice(0, 6).map((window) => <li key={window.from}>{formatWindow(window.from, window.to)}</li>)}
-        </ul>
-      ) : null}
-      <details>
-        <summary>Юунд үндэслэв, юуг мэдэхгүй вэ</summary>
-        <ul>{advice.basisMn.map((line) => <li key={line}>{line}</li>)}</ul>
-        {advice.unknownsMn.length ? (
-          <>
-            <p className="advice-unknowns-title">Тооцоолоогүй:</p>
-            <ul>{advice.unknownsMn.map((line) => <li key={line}>{line}</li>)}</ul>
-          </>
+      <span className="advice-icon"><SpriteIcon name={ADVICE_ICONS[advice.id]} /></span>
+      <div className="advice-body">
+        <header>
+          <h3>{advice.titleMn}</h3>
+          <span className="advice-level"><SpriteIcon name={LEVEL_ICONS[advice.level]} title={LEVEL_LABELS_MN[advice.level]} /></span>
+        </header>
+        <p className="advice-summary">{advice.summaryMn}</p>
+        {advice.windows.length > 1 && advice.id === "spray" ? (
+          <ul className="advice-windows" aria-label="Шүрших боломжтой бусад цаг">
+            {advice.windows.slice(1, 4).map((window) => <li key={window.from}>{windowMn(window, today)}</li>)}
+          </ul>
         ) : null}
-      </details>
+        <details>
+          <summary>Дэлгэрэнгүй</summary>
+          {advice.moreMn?.map((line) => <p key={line} className="advice-more">{line}</p>)}
+          {advice.basisMn.length ? (
+            <>
+              <p className="advice-unknowns-title">Юунд үндэслэв:</p>
+              <ul>{advice.basisMn.map((line) => <li key={line}>{line}</li>)}</ul>
+            </>
+          ) : null}
+          {advice.unknownsMn.length ? (
+            <>
+              <p className="advice-unknowns-title">Тооцоолоогүй:</p>
+              <ul>{advice.unknownsMn.map((line) => <li key={line}>{line}</li>)}</ul>
+            </>
+          ) : null}
+        </details>
+      </div>
     </article>
   );
 }
@@ -156,53 +192,78 @@ function FieldForecast({ field, children }: FieldForecastProps) {
   const past = forecast.days.filter((day) => day.past);
   const pastRain = past.reduce((total, day) => total + day.rainMm, 0);
   const pastEt0 = past.reduce((total, day) => total + day.et0Mm, 0);
+  const today = forecastToday(forecast);
+  // In frozen months every night is below zero: the frost mark would only add noise.
+  const growing = !isOffSeason(forecast);
 
   return (
     <>
       <p className="farm-status" data-stale={forecast.stale ? "true" : undefined}>
         {forecast.stale ? <strong>Хуучирсан мэдээ. </strong> : null}
-        {forecast.source.name} · {formatMnTime(forecast.fetchedAt, "Asia/Ulaanbaatar")}-д татсан · {CROP_LABELS_MN[field.cropType]}
+        {formatMnTime(forecast.fetchedAt, "Asia/Ulaanbaatar")}-д шинэчилсэн
       </p>
       <section className="advice-grid" aria-label="Зөвлөмж">
-        {advice.map((item) => <AdviceCard key={item.id} advice={item} />)}
+        {advice.map((item) => <AdviceCard key={item.id} advice={item} today={today} />)}
       </section>
 
       <section className="farm-card" aria-labelledby="week-title">
-        <h2 id="week-title">Ирэх 7 хоног</h2>
-        <div className="farm-table-scroll" tabIndex={0} role="region" aria-labelledby="week-title">
-          <table className="farm-table">
-            <thead>
-              <tr>
-                <th scope="col">Өдөр</th>
-                <th scope="col">Бага / Их °C</th>
-                <th scope="col">Бороо, мм</th>
-                <th scope="col">Ширүүсэлт, м/с</th>
-                <th scope="col">Хөрс 6 см, °C</th>
-                <th scope="col">Ууршилт, мм</th>
-              </tr>
-            </thead>
-            <tbody>
-              {upcoming.map((day) => (
-                <tr key={day.date}>
-                  <th scope="row">{formatMnCalendarDay(day.date)}</th>
-                  <td data-frost={day.minC <= 0 ? "true" : undefined}>{Math.round(day.minC)} / {Math.round(day.maxC)}</td>
-                  <td>{day.rainMm.toFixed(1)}{day.rainChancePercent !== null ? ` (${day.rainChancePercent}%)` : ""}</td>
-                  <td>{day.gustMaxMps.toFixed(0)}</td>
-                  <td>{day.soilTemp6cmC === null ? "—" : day.soilTemp6cmC.toFixed(0)}</td>
-                  <td>{day.et0Mm.toFixed(1)}</td>
+        <h2 id="week-title">Энэ 7 хоног</h2>
+        <ol className="week-strip">
+          {upcoming.map((day) => {
+            const frost = growing && day.minC <= 0;
+            return (
+              <li key={day.date} data-frost={frost ? "true" : undefined}>
+                <span className="week-day">{capitalize(relativeDayMn(day.date, today))}</span>
+                <SpriteIcon className="week-sky" name={skyIcon(day.weatherCode)} title={weatherCodeLabelMn(day.weatherCode)} />
+                <span className="week-temp"><strong>{Math.round(day.maxC)}°</strong> <span>{Math.round(day.minC)}°</span></span>
+                {day.rainMm >= 0.1 ? <span className="week-rain"><SpriteIcon name="droplet" />{day.rainMm.toFixed(day.rainMm < 10 ? 1 : 0)} мм</span> : null}
+                {frost ? <span className="week-frost"><SpriteIcon name="snow" />Хяруу</span> : null}
+              </li>
+            );
+          })}
+        </ol>
+        <details className="farm-more">
+          <summary>Дэлгэрэнгүй хүснэгт</summary>
+          <div className="farm-table-scroll" tabIndex={0} role="region" aria-label="7 хоногийн хүснэгт">
+            <table className="farm-table">
+              <thead>
+                <tr>
+                  <th scope="col">Өдөр</th>
+                  <th scope="col">Бага / Их °C</th>
+                  <th scope="col">Бороо, мм</th>
+                  <th scope="col">Ширүүсэлт, м/с</th>
+                  <th scope="col">Хөрс 6 см, °C</th>
+                  <th scope="col">Ууршилт, мм</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="farm-note">
-          Өнгөрсөн {past.length} хоног: бороо {pastRain.toFixed(1)} мм, ууршилт (ET₀) {pastEt0.toFixed(1)} мм.
-          Бүх утга загварын тооцоо; ойрын цаг уурын станцын хэмжилт биш. {forecast.source.resolutionNoteMn}
-        </p>
-        <p className="farm-note">
-          Эх сурвалж: <a href={forecast.source.url} target="_blank" rel="noreferrer">{forecast.source.name}</a>, {forecast.source.licence}.
-          Шүршлэгийн шалгуур: GRDC (Австрали). Эдгээр нь Монголын талбайд баталгаажаагүй ерөнхий дүрэм — албан ёсны агрономийн зөвлөгөө биш.
-        </p>
+              </thead>
+              <tbody>
+                {upcoming.map((day) => (
+                  <tr key={day.date}>
+                    <th scope="row">{capitalize(relativeDayMn(day.date, today))} <span className="farm-table__date">{formatMnCalendarDay(day.date)}</span></th>
+                    <td data-frost={day.minC <= 0 ? "true" : undefined}>{Math.round(day.minC)} / {Math.round(day.maxC)}</td>
+                    <td>{day.rainMm.toFixed(1)}{day.rainChancePercent !== null ? ` (${day.rainChancePercent}%)` : ""}</td>
+                    <td>{day.gustMaxMps.toFixed(0)}</td>
+                    <td>{day.soilTemp6cmC === null ? "—" : day.soilTemp6cmC.toFixed(0)}</td>
+                    <td>{day.et0Mm.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="farm-note">
+            Өнгөрсөн {past.length} хоног: бороо {pastRain.toFixed(1)} мм, ууршилт (ET₀) {pastEt0.toFixed(1)} мм.
+          </p>
+        </details>
+        <details className="farm-more">
+          <summary>Эх сурвалж</summary>
+          <p className="farm-note">
+            Таримал: {CROP_LABELS_MN[field.cropType]}. Бүх утга загварын тооцоо; ойрын цаг уурын станцын хэмжилт биш. {forecast.source.resolutionNoteMn}
+          </p>
+          <p className="farm-note">
+            Эх сурвалж: <a href={forecast.source.url} target="_blank" rel="noreferrer">{forecast.source.name}</a>, {forecast.source.licence}.
+            Шүршлэгийн шалгуур: GRDC (Австрали). Эдгээр нь Монголын талбайд баталгаажаагүй ерөнхий дүрэм — албан ёсны агрономийн зөвлөгөө биш.
+          </p>
+        </details>
       </section>
       {children}
     </>
@@ -361,8 +422,8 @@ export function FarmerMode() {
       <AppBar mode="farmer" />
       <main id="farmer-main" className="farmer-main">
         <div className="farmer-title">
-          <h1>Тариалангийн цаг агаар</h1>
-          <Link className="farm-button" href="/alerts#farmer" prefetch={false}>Анхааруулга авах</Link>
+          <h1>Тариалан</h1>
+          <Link className="farm-button" href="/alerts#farmer" prefetch={false}><SpriteIcon name="bell" />Сэрэмжлүүлэг</Link>
         </div>
         {recovered ? <p className="farm-status farm-status--error" role="status">Хадгалсан мэдээллийн зарим хэсэг гэмтсэн тул хаягдлаа.</p> : null}
 

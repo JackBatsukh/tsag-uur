@@ -6,7 +6,8 @@ export type SpriteIconName =
   | "humidity" | "info" | "layers" | "lite" | "livestock" | "location" | "map"
   | "menu" | "message" | "pause" | "person" | "person-search" | "play"
   | "report" | "road" | "search" | "share" | "shield" | "sos" | "sprout"
-  | "weather" | "wind";
+  | "weather" | "wind"
+  | "alert" | "cloud" | "partly" | "rain" | "snow" | "spray" | "storm" | "sun" | "wheat";
 
 export type SpriteIconProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
   readonly name: SpriteIconName;

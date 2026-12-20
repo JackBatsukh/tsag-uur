@@ -14,7 +14,10 @@ export interface FarmAdvice {
   readonly id: "season" | "frost" | "spray" | "planting" | "harvest" | "irrigation" | "wind";
   readonly level: AdviceLevel;
   readonly titleMn: string;
+  /** One short line in plain words: what to do and when. */
   readonly summaryMn: string;
+  /** Longer explanation shown only when the farmer opens the details. */
+  readonly moreMn?: readonly string[];
   /** The forecast values the conclusion rests on. */
   readonly basisMn: readonly string[];
   /** What the rule cannot see; shown so nobody over-trusts it. */
@@ -38,11 +41,64 @@ function past(forecast: FarmForecast): readonly FarmDay[] {
   return forecast.days.filter((day) => day.past);
 }
 
-/** "12-07" style short date for lists. */
+/** "12/7" style short date, for dates more than a week away. */
 export function shortDateMn(date: string): string {
   const [, month, day] = date.split("-");
   return `${Number(month)}/${Number(day)}`;
 }
+
+const WEEKDAYS_MN = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"] as const;
+const DAY_MS = 86_400_000;
+
+/** The forecast's own "today" (Ulaanbaatar date): its first day that is not past. */
+export function forecastToday(forecast: FarmForecast): string {
+  return upcoming(forecast)[0]?.date ?? forecast.days[forecast.days.length - 1]?.date ?? "";
+}
+
+/**
+ * How people say a day: "өнөөдөр", "маргааш", "нөгөөдөр", then the weekday
+ * ("Пүрэв") within the week, "өчигдөр" for yesterday, else "12/7".
+ */
+export function relativeDayMn(date: string, today: string): string {
+  const day = Date.parse(`${date}T00:00:00Z`);
+  const base = Date.parse(`${today}T00:00:00Z`);
+  if (!Number.isFinite(day) || !Number.isFinite(base)) return date;
+  const offset = Math.round((day - base) / DAY_MS);
+  if (offset === 0) return "өнөөдөр";
+  if (offset === 1) return "маргааш";
+  if (offset === 2) return "нөгөөдөр";
+  if (offset === -1) return "өчигдөр";
+  if (offset > 2 && offset < 7) return WEEKDAYS_MN[new Date(day).getUTCDay()]!;
+  return shortDateMn(date);
+}
+
+/** A list of days in plain words; more than three become "энэ 7 хоногт N өдөр". */
+export function daysListMn(dates: readonly string[], today: string): string {
+  if (dates.length > 3) return `энэ 7 хоногт ${dates.length} өдөр`;
+  return dates.map((date) => relativeDayMn(date, today)).join(", ");
+}
+
+/** "маргааш 10–14 цаг" for an hour window, "маргааш" for a day window. */
+export function windowMn(window: TimeWindow, today: string): string {
+  const day = relativeDayMn(window.from.slice(0, 10), today);
+  if (window.from.length <= 10) {
+    return window.from === window.to ? day : `${day}–${relativeDayMn(window.to.slice(0, 10), today)}`;
+  }
+  const endHour = (Number(window.to.slice(11, 13)) + 1) % 24;
+  return `${day} ${Number(window.from.slice(11, 13))}–${endHour} цаг`;
+}
+
+/** "маргаашаас", "өнөөдрөөс", "Пүрэв гарагаас": from a day, in plain words. */
+export function fromDayMn(date: string, today: string): string {
+  const day = relativeDayMn(date, today);
+  if (day === "өнөөдөр") return "өнөөдрөөс";
+  if (day === "маргааш") return "маргаашаас";
+  if (day === "нөгөөдөр") return "нөгөөдрөөс";
+  if ((WEEKDAYS_MN as readonly string[]).includes(day)) return `${day} гарагаас`;
+  return `${day}-с`;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The whole coming week has frozen soil: field work and irrigation do not apply. */
 export function isOffSeason(forecast: FarmForecast): boolean {
@@ -56,7 +112,7 @@ function offSeasonAdvice(id: FarmAdvice["id"], titleMn: string, forecast: FarmFo
     id,
     level: "off-season",
     titleMn,
-    summaryMn: "Хөрс хөлдүү байна — энэ долоо хоногт тариалангийн ажлын улирал биш.",
+    summaryMn: "Хөрс хөлдүү — тариалангийн ажил хийх үе биш.",
     basisMn: [`6 см-ийн хөрсний дундаж температур ${one(Math.min(...soil))}…${one(Math.max(...soil))} °C (загвар)`],
     unknownsMn: [],
     windows: [],
@@ -67,8 +123,9 @@ export function frostAdvice(forecast: FarmForecast): FarmAdvice {
   const days = upcoming(forecast);
   const frost = days.filter((day) => day.minC <= FARM_RULES.frost.avoidAtOrBelowC);
   const nearFrost = days.filter((day) => day.minC > FARM_RULES.frost.avoidAtOrBelowC && day.minC <= FARM_RULES.frost.watchAtOrBelowC);
+  const today = forecastToday(forecast);
   const coldest = days.reduce((low, day) => (day.minC < low.minC ? day : low), days[0]!);
-  const basisMn = [`Хамгийн хүйтэн шөнө: ${shortDateMn(coldest.date)}, ${one(coldest.minC)} °C (2 м-ийн агаар)`];
+  const basisMn = [`Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, today)} (${shortDateMn(coldest.date)}), ${one(coldest.minC)} °C (2 м-ийн агаар)`];
   const unknownsMn = ["Навч, хөрсний гадаргуу тунгалаг, салхигүй шөнө 2 м-ийн агаараас 2–4 °C хүйтэн байж болно.", "Хотгор, голын хөндийд хүйтэн агаар тогтож илүү хүйтэрнэ."];
   if (isOffSeason(forecast)) {
     const offSeason = offSeasonAdvice("frost", "Хяруу", forecast);
@@ -77,7 +134,11 @@ export function frostAdvice(forecast: FarmForecast): FarmAdvice {
   if (frost.length) {
     return {
       id: "frost", level: "avoid", titleMn: "Хяруу",
-      summaryMn: `${frost.length} шөнө 0 °C буюу түүнээс хүйтэн: ${frost.map((day) => shortDateMn(day.date)).join(", ")}.${nearFrost.length ? ` Мөн ${nearFrost.map((day) => shortDateMn(day.date)).join(", ")}-нд 0–2 °C.` : ""} Мэдрэг ургамлыг хамгаалаарай.`,
+      summaryMn: `${capital(daysListMn(frost.map((day) => day.date), today))} хяруу орно. Ургамлаа хучаарай.`,
+      moreMn: [
+        `0 °C ба түүнээс хүйтэн шөнө: ${frost.map((day) => `${relativeDayMn(day.date, today)} ${one(day.minC)} °C`).join(", ")}.`,
+        ...(nearFrost.length ? [`0–2 °C хүртэл: ${daysListMn(nearFrost.map((day) => day.date), today)}.`] : []),
+      ],
       basisMn, unknownsMn,
       windows: [...frost, ...nearFrost].map((day) => ({ from: day.date, to: day.date })),
     };
@@ -85,12 +146,13 @@ export function frostAdvice(forecast: FarmForecast): FarmAdvice {
   if (nearFrost.length) {
     return {
       id: "frost", level: "watch", titleMn: "Хяруу",
-      summaryMn: `${nearFrost.map((day) => shortDateMn(day.date)).join(", ")}-нд 0–2 °C хүртэл хүйтэрнэ — газрын гадаргуу дээр хяруу унаж болно.`,
+      summaryMn: `${capital(daysListMn(nearFrost.map((day) => day.date), today))} шөнө 0–2° хүйтэн, хяруу унаж магадгүй.`,
+      moreMn: ["Агаар 0 °C хүрэхгүй ч газрын гадаргуу дээр хяруу унаж болно."],
       basisMn, unknownsMn,
       windows: nearFrost.map((day) => ({ from: day.date, to: day.date })),
     };
   }
-  return { id: "frost", level: "good", titleMn: "Хяруу", summaryMn: "Ирэх 7 хоногт хяруу унах төлөв алга.", basisMn, unknownsMn, windows: [] };
+  return { id: "frost", level: "good", titleMn: "Хяруу", summaryMn: "Энэ 7 хоногт хяруу орохгүй.", basisMn, unknownsMn, windows: [] };
 }
 
 interface SprayHourCheck {
@@ -109,9 +171,9 @@ function checkSprayHour(hours: readonly FarmHour[], index: number): SprayHourChe
   const delta = deltaTC(hour.tempC, hour.humidityPercent);
   if (hour.tempC < rules.tempMinC) return { ok: false, reason: "хүйтэн" };
   if (hour.tempC > rules.tempMaxC) return { ok: false, reason: "хэт халуун" };
-  if (hour.windMps < rules.windMinMps) return { ok: false, reason: "салхигүй (дусал агаарт тогтоно)" };
-  if (hour.windMps > rules.windMaxMps || hour.gustMps > rules.gustMaxMps) return { ok: false, reason: "салхитай (шүршлэг хийсэнэ)" };
-  if (delta < rules.deltaTMinC || delta > rules.deltaTMaxC) return { ok: false, reason: delta > rules.deltaTMaxC ? "хуурай (дусал ууршина)" : "хэт чийглэг" };
+  if (hour.windMps < rules.windMinMps) return { ok: false, reason: "салхигүй" };
+  if (hour.windMps > rules.windMaxMps || hour.gustMps > rules.gustMaxMps) return { ok: false, reason: "салхитай" };
+  if (delta < rules.deltaTMinC || delta > rules.deltaTMaxC) return { ok: false, reason: delta > rules.deltaTMaxC ? "хэт хуурай" : "хэт чийглэг" };
   for (let after = 0; after <= rules.dryHoursAfter; after += 1) {
     if ((hours[index + after]?.rainMm ?? 0) > 0) return { ok: false, reason: "бороо" };
   }
@@ -119,7 +181,7 @@ function checkSprayHour(hours: readonly FarmHour[], index: number): SprayHourChe
 }
 
 export function sprayAdvice(forecast: FarmForecast): FarmAdvice {
-  const titleMn = "Шүршлэг (бордоо, хортон шавьжийн эм)";
+  const titleMn = "Шүршлэг";
   if (isOffSeason(forecast)) return offSeasonAdvice("spray", titleMn, forecast);
   const hours = forecast.hours;
   const windows: TimeWindow[] = [];
@@ -143,18 +205,20 @@ export function sprayAdvice(forecast: FarmForecast): FarmAdvice {
     "Шалгуур: салхи 3–15 км/ц, ширүүсэлт 7 м/с хүртэл, Delta T 2–8 °C, 5–28 °C, тухайн ба дараагийн 2 цагт бороогүй (GRDC удирдамж)",
   ];
   const unknownsMn = ["Бэлдмэлийн шошгон дээрх нөхцөл энэ шалгуураас давуу.", "Талбайн салхины хаалт, хөрш талбай, усны эх үүсвэрийн зай тооцоогүй."];
+  const moreMn = ["Бордоо, хортон шавьж, хогийн ургамлын эм шүршихэд тохирох цаг."];
+  const today = forecastToday(forecast);
   if (windows.length) {
     return {
       id: "spray", level: "good", titleMn,
-      summaryMn: `${windows.length} тохиромжтой цонх олдлоо. Эхнийх нь ${shortDateMn(windows[0]!.from.slice(0, 10))} ${windows[0]!.from.slice(11, 16)}-аас.`,
-      basisMn, unknownsMn, windows,
+      summaryMn: `${capital(windowMn(windows[0]!, today))} шүршиж болно.`,
+      moreMn, basisMn, unknownsMn, windows,
     };
   }
   const top = [...reasons.entries()].sort((left, right) => right[1] - left[1]).slice(0, 2).map(([reason]) => reason);
   return {
     id: "spray", level: "avoid", titleMn,
-    summaryMn: `Ирэх 72 цагт тохиромжтой цонх алга${top.length ? ` — голчлон ${top.join(", ")}` : ""}.`,
-    basisMn, unknownsMn, windows: [],
+    summaryMn: `3 хоногт шүршихгүй${top.length ? `: ${top.join(", ")}` : ""}.`,
+    moreMn, basisMn, unknownsMn, windows: [],
   };
 }
 
@@ -164,7 +228,7 @@ export function plantingAdvice(forecast: FarmForecast, input: FarmAdviceInput): 
   if (crop.minSoilTempC === null) {
     return {
       id: "planting", level: "unknown", titleMn,
-      summaryMn: "Хүлэмжийн тариалалт гаднах хөрсөөс бус хүлэмжийн доторх нөхцөлөөс хамаарна.",
+      summaryMn: "Хүлэмжийн доторх дулаанаас хамаарна.",
       basisMn: [], unknownsMn: ["Хүлэмжийн доторх температур, чийг"], windows: [],
     };
   }
@@ -192,13 +256,14 @@ export function plantingAdvice(forecast: FarmForecast, input: FarmAdviceInput): 
     const first = days[start]!;
     return {
       id: "planting", level: "good", titleMn,
-      summaryMn: `${shortDateMn(first.date)}-аас хөрс хангалттай дулаан, ${rules.warmDaysInARow} өдөр дараалан тохиромжтой.`,
+      summaryMn: `${capital(fromDayMn(first.date, forecastToday(forecast)))} тарьж болно.`,
+      moreMn: [`Хөрс хангалттай дулаан, ${rules.warmDaysInARow} өдөр дараалан тохиромжтой.`],
       basisMn, unknownsMn, windows: [{ from: first.date, to: days[start + rules.warmDaysInARow - 1]!.date }],
     };
   }
   return {
     id: "planting", level: "avoid", titleMn,
-    summaryMn: "Ирэх 7 хоногт хөрс хангалттай дулаарахгүй эсвэл хяруу, их бороотой.",
+    summaryMn: "Одоо тарихгүй — хөрс хүйтэн эсвэл хяруу, бороотой.",
     basisMn, unknownsMn, windows: [],
   };
 }
@@ -215,11 +280,12 @@ export function harvestAdvice(forecast: FarmForecast, input: FarmAdviceInput): F
   const basisMn = [`Шалгуур: тухайн өдөр ${rules.maxRainMm} мм-ээс бага бороо, өмнөх өдөр ${rules.maxRainDayBeforeMm} мм-ээс бага, ширүүсэлт ${rules.maxGustMps} м/с хүртэл`];
   const unknownsMn = input.maturity === "ready" ? ["Үр, булцууны чийг"] : ["Ургац боловсорсон эсэхийг та талбай дээр шалгана — цаг агаар үүнийг хэлж чадахгүй.", "Үр, булцууны чийг"];
   if (!good.length) {
-    return { id: "harvest", level: "avoid", titleMn, summaryMn: "Ирэх 7 хоногт хуурай, тайван өдөр алга.", basisMn, unknownsMn, windows: [] };
+    return { id: "harvest", level: "avoid", titleMn, summaryMn: "Энэ 7 хоногт хураах хуурай, салхигүй өдөр алга.", basisMn, unknownsMn, windows: [] };
   }
   return {
     id: "harvest", level: input.maturity === "ready" ? "good" : "watch", titleMn,
-    summaryMn: `Хуурай, тайван өдрүүд: ${good.map((day) => shortDateMn(day.date)).join(", ")}.${input.maturity === "ready" ? "" : " Боловсролтоо шалгаарай."}`,
+    summaryMn: `${capital(daysListMn(good.map((day) => day.date), forecastToday(forecast)))} хураахад тохиромжтой.${input.maturity === "ready" ? "" : " Гүйцсэнийг шалгаарай."}`,
+    moreMn: [`Хуурай, салхи багатай өдрүүд: ${good.map((day) => relativeDayMn(day.date, forecastToday(forecast))).join(", ")}.`],
     basisMn, unknownsMn, windows: good.map((day) => ({ from: day.date, to: day.date })),
   };
 }
@@ -241,30 +307,32 @@ export function irrigationAdvice(forecast: FarmForecast): FarmAdvice {
   ];
   const unknownsMn = ["Таны хөрсний төрөл, ус барих чадвар", "Таримлын үе шатны ус хэрэглээ (ET₀ нь богино өвсний жишиг)", "Талбайн бодит хөрсний чийг — гараараа эсвэл мэдрэгчээр шалгаарай"];
   if (rainSoon >= FARM_RULES.irrigation.rainSoonMm) {
-    return { id: "irrigation", level: "watch", titleMn, summaryMn: `Ирэх 3 өдөрт ${one(rainSoon)} мм бороо орох төлөвтэй — услахаасаа өмнө хүлээгээд хөрсөө шалгаарай.`, basisMn, unknownsMn, windows: [] };
+    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Бороо орно — услахаа түр хүлээгээрэй.", moreMn: [`Ирэх 3 өдөрт ${one(rainSoon)} мм бороо орох төлөвтэй. Бороо орсны дараа хөрсөө шалгаарай.`], basisMn, unknownsMn, windows: [] };
   }
   if (deficit >= FARM_RULES.irrigation.deficitWatchMm) {
-    return { id: "irrigation", level: "watch", titleMn, summaryMn: `Сүүлийн долоо хоногт ууршилт бороогоос ${one(deficit)} мм илүү — хөрс хатаж болзошгүй, шалгаад шаардлагатай бол услаарай.`, basisMn, unknownsMn, windows: [] };
+    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Хөрс хатаж байна — шалгаад услаарай.", moreMn: [`Сүүлийн 7 хоногт ууршилт бороогоос ${one(deficit)} мм илүү байсан.`], basisMn, unknownsMn, windows: [] };
   }
-  return { id: "irrigation", level: "good", titleMn, summaryMn: "Сүүлийн долоо хоногийн бороо ууршилтыг ойролцоо нөхсөн; яаралтай услах шаардлага харагдахгүй.", basisMn, unknownsMn, windows: [] };
+  return { id: "irrigation", level: "good", titleMn, summaryMn: "Одоохондоо услах шаардлагагүй.", moreMn: ["Сүүлийн 7 хоногийн бороо ууршилтыг ойролцоо нөхсөн."], basisMn, unknownsMn, windows: [] };
 }
 
 export function windHailAdvice(forecast: FarmForecast): FarmAdvice {
-  const titleMn = "Хүчтэй салхи, мөндөр";
+  const titleMn = "Салхи, мөндөр";
   const days = upcoming(forecast);
   const windy = days.filter((day) => day.gustMaxMps >= FARM_RULES.wind.damagingGustMps);
   const hail = days.filter((day) => FARM_RULES.hailWeatherCodes.includes(day.weatherCode));
   const strongest = days.reduce((high, day) => (day.gustMaxMps > high.gustMaxMps ? day : high), days[0]!);
-  const basisMn = [`Хамгийн хүчтэй ширүүсэлт: ${shortDateMn(strongest.date)}, ${one(strongest.gustMaxMps)} м/с`];
+  const today = forecastToday(forecast);
+  const basisMn = [`Хамгийн хүчтэй ширүүсэлт: ${relativeDayMn(strongest.date, today)}, ${one(strongest.gustMaxMps)} м/с`];
   const unknownsMn = ["Мөндрийг загвар зөвхөн «мөндөртэй аадар» кодоор илэрхийлдэг — байршил, хэмжээг найдвартай таамаглахгүй.", `${FARM_RULES.wind.damagingGustMps} м/с нь Tsag-uur-ийн дотоод босго, албан ёсны сэрэмжлүүлэг биш.`];
   const summary: string[] = [];
-  if (windy.length) summary.push(`${windy.map((day) => shortDateMn(day.date)).join(", ")}-нд ${FARM_RULES.wind.damagingGustMps} м/с-ээс хүчтэй ширүүсэлт`);
-  if (hail.length) summary.push(`${hail.map((day) => shortDateMn(day.date)).join(", ")}-нд мөндөртэй аадрын дохио`);
+  if (windy.length) summary.push(`${capital(daysListMn(windy.map((day) => day.date), today))} хүчтэй салхи`);
+  if (hail.length) summary.push(`${windy.length ? daysListMn(hail.map((day) => day.date), today) : capital(daysListMn(hail.map((day) => day.date), today))} мөндөр орж магадгүй`);
   return {
     id: "wind",
     level: windy.length ? "avoid" : hail.length ? "watch" : "good",
     titleMn,
-    summaryMn: summary.length ? `${summary.join("; ")}. Хучлага, хүлэмжээ бэхлээрэй.` : "Ирэх 7 хоногт хор хохиролтой салхи, мөндрийн дохио алга.",
+    summaryMn: summary.length ? `${summary.join(", ")}. Хучлага, хүлэмжээ бэхлээрэй.` : "Хүчтэй салхи, мөндөр орохгүй.",
+    moreMn: windy.length ? [`${FARM_RULES.wind.damagingGustMps} м/с-ээс хүчтэй ширүүсэлт: ${windy.map((day) => `${relativeDayMn(day.date, today)} ${one(day.gustMaxMps)} м/с`).join(", ")}.`] : undefined,
     basisMn, unknownsMn,
     windows: [...windy, ...hail].map((day) => ({ from: day.date, to: day.date })),
   };
@@ -280,8 +348,8 @@ export function buildFarmAdvice(forecast: FarmForecast, input: FarmAdviceInput):
     return [
       {
         ...season,
-        summaryMn: `${season.summaryMn} Хяруу, шүршлэг, тариалалт, усалгаа, хураалтын зөвлөмж хөрс гэсэхэд гарна.`,
-        basisMn: [...season.basisMn, `Хамгийн хүйтэн шөнө: ${shortDateMn(coldest.date)}, ${one(coldest.minC)} °C`],
+        moreMn: ["Хяруу, шүршлэг, тариалалт, усалгаа, хураалтын зөвлөмж хөрс гэсэхэд гарна."],
+        basisMn: [...season.basisMn, `Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, forecastToday(forecast))}, ${one(coldest.minC)} °C`],
       },
       windHailAdvice(forecast),
     ];
