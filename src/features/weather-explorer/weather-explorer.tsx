@@ -64,8 +64,9 @@ const GRID_URL = "/api/weather-grid";
 // clearly dated data instead of nothing.
 const GRID_CACHE_NAME = "tsag-uur-weather-grid-v1";
 // A grid fetched longer ago than this is labelled stale even if the server
-// returned it without a warning.
-const STALE_AFTER_MS = 3 * 60 * 60 * 1_000;
+// returned it without a warning. The server refreshes every 3 h and calls it
+// overdue after 4.5 h (worker/jobs/grid-schedule.ts).
+const STALE_AFTER_MS = 4.5 * 60 * 60 * 1_000;
 
 type WeatherData =
   | { readonly status: "loading" }

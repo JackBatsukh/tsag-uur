@@ -10,6 +10,7 @@ import { FIRMS_KV_KEY, FIRMS_PRODUCTS, fetchFirmsPart, mergeFirms } from "../job
 import type { FirmsPart, FirmsSnapshot } from "../jobs/firms";
 import { assembleGrid, fetchGridPart, GRID_BATCHES, GRID_OBJECT_KEY, UpstreamBusy } from "../jobs/grid";
 import type { GridPart } from "../jobs/grid";
+import { gridRefreshDue } from "../jobs/grid-schedule";
 import { buildHeroSnapshot, HERO_KV_KEY } from "../jobs/hero";
 import { activePoints, pruneExpired, subscriptionPage, vapidKeys } from "../push/store";
 import { liveHub } from "./live-hub";
@@ -95,6 +96,11 @@ export class JobRunner extends DurableObject<Env> {
   private enqueuePipeline(pipeline: Pipeline): void {
     if (pipeline === "hero") this.enqueue("hero");
     if (pipeline === "grid") {
+      // Cron ticks and page-view kicks both pass here, so neither can spend
+      // Open-Meteo's daily allowance faster than the schedule permits.
+      const now = Date.now();
+      if (!gridRefreshDue(now, this.lastOk("grid:assemble"), Number(this.getBlob("grid:lastAttempt")) || null)) return;
+      this.setBlob("grid:lastAttempt", String(now));
       for (let batch = 0; batch < GRID_BATCHES; batch += 1) this.enqueue(`grid:${batch}`, { batch });
       this.enqueue("grid:assemble");
     }
@@ -113,7 +119,7 @@ export class JobRunner extends DurableObject<Env> {
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
 
-  /** Called by the cron trigger every 15 minutes. */
+  /** Called by the cron trigger every 15 minutes; the grid runs only when due (3 h). */
   async runCycle(): Promise<void> {
     for (const pipeline of ["hero", "grid", "firms", "alerts"] as const) this.enqueuePipeline(pipeline);
     await this.wake();
@@ -185,6 +191,10 @@ export class JobRunner extends DurableObject<Env> {
   }
 
   /* ---------------- tasks ---------------- */
+
+  private lastOk(task: string): number | null {
+    return this.sql.exec<{ last_ok: number | null }>("SELECT last_ok FROM status WHERE task = ?", task).toArray()[0]?.last_ok ?? null;
+  }
 
   private getBlob(key: string): string | null {
     return this.sql.exec<{ value: string }>("SELECT value FROM blobs WHERE key = ?", key).toArray()[0]?.value ?? null;

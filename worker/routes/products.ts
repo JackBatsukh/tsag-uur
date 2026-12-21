@@ -4,14 +4,11 @@ import { json, log } from "../http";
 import { FIRMS_KV_KEY, firmsBase } from "../jobs/firms";
 import type { FirmsSnapshot } from "../jobs/firms";
 import { GRID_OBJECT_KEY } from "../jobs/grid";
+import { GRID_MAX_AGE_MS, GRID_REFRESH_OVERDUE_MS } from "../jobs/grid-schedule";
 import { jobRunner } from "../objects/job-runner";
 import type { Pipeline } from "../objects/job-runner";
 
 const MINUTE = 60 * 1_000;
-/** The cron refreshes every 15 min; older than this means refreshes fail. */
-const GRID_REFRESH_OVERDUE_MS = 45 * MINUTE;
-/** Older grids are not served at all (same limit as before). */
-const GRID_MAX_AGE_MS = 6 * 60 * MINUTE;
 const FIRMS_FRESH_MS = 45 * MINUTE;
 const FIRMS_MAX_AGE_MS = 3 * 60 * MINUTE;
 

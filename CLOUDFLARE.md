@@ -68,7 +68,9 @@ npm run preview                       # next build + wrangler dev on :8787
 | 5 cron triggers | One: `*/15 * * * *`. |
 
 Open-Meteo's free API is for non-commercial use and allows about 10,000 calls per day.
-The grid uses 4 calls per cycle (384 per day). Point and farm calls are cached for 30 min per ~5 km cell.
+The map grid asks for 231 locations per refresh, and each location appears to count as a call: refreshing every 15 minutes
+ran into 429 every evening. It now refreshes every 3 hours (about 1,850 locations per day), retries at most hourly after a
+failure, and a grid up to 18 hours old is still served, marked as stale. `/api/health` shows `lastOk` and the last error per task. Point and farm calls are cached for 30 min per ~5 km cell.
 
 ## Rollback
 
