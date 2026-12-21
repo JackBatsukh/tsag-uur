@@ -27,6 +27,7 @@
     "./**/*.ts",
     "./**/*.tsx",
     "../tests/push-store.test.ts",
+    "../tests/livestock-notice.test.ts",
     "../tests/webpush.test.ts"
   ]
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { requestWeather, roundedKm } from "@/lib/weather-request";
+
 import { LIVESTOCK_CHANGE_EVENT, subscribeLivestock } from "./livestock-map-flag";
 import type { LivestockWeatherHour } from "./livestock-estimate";
 import { MAX_RADIUS_KM, MIN_RADIUS_KM, speciesByLabel } from "./livestock-species";
@@ -240,11 +242,13 @@ export async function fetchLivestockWeather(draft: MissingLivestockDraft): Promi
     lon: String(point.longitude),
     lastSeen: new Date(draft.lastSeenTime).toISOString(),
   });
-  const response = await fetch(`/api/livestock-search?${query}`, { cache: "no-store" });
-  const body = await response.json() as LivestockSearchPayload | { readonly error?: string };
-  if (!response.ok || !("hourly" in body)) {
-    throw new Error("error" in body && body.error ? body.error : "Цаг агаарын архив татаж чадсангүй.");
-  }
+  const body = await requestWeather<LivestockSearchPayload>(`/api/livestock-search?${query}`, async () => {
+    const { fetchLivestockHistory } = await import("./fetch-livestock-weather");
+    const history = await fetchLivestockHistory(
+      roundedKm(point.latitude), roundedKm(point.longitude), Date.parse(draft.lastSeenTime), Date.now());
+    if (!history) throw new Error("No weather for this time");
+    return history;
+  }, "Цаг агаарын архив татаж чадсангүй.", { cache: "no-store" });
   const snapshot: LivestockWeatherSnapshot = {
     key,
     fetchedAt: body.fetchedAt,

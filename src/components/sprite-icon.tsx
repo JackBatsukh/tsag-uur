@@ -4,7 +4,7 @@ export type SpriteIconName =
   | "arrow" | "back" | "bell" | "brand" | "check" | "chevron-down" | "clock"
   | "close" | "copy" | "database" | "droplet" | "fire" | "flask" | "home"
   | "humidity" | "info" | "layers" | "lite" | "livestock" | "location" | "map"
-  | "menu" | "message" | "pause" | "person" | "person-search" | "play"
+  | "menu" | "message" | "phone" | "pause" | "person" | "person-search" | "play"
   | "report" | "road" | "search" | "share" | "shield" | "sos" | "sprout"
   | "weather" | "wind"
   | "alert" | "cloud" | "partly" | "rain" | "snow" | "spray" | "storm" | "sun" | "wheat";

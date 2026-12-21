@@ -15,7 +15,8 @@ export const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://tile.openstreetmap.org",
   // 'self' covers same-origin wss: for /api/live.
-  "connect-src 'self' https://tile.openstreetmap.org",
+  // Open-Meteo: phones ask it directly when the Worker's shared address is over the limit.
+  "connect-src 'self' https://tile.openstreetmap.org https://api.open-meteo.com https://air-quality-api.open-meteo.com",
   "worker-src 'self' blob:",
   "font-src 'self' data:",
   "manifest-src 'self'",

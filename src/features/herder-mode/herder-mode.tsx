@@ -19,6 +19,7 @@ const SosView = dynamic(() => loadSos().then((module) => module.SosView), { ssr:
 const SearchViews = dynamic(() => loadSearch().then((module) => module.SearchViews), { ssr: false });
 const ConditionsViews = dynamic(() => import("./herder-conditions-views").then((module) => module.ConditionsViews), { ssr: false });
 const CommunityViews = dynamic(() => import("./herder-community-views").then((module) => module.CommunityViews), { ssr: false });
+const LostView = dynamic(() => import("./herder-lost-view").then((module) => module.LostView), { ssr: false });
 const HerderMenu = dynamic(() => import("./herder-menu").then((module) => module.HerderMenu), { ssr: false });
 
 export const HERDER_STORAGE_PREFIX = "tsag-uur-herder-v2";
@@ -27,13 +28,20 @@ export const CONTACTS_KEY = `${HERDER_STORAGE_PREFIX}-trusted-contacts`;
 /** The screen named in the address, e.g. /herder#livestock; the feed otherwise. */
 function viewFromHash(): HerderView {
   const name = window.location.hash.slice(1);
+  if (name.startsWith("lost=")) return "lost";
   return isHerderView(name) ? name : "home";
+}
+
+/** The notice a notification points to: /herder#lost=<id>. */
+function noticeFromHash(): string {
+  return /^#lost=([0-9a-f]{32})$/.exec(window.location.hash)?.[1] ?? "";
 }
 
 export function HerderMode() {
   const [view, setView] = useState<HerderView>("home");
   // The hub this screen was opened from; "back" returns there.
   const [hub, setHub] = useState<HerderView | null>(null);
+  const [noticeId, setNoticeId] = useState("");
   const [online, setOnline] = useState(true);
   const [contacts, setContacts] = useState("");
   const savedLocation = useSavedLocation();
@@ -43,10 +51,14 @@ export function HerderMode() {
       setOnline(navigator.onLine);
       setContacts(window.localStorage.getItem(CONTACTS_KEY) ?? "");
       setView(viewFromHash());
+      setNoticeId(noticeFromHash());
     }, 0);
     const updateOnline = () => setOnline(navigator.onLine);
     // The phone's own back button moves between screens.
-    const followAddress = () => setView(viewFromHash());
+    const followAddress = () => {
+      setView(viewFromHash());
+      setNoticeId(noticeFromHash());
+    };
     window.addEventListener("online", updateOnline);
     window.addEventListener("offline", updateOnline);
     window.addEventListener("popstate", followAddress);
@@ -90,6 +102,7 @@ export function HerderMode() {
       <HerderNav view={view} openView={openView} />
       <main id="herder-main" className="herder-main" tabIndex={-1}>
         {view === "home" ? <HerderHome openView={openView} /> : null}
+        {view === "lost" ? <LostView id={noticeId} onBack={back} /> : null}
         {view === "menu" ? <HerderMenu openView={openView} /> : null}
         {view === "sos" ? <SosView contacts={contacts} onBack={back} /> : null}
         {view === "livestock" || view === "person" ? <SearchViews view={view} contacts={contacts} onBack={back} /> : null}

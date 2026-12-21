@@ -6,7 +6,7 @@ How the pieces fit is in [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) 
 | Binding | Service | Holds |
 | --- | --- | --- |
 | `ASSETS` | Static Assets | the Next.js static export (`out/`) |
-| `DB` | D1 `tsag-uur-db` | push subscriptions, their points, sent-alert and daily counters |
+| `DB` | D1 `tsag-uur-db` | push subscriptions, their points, sent-alert and daily counters; missing-livestock notices (migration 0002, needed by `/api/livestock-notice`) |
 | `WEATHER_KV` | KV | the home-hero snapshot and the NASA FIRMS snapshot |
 | `PRODUCTS` | R2 `tsag-uur-products` | `weather-grid/latest.json` |
 | `JOBS` | Durable Object `JobRunner` | the background task queue (one task per alarm) |
@@ -67,7 +67,7 @@ npm run preview                       # next build + wrangler dev on :8787
 | 100,000 requests per day | Static assets are served without running the Worker. `/` and `/api/*` count. |
 | 5 cron triggers | One: `*/15 * * * *`. |
 
-Open-Meteo's free API is for non-commercial use and allows about 10,000 calls per day.
+Open-Meteo's free API is for non-commercial use and allows about 10,000 calls per day. The Worker shares its address with other sites, so it can get 429 much earlier; browsers then ask Open-Meteo directly (ADR-034). The map grid and push weather alerts wait until the Worker can fetch again.
 The map grid asks for 231 locations per refresh, and each location appears to count as a call: refreshing every 15 minutes
 ran into 429 every evening. It now refreshes every 3 hours (about 1,850 locations per day), retries at most hourly after a
 failure, and a grid up to 18 hours old is still served, marked as stale. `/api/health` shows `lastOk` and the last error per task. Point and farm calls are cached for 30 min per ~5 km cell.

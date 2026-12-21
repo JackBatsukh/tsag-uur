@@ -11,6 +11,7 @@ import type { PickedLocation } from "@/features/location/location-picker";
 
 import { estimateLivestockArea } from "./livestock-estimate";
 import { setLivestockOnMap } from "./livestock-map-flag";
+import { LivestockNoticeCard } from "./livestock-notice-card";
 import { livestockOverlay } from "./livestock-overlay";
 import {
   LIVESTOCK_ASSUMPTIONS_MN,
@@ -264,6 +265,8 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
       </details>
     </section> : null}
+
+    {estimate && currentKey ? <LivestockNoticeCard estimate={estimate} draft={draft} zoneKey={`${currentKey}|${draft.species}|${radius}|${draft.observedDirectionDegrees}`} /> : null}
 
     {preview ? <section className="preview-card">
       <DataBadge kind="local">Илгээгээгүй тэмдэглэл</DataBadge>

@@ -113,7 +113,7 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
     setStatus("Бүртгэж байна…");
     try {
       await enablePush(settings);
-      setStatus("Мэдэгдэл асаалаа. Аюултай цаг агаар таарвал энэ утсанд ирнэ.");
+      setStatus("Мэдэгдэл асаалаа. Сонгосон зүйл таарвал энэ утсанд ирнэ.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Бүртгэж чадсангүй.");
       setSupport(pushSupport());
@@ -200,7 +200,7 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
             </button>
           </>
         )}
-        <p className="alert-muted">Нэг анхааруулга өдөрт нэг удаа, нийт өдөрт 4-өөс ихгүй мэдэгдэл ирнэ. Шалгалт 15 минут тутам хийгдэнэ, заримдаа хоцорч болно.</p>
+        <p className="alert-muted">Нэг анхааруулга өдөрт нэг удаа, нийт өдөрт 4-өөс ихгүй мэдэгдэл ирнэ. Ойр хавьд алга болсон малын мэдэгдэл үүнээс тусдаа, өдөрт 3 хүртэл. Шалгалт 15 минут тутам хийгдэнэ, заримдаа хоцорч болно.</p>
         <p className="alert-status" role="status" aria-live="polite">{status}</p>
       </section>
     </div>

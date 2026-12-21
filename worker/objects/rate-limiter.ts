@@ -13,6 +13,11 @@ export const RATE_LIMITS = {
   write: { limit: 10, windowMs: 60_000 },
   /** Requests that reach Open-Meteo (cache misses, herder and livestock). */
   upstream: { limit: 40, windowMs: 60_000 },
+  /** Missing-livestock notices sent to other people's phones. Many phones can
+      share one mobile address, so the strict limit is per phone number (D1). */
+  notice: { limit: 10, windowMs: 60 * 60_000 },
+  /** Opening a notice or checking how it is going. */
+  noticeRead: { limit: 60, windowMs: 60_000 },
   /** WebSocket connections to the live hub. */
   live: { limit: 12, windowMs: 60_000 },
 } as const;
@@ -22,19 +27,19 @@ export type RateLimitGroup = keyof typeof RATE_LIMITS;
 const SHARDS = 16;
 
 export class RateLimiter extends DurableObject<Env> {
-  private readonly windows = new Map<string, { start: number; count: number }>();
+  private readonly windows = new Map<string, { start: number; windowMs: number; count: number }>();
   private lastSweep = 0;
 
   /** Counts one request; returns false once the key is over its limit. */
   hit(key: string, limit: number, windowMs: number): boolean {
     const now = Date.now();
-    if (now - this.lastSweep > windowMs) {
-      for (const [stored, window] of this.windows) if (now - window.start >= windowMs) this.windows.delete(stored);
+    if (now - this.lastSweep > 60_000) {
+      for (const [stored, window] of this.windows) if (now - window.start >= window.windowMs) this.windows.delete(stored);
       this.lastSweep = now;
     }
     const window = this.windows.get(key);
     if (!window || now - window.start >= windowMs) {
-      this.windows.set(key, { start: now, count: 1 });
+      this.windows.set(key, { start: now, windowMs, count: 1 });
       return true;
     }
     window.count += 1;

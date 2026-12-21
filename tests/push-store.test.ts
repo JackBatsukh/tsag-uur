@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { parseSubscribeRequest } from "../src/features/alerts/push-subscription.ts";
@@ -17,64 +14,7 @@ import {
   subscriptionPage,
 } from "../worker/push/store.ts";
 
-/**
- * The D1 calls in worker/push/store.ts, run against the real migration on
- * Node's built-in SQLite (D1 is SQLite) through a minimal D1-shaped adapter.
- */
-type Value = string | number | null;
-
-class Statement {
-  private readonly db: DatabaseSync;
-  private readonly sql: string;
-  private readonly params: Value[];
-  constructor(db: DatabaseSync, sql: string, params: Value[] = []) {
-    this.db = db;
-    this.sql = sql;
-    this.params = params;
-  }
-  bind(...params: Value[]) {
-    return new Statement(this.db, this.sql, params);
-  }
-  async all<Row>() {
-    return { results: this.rows() as Row[] };
-  }
-  async first<Row>() {
-    return (this.rows()[0] ?? null) as Row | null;
-  }
-  async run() {
-    this.rows();
-    return { success: true };
-  }
-  rows(): unknown[] {
-    // D1 binds numbered "?N" positionally; node:sqlite treats them as names.
-    const ordered: Value[] = [];
-    const sql = this.sql.replace(/\?(\d+)/g, (_, index: string) => {
-      ordered.push(this.params[Number(index) - 1] ?? null);
-      return "?";
-    });
-    return this.db.prepare(sql).all(...(ordered.length ? ordered : this.params)).map((row) => ({ ...row }));
-  }
-}
-
-function d1(): D1Database {
-  const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec(readFileSync(path.join(import.meta.dirname, "..", "migrations", "0001_push.sql"), "utf8"));
-  return {
-    prepare: (sql: string) => new Statement(db, sql),
-    batch: async (statements: Statement[]) => {
-      db.exec("BEGIN");
-      try {
-        const results = statements.map((statement) => ({ results: statement.rows() }));
-        db.exec("COMMIT");
-        return results;
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  } as unknown as D1Database;
-}
+import { memoryD1 as d1 } from "./memory-d1.ts";
 
 const KEYS = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
 const HOUR = 60 * 60 * 1_000;

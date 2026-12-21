@@ -12,6 +12,10 @@ import { assembleGrid, fetchGridPart, GRID_BATCHES, GRID_OBJECT_KEY, UpstreamBus
 import type { GridPart } from "../jobs/grid";
 import { gridRefreshDue } from "../jobs/grid-schedule";
 import { buildHeroSnapshot, HERO_KV_KEY } from "../jobs/hero";
+import { runNoticeStep } from "../jobs/notices";
+import type { NoticeStep } from "../jobs/notices";
+import { pruneNotices } from "../push/notices";
+import { sendWebPush } from "../push/webpush";
 import { activePoints, pruneExpired, subscriptionPage, vapidKeys } from "../push/store";
 import { liveHub } from "./live-hub";
 
@@ -27,7 +31,8 @@ import { liveHub } from "./live-hub";
  *   firms:0..2, merge    NASA FIRMS products -> KV (when a key is set)
  *   alerts:plan          prune D1, split subscribed points into steps
  *   alerts:points:k      Open-Meteo for 50 points -> alerts per point
- *   alerts:send          10 subscriptions per step -> Web Push
+ *   alerts:send          5 subscriptions per step -> Web Push
+ *   notice:*             a missing-livestock notice -> Web Push, 5 people per step
  */
 export type Pipeline = "hero" | "grid" | "firms" | "alerts";
 
@@ -58,6 +63,7 @@ function statusNameOf(task: string): string {
   if (/^firms:\d+$/.test(task)) return "firms:product";
   if (task.startsWith("alerts:points:")) return "alerts:points";
   if (task.startsWith("alerts:send")) return "alerts:send";
+  if (task.startsWith("notice:")) return "notice:send";
   return task;
 }
 
@@ -133,6 +139,16 @@ export class JobRunner extends DurableObject<Env> {
     this.setBlob(key, String(Date.now()));
     this.enqueuePipeline(pipeline);
     await this.wake();
+  }
+
+  /** Tells people near a missing-livestock zone, or that the animals were found. */
+  async sendNotice(id: string, kind: NoticeStep["kind"]): Promise<void> {
+    this.enqueueNotice({ id, kind, after: "", pass: 1, failed: 0 }, 0);
+    await this.wake();
+  }
+
+  private enqueueNotice(step: NoticeStep, delayMs: number): void {
+    this.enqueue(`notice:${step.kind}:${step.id}:${step.pass}:${step.after}`, step, Date.now() + delayMs);
   }
 
   async status(): Promise<{ readonly pending: number; readonly tasks: readonly TaskStatus[] }> {
@@ -284,6 +300,12 @@ export class JobRunner extends DurableObject<Env> {
     if (name === "alerts:plan") {
       if (!vapidKeys(this.env)) return { skipped: true };
       await pruneExpired(this.env.DB, now, DEDUPE_MS);
+      try {
+        await pruneNotices(this.env.DB, now);
+      } catch (error) {
+        // Migration 0002 not applied yet: weather alerts must still go out.
+        log("warn", "notices.prune_failed", { error: errorMessage(error) });
+      }
       const points = await activePoints(this.env.DB, now);
       this.deleteBlobs("alerts:");
       for (let start = 0, step = 0; start < points.length; start += ALERT_POINTS_PER_STEP, step += 1) {
@@ -328,6 +350,19 @@ export class JobRunner extends DurableObject<Env> {
     }
 
     if (name.startsWith("alerts:send:")) return this.execute("alerts:send", payload);
+
+    if (name.startsWith("notice:")) {
+      const keys = vapidKeys(this.env);
+      if (!keys) return { skipped: true };
+      const { sent, next } = await runNoticeStep(
+        this.env.DB,
+        payload as unknown as NoticeStep,
+        (recipient, message) => sendWebPush(recipient.subscription, JSON.stringify(message), keys, { ttl: 24 * 60 * 60, urgency: "high" }),
+        now,
+      );
+      if (next) this.enqueueNotice(next, next.delayMs);
+      return { sent };
+    }
 
     throw new Error(`Unknown task ${name}`);
   }

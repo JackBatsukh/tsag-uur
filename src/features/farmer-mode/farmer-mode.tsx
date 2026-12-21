@@ -12,6 +12,7 @@ import { LocationPicker, useResolvedLabel } from "@/features/location/location-p
 import type { PickedLocation } from "@/features/location/location-picker";
 import { formatMnCalendarDay, formatMnTime } from "@/lib/format-mn";
 import { weatherCodeLabelMn } from "@/lib/weather-code";
+import { requestWeather } from "@/lib/weather-request";
 
 import { CROP_LABELS_MN, CROP_TYPES, MATURITY_LABELS_MN, MATURITY_VALUES, NOTE_KIND_LABELS_MN, NOTE_KINDS } from "./config";
 import { buildFarmAdvice, forecastToday, isOffSeason, relativeDayMn, windowMn } from "./farm-advisory";
@@ -154,10 +155,12 @@ function FieldForecast({ field, children }: FieldForecastProps) {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/farm-forecast?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`)
-      .then(async (response) => {
-        const body = await response.json() as FarmForecast | { readonly error?: string };
-        if (!response.ok || !("days" in body)) throw new Error("error" in body && body.error ? body.error : "Урьдчилсан төлөв татаж чадсангүй.");
+    requestWeather<FarmForecast>(
+      `/api/farm-forecast?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`,
+      async () => (await import("./fetch-farm-forecast")).fetchFarmForecast(latitude, longitude),
+      "Урьдчилсан төлөв татаж чадсангүй.",
+    )
+      .then((body) => {
         if (active) setResult({ key, forecast: body });
       })
       .catch((error: unknown) => {

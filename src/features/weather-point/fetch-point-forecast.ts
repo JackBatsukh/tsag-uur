@@ -10,7 +10,7 @@ import type { PointForecast } from "./point-forecast";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 
-/** Server-only: one Open-Meteo Best Match request for an already rounded point. */
+/** One Open-Meteo Best Match request for an already rounded point. Worker, or the browser as a fallback. */
 export async function fetchPointForecast(latitude: number, longitude: number): Promise<PointForecast> {
   const url = new URL(OPEN_METEO_URL);
   url.searchParams.set("latitude", latitude.toFixed(2));

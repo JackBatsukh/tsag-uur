@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { requestWeather } from "@/lib/weather-request";
+
 import { isAlertType } from "./alert-rules";
 import type { AlertType, WeatherAlert } from "./alert-rules";
 
@@ -193,7 +195,9 @@ export async function renewPushIfDue(settings: AlertSettings): Promise<void> {
 
 export async function fetchAlerts(point: { latitude: number; longitude: number }, signal?: AbortSignal): Promise<readonly WeatherAlert[]> {
   const query = new URLSearchParams({ lat: String(roundForAlerts(point.latitude)), lon: String(roundForAlerts(point.longitude)) });
-  const response = await fetch(`/api/alerts?${query}`, { signal });
-  if (!response.ok) throw new Error("Анхааруулга шалгах мэдээ татагдсангүй.");
-  return ((await response.json()) as { alerts: readonly WeatherAlert[] }).alerts;
+  const body = await requestWeather<{ alerts: readonly WeatherAlert[] }>(`/api/alerts?${query}`, async () => {
+    const { fetchPointAlerts } = await import("./fetch-point-alerts");
+    return fetchPointAlerts(point);
+  }, "Анхааруулга шалгах мэдээ татагдсангүй.", { signal });
+  return body.alerts;
 }

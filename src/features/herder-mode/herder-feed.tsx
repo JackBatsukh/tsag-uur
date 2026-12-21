@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { SpriteIcon } from "@/components/sprite-icon";
 import type { SpriteIconName } from "@/components/sprite-icon";
 import { WeatherIcon } from "@/components/weather-icon";
-import { renewPushIfDue, useAlertSettings } from "@/features/alerts/alert-client";
+import { enablePush, renewPushIfDue, useAlertSettings } from "@/features/alerts/alert-client";
 import { LocationPicker, useMyLocation, useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { usePointForecast } from "@/features/weather-point/use-point-forecast";
@@ -87,6 +87,48 @@ function WeatherPost({ place, label, now, openView, onChangePlace }: { readonly 
   </Post>;
 }
 
+const NEIGHBOUR_ASKED_KEY = "tsag-uur-herder-v2-neighbour-asked";
+const LOST_TYPE = "herder-lost-livestock";
+
+/**
+ * Notices reach only people who turned them on, so ask once. Someone who
+ * already gets weather alerts adds them with one tap; others go to settings.
+ */
+function NeighbourPost({ openView }: { readonly openView: OpenView }) {
+  const settings = useAlertSettings();
+  const [hidden, setHidden] = useState(() => readLocal(NEIGHBOUR_ASKED_KEY) === true);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pushOn = settings?.push === true;
+  if (hidden || (pushOn && settings.types.includes(LOST_TYPE))) {
+    return status ? <p className="action-status" role="status">{status}</p> : null;
+  }
+  const hide = () => {
+    setHidden(true);
+    try {
+      window.localStorage.setItem(NEIGHBOUR_ASKED_KEY, "true");
+    } catch {
+      // Asked again next visit.
+    }
+  };
+  const accept = async () => {
+    if (!settings || !pushOn) { openView("notifications"); return; }
+    setBusy(true);
+    try {
+      await enablePush({ ...settings, types: [...settings.types, LOST_TYPE] });
+      setStatus("Асаалаа. Ойр хавьд мал алга болбол утсанд тань ирнэ.");
+    } catch (reason) {
+      setStatus(reason instanceof Error ? reason.message : "Асааж чадсангүй.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <Post view="notifications" title="Айл хөршдөө туслах уу?" meta="Ойр хавьд мал алга болбол утсанд тань мэдэгдэнэ" actions={<>
+    <button type="button" onClick={() => void accept()} disabled={busy}><SpriteIcon name="bell" />{busy ? "Асааж байна…" : "Туслах"}</button>
+    <Action icon="close" onClick={hide}>Одоо биш</Action>
+  </>}>{status ? <p className="post__error" role="alert">{status}</p> : null}</Post>;
+}
+
 /** The home feed: live cards for the herder's place, then what this phone keeps. */
 export function HerderFeed({ openView }: { readonly openView: OpenView }) {
   const [place, setPlace] = useMyLocation();
@@ -114,6 +156,7 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
     </section> : null}
     {place ? <HazardPost place={place} label={label} openView={openView} /> : null}
     {place ? <WeatherPost place={place} label={label} now={now} openView={openView} onChangePlace={() => setChanging(true)} /> : null}
+    <NeighbourPost openView={openView} />
     {livestock ? <Post
       view="livestock"
       title={`Алга болсон мал: ${livestock.species}${livestock.count ? ` · ${livestock.count}` : ""}`}

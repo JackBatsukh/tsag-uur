@@ -127,7 +127,9 @@ export type HerderView =
   | "weather"
   | "notifications"
   | "profile"
-  | "menu";
+  | "menu"
+  /** A neighbour's missing animals, opened from a notification. */
+  | "lost";
 
 export type DeliveryStatus = "draft" | "ready" | "opened" | "sent" | "delivered" | "failed" | "unknown";
 export type ReportStatus = "draft" | "submitted" | "awaiting-review" | "verified" | "disputed" | "rejected" | "resolved";

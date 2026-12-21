@@ -77,12 +77,12 @@ export default function LivestockAreaMap({ overlay, onFail }: LivestockAreaMapPr
     const schedule = () => renderer.schedule();
     map.on("move", schedule);
     map.on("resize", schedule);
-    map.on("load", () => {
-      renderer.setData(overlayRef.current);
-      framedKeyRef.current = overlayRef.current.key;
-      fit(map, renderer, false);
-      setReady(true);
-    });
+    // Draw and frame the zone before any tile arrives: on a slow network the
+    // zone shows at once, and only the tiles around it are downloaded.
+    renderer.setData(overlayRef.current);
+    framedKeyRef.current = overlayRef.current.key;
+    fit(map, renderer, false);
+    map.on("load", () => setReady(true));
     return () => {
       renderer.dispose();
       map.remove();
@@ -96,14 +96,14 @@ export default function LivestockAreaMap({ overlay, onFail }: LivestockAreaMapPr
     overlayRef.current = overlay;
     const map = mapRef.current;
     const renderer = rendererRef.current;
-    if (!map || !renderer || !ready) return;
+    if (!map || !renderer) return;
     renderer.setData(overlay);
     // Re-frame only for a new sighting or radius, not on every re-render.
     if (framedKeyRef.current !== overlay.key) {
       framedKeyRef.current = overlay.key;
       fit(map, renderer, true);
     }
-  }, [overlay, ready]);
+  }, [overlay]);
 
   const recentre = () => {
     if (mapRef.current && rendererRef.current) fit(mapRef.current, rendererRef.current, true);

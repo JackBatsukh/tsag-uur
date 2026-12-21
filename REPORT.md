@@ -405,3 +405,20 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Fix.** The error page reloads once for a missing file and returns to the same screen (`src/lib/chunk-reload.ts`); a second failure within a minute is shown, so it cannot loop. Livestock search and help are also loaded 4 s after the page opens (not with Save-Data), so they open in an old tab and without a network.
 - **Removed.** "Замын нөхцөл" and "Тэмдэглэл бичих", with their cards, code and tests. Notes already saved stay in the browser until the user clears local data.
 - **Messages.** When Open-Meteo refuses a request, the text no longer blames the herder's network.
+
+## Herder mode: tell households near the missing-livestock zone
+
+- **Owner.** After the zone is estimated, "Ойролцоох айлуудад мэдэгдэх" takes a phone number and consent, sends a notice, and shows how many phones it was sent to. "Мал олдсон" wipes the details and tells the same people. If the zone changes, a new notice replaces the old one.
+- **Receivers.** People who turned on "Ойр хавьд мал алга болсон" and saved a place inside the zone or within 5 km of it. The text gives the distance and direction from their own place. The link opens `/herder#lost=<id>` with the animals, a call button and the zone on a map. A card on the home feed asks people to turn it on.
+- **Push was broken before this change.** The service worker never finished installing, on the live site too: it read file names from the page with a trailing backslash, got 404 and gave up, so no browser could subscribe. Fixed in `public/sw.js`, with tests.
+- **Map.** The zone is drawn before the map tiles arrive, and only nearby tiles are downloaded.
+- **Checks.** typecheck and lint pass, `npm test` passes 120 of 120, `npm run build` passes. On a local Worker with Chrome at 390 px: opting in, a notice accepted by Google's push service for one browser, "found" accepted for the same browser, the notification handler displaying the message, the owner's form, and the neighbour's screen with tiles blocked and allowed.
+- **Not tested.** Real phones, iPhones, and arrival of a push over the network: the test browser did not list it. Migration 0002 was applied to the live database on 2026-12-21; the code still has to be deployed.
+- **Limits.** The sender's phone number is not verified. "Sent" means accepted by the push service, not read.
+
+## Weather when the server is over the Open-Meteo limit
+
+- **Cause.** On 2026-12-21 the live Worker got 429 while the same request from a home network got 200. The limit counts per address, and the Worker shares its address with other sites.
+- **Change.** When a weather route answers 502, the phone asks Open-Meteo itself (ADR-034). No new provider, account or cost.
+- **Checks.** typecheck and lint pass, `npm test` passes 123 of 123, `npm run build` passes. In headless Chrome with all five weather routes forced to 502, the herder home and weather screens, the livestock zone with its notice card, the farmer page and the citizen forecast loaded real data.
+- **Not covered.** The map grid keeps its last good copy, and push weather alerts stop, until the Worker can fetch again.

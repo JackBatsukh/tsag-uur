@@ -39,6 +39,8 @@ export type AlertType =
   | "herder-cold"
   | "herder-cold-snap"
   | "herder-wind"
+  /** Not weather: sent when a herder reports animals missing nearby. */
+  | "herder-lost-livestock"
   | "farm-frost"
   | "farm-hail"
   | "farm-heavy-rain"
@@ -112,6 +114,7 @@ export const ALERT_DEFINITIONS: Readonly<Record<AlertType, { readonly group: Ale
   "herder-cold": { group: "herder", labelMn: "Хахир хүйтэн" },
   "herder-cold-snap": { group: "herder", labelMn: "Огцом хүйтрэлт" },
   "herder-wind": { group: "herder", labelMn: "Хүчтэй салхи" },
+  "herder-lost-livestock": { group: "herder", labelMn: "Ойр хавьд мал алга болсон" },
   "farm-frost": { group: "farmer", labelMn: "Хяруу" },
   "farm-hail": { group: "farmer", labelMn: "Мөндөр" },
   "farm-heavy-rain": { group: "farmer", labelMn: "Аадар бороо" },

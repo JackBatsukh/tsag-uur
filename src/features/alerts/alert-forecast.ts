@@ -1,4 +1,4 @@
-// Server-side only: imported by API routes.
+// Used by the Worker, and by the browser only when the Worker cannot fetch.
 import type { AlertHour } from "./alert-rules";
 
 /**

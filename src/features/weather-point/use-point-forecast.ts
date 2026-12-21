@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { requestWeather } from "@/lib/weather-request";
+
 import { insidePointBounds, roundToGrid } from "./point-forecast";
 import type { PointForecast, PointForecastState } from "./point-forecast";
 
@@ -90,10 +92,13 @@ export function usePointForecast(
       return () => window.clearTimeout(showSaved);
     }
     const [lat, lon] = key.split(",");
-    fetch(`/api/point-forecast?lat=${lat}&lon=${lon}`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json() as PointForecast | { readonly error?: string };
-        if (!response.ok || !("current" in body)) throw new Error("error" in body && body.error ? body.error : `HTTP ${response.status}`);
+    requestWeather<PointForecast>(
+      `/api/point-forecast?lat=${lat}&lon=${lon}`,
+      async () => (await import("./fetch-point-forecast")).fetchPointForecast(Number(lat), Number(lon)),
+      "Урьдчилсан мэдээ татагдсангүй.",
+      { signal: controller.signal },
+    )
+      .then((body) => {
         window.clearTimeout(showSaved);
         setState({ key, value: { status: body.stale ? "stale" : "ready", forecast: body } });
         if (!body.stale) store(key, body);

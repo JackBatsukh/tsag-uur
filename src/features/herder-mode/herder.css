@@ -533,6 +533,53 @@
   height: 1rem;
 }
 
+/* ---------- Missing-livestock notices ---------- */
+
+.notice-card form {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.notice-card .primary-button {
+  margin-top: 0;
+}
+
+.notice-card__sent {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--ok-bg);
+  font-weight: var(--weight-semibold);
+}
+
+.notice-card__sent svg { color: var(--ok); }
+.notice-card .notice-card__changed { margin: var(--s-4) 0 0; color: var(--ink-2); font-size: var(--text-sm); }
+
+.notice-card .notice-card__status {
+  margin: var(--s-3) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.lost-facts {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.lost-facts p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lost-facts svg { color: var(--accent); }
+.lost-call { width: 100%; margin-top: 0; text-decoration: none; }
+.data-card .lost-legend { margin: var(--s-3) 0 0; color: var(--ink-2); font-size: var(--text-sm); }
+
 /* ---------- Data badges (text + colour, never colour alone) ---------- */
 
 .data-badge {

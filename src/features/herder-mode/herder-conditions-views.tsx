@@ -7,17 +7,20 @@ import { FireHotspotsPanel } from "@/features/fire/fire-hotspots-panel";
 import { LocationPicker, useMyLocation } from "@/features/location/location-picker";
 import { formatMnTime } from "@/lib/format-mn";
 
+import { requestWeather, roundedKm } from "@/lib/weather-request";
 import { weatherCodeLabelMn } from "@/lib/weather-code";
 import { HazardResult, useHazards } from "./hazards";
 import { SectionRows } from "./herder-sections";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import type { HerderForecastPayload, HerderView } from "./types";
 
-async function requestForecast(latitude: number, longitude: number): Promise<HerderForecastPayload> {
-  const response = await fetch(`/api/herder-forecast?lat=${latitude}&lon=${longitude}`, { cache: "no-store" });
-  const body = await response.json() as HerderForecastPayload | { readonly error?: string };
-  if (!response.ok || !("current" in body)) throw new Error("error" in body ? body.error : "Мэдээлэл татаж чадсангүй.");
-  return body;
+function requestForecast(latitude: number, longitude: number): Promise<HerderForecastPayload> {
+  return requestWeather(
+    `/api/herder-forecast?lat=${latitude}&lon=${longitude}`,
+    async () => (await import("./fetch-herder-forecast")).fetchHerderForecast(roundedKm(latitude), roundedKm(longitude)),
+    "Мэдээлэл татаж чадсангүй.",
+    { cache: "no-store" },
+  );
 }
 
 function FireView({ onBack }: { readonly onBack: () => void }) {

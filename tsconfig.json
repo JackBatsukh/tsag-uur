@@ -43,6 +43,8 @@
     "out",
     ".wrangler",
     "tests/push-store.test.ts",
+    "tests/memory-d1.ts",
+    "tests/livestock-notice.test.ts",
     "tests/webpush.test.ts"
   ]
 }

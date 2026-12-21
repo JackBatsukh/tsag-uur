@@ -1,13 +1,7 @@
-import { alertPointKey, fetchAlertHours, isInMongolia, roundAlertPoint } from "@/features/alerts/alert-forecast";
-import { evaluateAlerts } from "@/features/alerts/alert-rules";
+import { alertPointKey, isInMongolia, roundAlertPoint } from "@/features/alerts/alert-forecast";
 import type { WeatherAlert } from "@/features/alerts/alert-rules";
-import {
-  FARM_DAILY_VARIABLES,
-  FARM_FORECAST_DAYS,
-  FARM_HOURLY_VARIABLES,
-  FARM_PAST_DAYS,
-  normalizeOpenMeteoFarm,
-} from "@/features/farmer-mode/farm-forecast";
+import { fetchPointAlerts } from "@/features/alerts/fetch-point-alerts";
+import { fetchFarmForecast } from "@/features/farmer-mode/fetch-farm-forecast";
 import type { FarmForecast } from "@/features/farmer-mode/farm-forecast";
 import { fetchPointForecast } from "@/features/weather-point/fetch-point-forecast";
 import { insidePointBounds, roundToGrid } from "@/features/weather-point/point-forecast";
@@ -68,22 +62,6 @@ export async function pointForecast(request: Request, env: Env, ctx: ExecutionCo
 // Mongolia with a margin; fields elsewhere are out of scope.
 const FARM_BOUNDS = { south: 41, north: 52.5, west: 87, east: 120.5 } as const;
 
-async function fetchFarmForecast(latitude: number, longitude: number): Promise<FarmForecast> {
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", latitude.toFixed(2));
-  url.searchParams.set("longitude", longitude.toFixed(2));
-  url.searchParams.set("timezone", "Asia/Ulaanbaatar");
-  url.searchParams.set("wind_speed_unit", "ms");
-  url.searchParams.set("past_days", String(FARM_PAST_DAYS));
-  url.searchParams.set("forecast_days", String(FARM_FORECAST_DAYS));
-  url.searchParams.set("current", "temperature_2m");
-  url.searchParams.set("daily", FARM_DAILY_VARIABLES.join(","));
-  url.searchParams.set("hourly", FARM_HOURLY_VARIABLES.join(","));
-  const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
-  if (!response.ok) throw new Error(`Open-Meteo ${response.status}`);
-  return normalizeOpenMeteoFarm(await response.json(), new Date().toISOString());
-}
-
 /** GET /api/farm-forecast?lat=&lon= — field forecast, ~1 km rounding. */
 export async function farmForecast(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const params = new URL(request.url).searchParams;
@@ -128,10 +106,7 @@ export async function pointAlerts(request: Request, env: Env, ctx: ExecutionCont
   try {
     const result = await alertCache.get(
       key,
-      async () => ({
-        fetchedAt: new Date().toISOString(),
-        alerts: evaluateAlerts((await fetchAlertHours([rounded])).get(key) ?? [], Date.now()),
-      }),
+      () => fetchPointAlerts(rounded),
       ctx,
       upstreamGuard(env, request),
     );
