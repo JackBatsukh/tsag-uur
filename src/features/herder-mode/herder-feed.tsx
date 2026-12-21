@@ -15,15 +15,13 @@ import { weatherCodeLabelMn } from "@/lib/weather-code";
 
 import { HazardResult, useHazards } from "./hazards";
 import { SectionIcon } from "./herder-sections";
-import type { CommunityReportDraft, HerderView, MissingLivestockDraft } from "./types";
+import type { HerderView, MissingLivestockDraft } from "./types";
 
 type OpenView = (view: HerderView) => void;
-interface SavedReport extends CommunityReportDraft { readonly id: string; readonly createdAt: string }
 
 // Read here directly: the full livestock store would pull the estimate code
 // into the first screen.
 const LIVESTOCK_KEY = "tsag-uur-herder-v2-livestock";
-const REPORTS_KEY = "tsag-uur-herder-v2-reports";
 
 function readLocal(key: string): unknown {
   try {
@@ -37,15 +35,6 @@ function readLivestock(): MissingLivestockDraft | null {
   const value = readLocal(LIVESTOCK_KEY) as Partial<MissingLivestockDraft> | null;
   if (!value || typeof value !== "object" || typeof value.species !== "string") return null;
   return value.lastSeenLatitude && Number.isFinite(Date.parse(value.lastSeenTime ?? "")) ? value as MissingLivestockDraft : null;
-}
-
-function readReports(): readonly SavedReport[] {
-  const value = readLocal(REPORTS_KEY);
-  if (!Array.isArray(value)) return [];
-  return (value as Partial<SavedReport>[])
-    .filter((item): item is SavedReport => typeof item?.id === "string" && typeof item.category === "string"
-      && typeof item.description === "string" && Number.isFinite(Date.parse(item.createdAt ?? "")))
-    .slice(-3).reverse();
 }
 
 function Post({ view, title, meta, aside, children, actions }: {
@@ -103,7 +92,6 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
   const [place, setPlace] = useMyLocation();
   const [changing, setChanging] = useState(false);
   const [livestock] = useState(readLivestock);
-  const [reports] = useState(readReports);
   const [now] = useState(() => Date.now());
   const label = useResolvedLabel(place, place?.label) || "Миний байршил";
 
@@ -132,11 +120,5 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
       meta={`Сүүлд харсан: ${relativeDayTimeMn(livestock.lastSeenTime, now)}`}
       actions={<Action icon="search" onClick={() => openView("livestock")}>Хайлт үргэлжлүүлэх</Action>}
     >{livestock.lastSeenPlace || livestock.lastSeenPlaceLabel ? <p className="post__text">{livestock.lastSeenPlace || livestock.lastSeenPlaceLabel}</p> : null}</Post> : null}
-    {reports.map((report) => <Post
-      key={report.id}
-      view="report"
-      title={report.category}
-      meta={`${relativeDayTimeMn(report.createdAt, now)} · зөвхөн энэ утсанд`}
-    ><p className="post__text">{report.description}</p></Post>)}
   </div>;
 }

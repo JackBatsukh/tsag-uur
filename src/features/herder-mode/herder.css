@@ -108,7 +108,6 @@
 .tone-ochre { --tone: #a0510a; }
 .tone-red { --tone: #b42f35; }
 .tone-orange { --tone: #b45122; }
-.tone-teal { --tone: #187270; }
 .tone-violet { --tone: #67518f; }
 .tone-green { --tone: #146c43; }
 .tone-slate { --tone: #4a5a6a; }
@@ -1022,8 +1021,7 @@
 }
 
 .analysis-card dl,
-.weather-now dl,
-.route-results dl {
+.weather-now dl {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--s-2);
@@ -1031,23 +1029,20 @@
 }
 
 .analysis-card dl div,
-.weather-now dl div,
-.route-results dl div {
+.weather-now dl div {
   padding: var(--s-3);
   border-radius: var(--r-md);
   background: var(--surface-2);
 }
 
 .analysis-card dt,
-.weather-now dt,
-.route-results dt {
+.weather-now dt {
   color: var(--ink-3);
   font-size: var(--text-sm);
 }
 
 .analysis-card dd,
-.weather-now dd,
-.route-results dd {
+.weather-now dd {
   margin: var(--s-1) 0 0;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
@@ -1418,31 +1413,6 @@
   font-size: var(--text-sm);
 }
 
-.route-results {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-3);
-  margin-top: var(--s-4);
-}
-
-.route-results article {
-  padding: var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-}
-
-.route-results h2 {
-  margin: var(--s-3) 0;
-  font-size: var(--text-lg);
-}
-
-.route-results article > p {
-  margin-bottom: 0;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
 /* ---------- Profile: danger zone ---------- */
 
 .danger-zone {
@@ -1512,7 +1482,7 @@
 
 .herder-main > :is(.action-status, .loading-row, .muted-note, .trust-strip, .trust-line,
   .safety-callout, .offline-help, .success-card, .emergency-numbers, .official-actions,
-  .empty-state, .weather-now, .route-results, .alert-settings) {
+  .empty-state, .weather-now, .alert-settings) {
   margin-inline: var(--s-3);
 }
 
@@ -1547,14 +1517,12 @@
   }
 
   .official-actions,
-  .weather-now,
-  .route-results {
+  .weather-now {
     grid-template-columns: 1fr;
   }
 
   .analysis-card dl,
   .weather-now dl,
-  .route-results dl,
   .probability-card dl {
     grid-template-columns: 1fr 1fr;
   }
@@ -1635,7 +1603,7 @@
 
   .herder-main > :is(.action-status, .loading-row, .muted-note, .trust-strip, .trust-line,
     .safety-callout, .offline-help, .success-card, .emergency-numbers, .official-actions,
-    .empty-state, .weather-now, .route-results, .alert-settings) {
+    .empty-state, .weather-now, .alert-settings) {
     margin-inline: 0;
   }
 }

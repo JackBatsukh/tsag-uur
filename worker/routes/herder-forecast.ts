@@ -165,6 +165,6 @@ export async function herderForecast(request: Request, env: Env): Promise<Respon
     return json(payload, 200, "private, no-store");
   } catch (error) {
     log("error", "herder_forecast.failed", { error: errorMessage(error) });
-    return json({ error: "Цаг агаарын бодит төлөвийг одоогоор татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." }, 502);
+    return json({ error: "Цаг агаарын бодит төлөвийг одоогоор татаж чадсангүй. Мэдээний эх сурвалж түр завгүй байна. Дараа дахин оролдоно уу." }, 502);
   }
 }

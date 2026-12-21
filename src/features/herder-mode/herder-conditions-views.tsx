@@ -1,14 +1,13 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
 import { FireHotspotsPanel } from "@/features/fire/fire-hotspots-panel";
-import { labelForPoint, LocationPicker, useMyLocation } from "@/features/location/location-picker";
-import type { PickedLocation } from "@/features/location/location-picker";
-import { formatMnDateTimeShort, formatMnTime } from "@/lib/format-mn";
+import { LocationPicker, useMyLocation } from "@/features/location/location-picker";
+import { formatMnTime } from "@/lib/format-mn";
 
-import { forecastWindowFromTime, weatherCodeLabelMn } from "./forecast-utils";
+import { weatherCodeLabelMn } from "@/lib/weather-code";
 import { HazardResult, useHazards } from "./hazards";
 import { SectionRows } from "./herder-sections";
 import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
@@ -60,56 +59,6 @@ function WeatherView({ onBack }: { readonly onBack: () => void }) {
   </>;
 }
 
-function RoadView({ onBack }: { readonly onBack: () => void }) {
-  const [from, setFrom] = useMyLocation();
-  const [to, setTo] = useState<PickedLocation | null>(null);
-  const [departure, setDeparture] = useState("");
-  const [result, setResult] = useState<{
-    readonly labels: readonly [string, string];
-    readonly departure: string;
-    readonly forecasts: readonly HerderForecastPayload[];
-  } | null>(null);
-  const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(false);
-  const plan = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!from || !to) {
-      setStatus(!from ? "Хаанаас явахаа сонгоно уу." : "Хаашаа явахаа сонгоно уу.");
-      return;
-    }
-    if (departure && !Number.isFinite(Date.parse(departure))) {
-      setStatus("Төлөвлөсөн огноо, цагаа шалгана уу.");
-      return;
-    }
-    setLoading(true);
-    setStatus("");
-    setResult(null);
-    try {
-      const [forecasts, fromLabel, toLabel] = await Promise.all([
-        Promise.all([requestForecast(from.latitude, from.longitude), requestForecast(to.latitude, to.longitude)]),
-        from.label || labelForPoint(from),
-        to.label || labelForPoint(to),
-      ]);
-      if (departure && forecasts.some((forecast) => forecastWindowFromTime(forecast.hourly, departure).length === 0)) {
-        throw new Error("Сонгосон явах цаг 36 цагийн урьдчилсан төлвийн хүрээнээс гадуур байна.");
-      }
-      setResult({ labels: [fromLabel, toLabel], departure, forecasts });
-    } catch (reason) {
-      setStatus(reason instanceof Error ? reason.message : "Төлөв татаж чадсангүй.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  return <>
-    <ScreenHeading title="Замын нөхцөл" description="Явах, очих газрын цаг агаар" onBack={onBack} />
-    <Notice tone="warning" icon="road"><strong>Маршрут тооцоолохгүй.</strong> Хоёр цэгийг шулуун шугамаар зам гэж үзэхгүй. Албан ёсны зам хаалтын суваг холбогдоогүй.</Notice>
-    <form className="form-card" onSubmit={plan}><div className="form-grid"><div className="wide"><LocationPicker label="Хаанаас" value={from} onChange={(value) => { setFrom(value); setResult(null); }} rememberAsMine /></div><div className="wide"><LocationPicker label="Хаашаа" value={to} onChange={(value) => { setTo(value); setResult(null); }} allowDevice={false} placeholder="Очих сум, аймаг" /></div><label><span>Төлөвлөсөн цаг (заавал биш)</span><input type="datetime-local" value={departure} onChange={(event) => setDeparture(event.target.value)} /></label></div><button className="primary-button" type="submit" disabled={loading}>{loading ? "Хоёр цэгийн төлөв татаж байна…" : "Цаг агаарын эрсдэл шалгах"}</button></form>
-    {status ? <p className="action-status" role="alert">{status}</p> : null}
-    {result ? <section className="route-results">{result.forecasts.map((forecast, index) => { const hours = forecastWindowFromTime(forecast.hourly, result.departure); const maxGust = Math.max(...hours.map((hour) => hour.windGustMps)); const minVisibility = Math.min(...hours.map((hour) => hour.visibilityM)); const precipitation = hours.reduce((sum, hour) => sum + hour.precipitationMm, 0); const formatTime = (time: string) => formatMnDateTimeShort(time, forecast.timezone); return <article key={index ? "destination" : "origin"}><DataBadge kind="forecast">{index ? "Очих цэг" : "Явах цэг"}</DataBadge><h2>{result.labels[index]}</h2><dl><div><dt>Салхины ширүүсэлт</dt><dd>{maxGust.toFixed(1)} м/с</dd></div><div><dt>{hours.length} цагийн тунадас</dt><dd>{precipitation.toFixed(1)} мм</dd></div><div><dt>Хамгийн бага үзэгдэх орчин</dt><dd>{Math.round(minVisibility / 1000)} км</dd></div></dl><p>Хүчинтэй: {formatTime(hours[0]!.time)} – {formatTime(hours.at(-1)!.time)} · {forecast.source.model}</p></article>; })}</section> : null}
-    <aside className="trust-strip"><SpriteIcon name="info" /><p>Замын дундах нөхцөл, даваа, бодит явдаг зам, албан ёсны хаалтыг энэ хувилбар үнэлэхгүй.</p></aside>
-  </>;
-}
-
 /**
  * Herder mode's second main system: the next 24 h of dangerous weather for
  * the herder's place (the same rules as push alerts), then the detail views.
@@ -123,7 +72,7 @@ function HazardsView({ onBack, openView }: { readonly onBack: () => void; readon
     {location
       ? <section className="data-card" aria-label="Ойрын 24 цагийн аюулт үзэгдэл"><HazardResult state={hazards} /></section>
       : <section className="empty-state"><SpriteIcon name="weather" /><h2>Байршлаа сонгоно уу</h2><p>«Миний байршил» дарах эсвэл сум, аймгийн нэрээр хайна уу.</p></section>}
-    <SectionRows views={["weather", "fire", "road", "notifications"]} openView={openView} label="Дэлгэрэнгүй" />
+    <SectionRows views={["weather", "fire", "notifications"]} openView={openView} label="Дэлгэрэнгүй" />
   </>;
 }
 
@@ -131,6 +80,5 @@ export function ConditionsViews({ view, onBack, openView }: { readonly view: Her
   if (view === "hazards") return <HazardsView onBack={onBack} openView={openView} />;
   if (view === "fire") return <FireView onBack={onBack} />;
   if (view === "weather") return <WeatherView onBack={onBack} />;
-  if (view === "road") return <RoadView onBack={onBack} />;
   return null;
 }

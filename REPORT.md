@@ -398,3 +398,10 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Screens.** Every existing screen, storage key and `#livestock` / `#hazards` link is kept. Headings are shorter; hazard times read "маргааш 04:00".
 - **Checks.** typecheck and lint pass, `npm test` passes 108 of 108, `npm run build` passes. Headless Chrome on a local Worker with no sideways scroll and no console errors: home at 320, 360, 390, 768 and 1280 px, in light and dark; the other 11 screens at 390 px in light. Alerts and a failed alert request were checked with mocked responses. With a 4x slower CPU (no network throttling): LCP 0.2–0.7 s, CLS 0–0.02 (two runs), 154 KB of compressed JS.
 - **Not tested.** Real phones.
+
+## Herder mode: fewer screens, no error after a deploy
+
+- **Cause.** A deploy removes the old script files. In a tab opened before it, tapping "Мал хайх" asked for a file that no longer existed and showed the error page; "Дахин оролдох" could not help. Reproduced on the live site by blocking those files.
+- **Fix.** The error page reloads once for a missing file and returns to the same screen (`src/lib/chunk-reload.ts`); a second failure within a minute is shown, so it cannot loop. Livestock search and help are also loaded 4 s after the page opens (not with Save-Data), so they open in an old tab and without a network.
+- **Removed.** "Замын нөхцөл" and "Тэмдэглэл бичих", with their cards, code and tests. Notes already saved stay in the browser until the user clears local data.
+- **Messages.** When Open-Meteo refuses a request, the text no longer blames the herder's network.

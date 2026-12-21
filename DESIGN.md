@@ -107,6 +107,7 @@ A familiar social-feed structure, without copying any brand's name, logo or colo
   side column with every screen. **≥ 75rem:** emergency numbers in a right column.
 - **Card (`.post`):** round section icon, title, one grey line (place, time, source), body,
   then a row of 1–2 actions.
+- No road or note-taking screens: the owner removed both (2026-12-21).
 - `herder-sections.tsx` names every screen once (title, short name, icon, tone); tabs,
   shortcuts, side column and menu all read it.
 

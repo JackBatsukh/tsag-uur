@@ -6,7 +6,6 @@ import {
   buildLivestockMessage,
   manualSmsHref,
   sightingTimeProblem,
-  validateCommunityReport,
   validateLivestockShare,
   validateMissingPersonDraft,
 } from "../src/features/herder-mode/safety.ts";
@@ -74,17 +73,6 @@ test("missing-person local planner blocks unauthorized drafts", () => {
   };
   assert.match(validateMissingPersonDraft({ ...base, authorizationConfirmed: false }).join(" "), /зөвшөөрөл/);
   assert.deepEqual(validateMissingPersonDraft({ ...base, authorizationConfirmed: true }), []);
-});
-
-test("community report validation keeps unreviewed content in draft workflow", () => {
-  assert.deepEqual(validateCommunityReport({
-    category: "Замын аюултай нөхцөл",
-    description: "Замын мөс ихтэй, болгоомжтой явна уу",
-    eventTime: "2026-11-11T09:00",
-    locationNote: "Сумын зүүн тал",
-    correctionOf: "",
-  }), []);
-  assert.equal(validateCommunityReport({ category: "", description: "богино", eventTime: "", locationNote: "", correctionOf: "" }).length, 3);
 });
 
 test("the last-seen time must fall within the 7-day weather archive", () => {

@@ -4,7 +4,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { SectionIcon, SectionRows, SECTIONS } from "./herder-sections";
 import type { HerderView } from "./types";
 
-const TILES: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "road", "person", "report", "sos"];
+const TILES: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "person", "sos"];
 
 export function HerderMenu({ openView }: { readonly openView: (view: HerderView) => void }) {
   return <>

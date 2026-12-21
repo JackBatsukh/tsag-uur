@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { isChunkLoadError, reloadForMissingChunk } from "@/lib/chunk-reload";
+
 interface ErrorPageProps {
   readonly error: Error & { digest?: string };
   readonly reset: () => void;
@@ -9,7 +11,7 @@ interface ErrorPageProps {
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
   useEffect(() => {
-    console.error(error);
+    if (!reloadForMissingChunk(error)) console.error(error);
   }, [error]);
 
   return (
@@ -18,7 +20,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
         <span className="badge" data-kind="stale">Алдаа</span>
         <h1>Хуудсыг харуулахад алдаа гарлаа</h1>
         <p>Түр зуурын алдаа байж магадгүй. Дахин оролдох эсвэл хуудсаа шинээр ачаална уу.</p>
-        <button type="button" className="btn btn--primary" onClick={reset}>
+        <button type="button" className="btn btn--primary" onClick={isChunkLoadError(error) ? () => window.location.reload() : reset}>
           Дахин оролдох
         </button>
       </div>

@@ -125,8 +125,6 @@ export type HerderView =
   | "person"
   | "fire"
   | "weather"
-  | "road"
-  | "report"
   | "notifications"
   | "profile"
   | "menu";
@@ -155,10 +153,3 @@ export interface MissingPersonDraft {
   readonly vulnerablePerson: boolean;
 }
 
-export interface CommunityReportDraft {
-  readonly category: string;
-  readonly description: string;
-  readonly eventTime: string;
-  readonly locationNote: string;
-  readonly correctionOf: string;
-}

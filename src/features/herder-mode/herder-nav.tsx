@@ -4,7 +4,7 @@ import { PARENT, SectionIcon, SECTIONS } from "./herder-sections";
 import type { HerderView } from "./types";
 
 const TABS: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "menu"];
-const WIDE: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "weather", "fire", "road", "person", "report", "notifications", "profile"];
+const WIDE: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "weather", "fire", "person", "notifications", "profile"];
 
 /**
  * One list, two shapes (herder.css): five fixed tabs at the bottom of a

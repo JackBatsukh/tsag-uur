@@ -1,5 +1,4 @@
 import type {
-  CommunityReportDraft,
   EmergencyDraft,
   MissingLivestockDraft,
   MissingPersonDraft,
@@ -112,10 +111,3 @@ export function buildLivestockMessage(draft: MissingLivestockDraft): string {
   return lines.join("\n");
 }
 
-export function validateCommunityReport(draft: CommunityReportDraft): readonly string[] {
-  const errors: string[] = [];
-  if (!draft.category) errors.push("Мэдээллийн төрлийг сонгоно уу.");
-  if (draft.description.trim().length < 10) errors.push("Нөхцөл байдлыг 10-аас дээш тэмдэгтээр тайлбарлана уу.");
-  if (!Number.isFinite(Date.parse(draft.eventTime))) errors.push("Үйл явдал болсон цагийг оруулна уу.");
-  return errors;
-}

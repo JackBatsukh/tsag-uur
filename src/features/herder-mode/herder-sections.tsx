@@ -3,7 +3,7 @@ import type { SpriteIconName } from "@/components/sprite-icon";
 
 import type { HerderView } from "./types";
 
-export type SectionTone = "blue" | "ochre" | "red" | "orange" | "teal" | "violet" | "green" | "slate";
+export type SectionTone = "blue" | "ochre" | "red" | "orange" | "violet" | "green" | "slate";
 
 interface HerderSection {
   /** Full name: menu, side navigation, rows. */
@@ -23,9 +23,7 @@ export const SECTIONS: Readonly<Record<HerderView, HerderSection>> = {
   sos: { title: "Яаралтай тусламж", short: "Тусламж", hint: "Залгах, мессеж бэлдэх", icon: "sos", tone: "red" },
   weather: { title: "Цаг агаар", short: "Цаг агаар", hint: "Одоо ба дараагийн 24 цаг", icon: "partly", tone: "blue" },
   fire: { title: "Гал түймэр", short: "Гал", hint: "Хиймэл дагуулаас илэрсэн гал", icon: "fire", tone: "red" },
-  road: { title: "Замын нөхцөл", short: "Зам", hint: "Явах, очих газрын цаг агаар", icon: "road", tone: "slate" },
   person: { title: "Хүн хайх", short: "Хүн хайх", hint: "Хайлтын төлөвлөгөө", icon: "person-search", tone: "violet" },
-  report: { title: "Тэмдэглэл бичих", short: "Тэмдэглэл", hint: "Зам, бэлчээр, аюул", icon: "report", tone: "teal" },
   notifications: { title: "Мэдэгдэл", short: "Мэдэгдэл", hint: "Аюул ойртоход утсанд сануулна", icon: "bell", tone: "green" },
   profile: { title: "Миний мэдээлэл", short: "Миний", hint: "Итгэлтэй хүмүүс, байршил", icon: "person", tone: "blue" },
   menu: { title: "Цэс", short: "Цэс", hint: "Бүх хэсэг", icon: "menu", tone: "slate" },
@@ -35,9 +33,7 @@ export const SECTIONS: Readonly<Record<HerderView, HerderSection>> = {
 export const PARENT: Partial<Readonly<Record<HerderView, HerderView>>> = {
   weather: "hazards",
   fire: "hazards",
-  road: "hazards",
   person: "menu",
-  report: "menu",
   profile: "menu",
 };
 

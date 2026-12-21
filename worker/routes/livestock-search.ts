@@ -138,6 +138,6 @@ export async function livestockSearch(request: Request, env: Env): Promise<Respo
     return json(payload, 200, "private, no-store");
   } catch (error) {
     log("error", "livestock_search.failed", { error: errorMessage(error) });
-    return json({ error: "Өнгөрсөн цаг агаарын мэдээлэл татаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу." }, 502);
+    return json({ error: "Өнгөрсөн цаг агаарын мэдээлэл татаж чадсангүй. Мэдээний эх сурвалж түр завгүй байна. Дараа дахин оролдоно уу." }, 502);
   }
 }

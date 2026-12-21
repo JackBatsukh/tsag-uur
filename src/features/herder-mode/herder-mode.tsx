@@ -13,8 +13,10 @@ import { EmergencyRail, HerderNav } from "./herder-nav";
 import { isHerderView, PARENT } from "./herder-sections";
 import type { HerderView } from "./types";
 
-const SosView = dynamic(() => import("./herder-sos-view").then((module) => module.SosView), { ssr: false });
-const SearchViews = dynamic(() => import("./herder-search-views").then((module) => module.SearchViews), { ssr: false });
+const loadSos = () => import("./herder-sos-view");
+const loadSearch = () => import("./herder-search-views");
+const SosView = dynamic(() => loadSos().then((module) => module.SosView), { ssr: false });
+const SearchViews = dynamic(() => loadSearch().then((module) => module.SearchViews), { ssr: false });
 const ConditionsViews = dynamic(() => import("./herder-conditions-views").then((module) => module.ConditionsViews), { ssr: false });
 const CommunityViews = dynamic(() => import("./herder-community-views").then((module) => module.CommunityViews), { ssr: false });
 const HerderMenu = dynamic(() => import("./herder-menu").then((module) => module.HerderMenu), { ssr: false });
@@ -56,6 +58,16 @@ export function HerderMode() {
     };
   }, []);
 
+  // Help and livestock search must open without a network, and in a tab left
+  // open across a deployment: fetch them once the first screen has settled.
+  useEffect(() => {
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const timer = window.setTimeout(() => {
+      void Promise.all([loadSos(), loadSearch()]).catch(() => undefined);
+    }, 4_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const openView = (next: HerderView) => {
     setHub(view === "home" || view === "menu" || view === "hazards" ? view : null);
     if (next !== view) window.history.pushState(null, "", next === "home" ? window.location.pathname : `#${next}`);
@@ -73,7 +85,7 @@ export function HerderMode() {
     <AppBar mode="herder" onBrandClick={() => openView("home")}>
       <button type="button" className="round-button" aria-label="Мэдэгдэл" aria-current={view === "notifications" ? "page" : undefined} onClick={() => openView("notifications")}><SpriteIcon name="bell" /></button>
     </AppBar>
-    {online ? null : <p className="offline-strip" role="status">Сүлжээгүй байна. Дуудлага, тэмдэглэл ажиллана.</p>}
+    {online ? null : <p className="offline-strip" role="status">Сүлжээгүй байна. Залгах, мал хайх хэсэг ажиллана.</p>}
     <div className="herder-layout">
       <HerderNav view={view} openView={openView} />
       <main id="herder-main" className="herder-main" tabIndex={-1}>
@@ -81,8 +93,8 @@ export function HerderMode() {
         {view === "menu" ? <HerderMenu openView={openView} /> : null}
         {view === "sos" ? <SosView contacts={contacts} onBack={back} /> : null}
         {view === "livestock" || view === "person" ? <SearchViews view={view} contacts={contacts} onBack={back} /> : null}
-        {view === "hazards" || view === "fire" || view === "weather" || view === "road" ? <ConditionsViews view={view} onBack={back} openView={openView} /> : null}
-        {view === "report" || view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
+        {view === "hazards" || view === "fire" || view === "weather" ? <ConditionsViews view={view} onBack={back} openView={openView} /> : null}
+        {view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
       </main>
       <EmergencyRail />
     </div>

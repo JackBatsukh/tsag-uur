@@ -11,7 +11,7 @@ const HerderFeed = dynamic(() => import("./herder-feed").then((module) => module
   loading: () => <div className="post post--loading" role="status">Уншиж байна…</div>,
 });
 
-const SHORTCUTS: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "road", "person"];
+const SHORTCUTS: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "person", "notifications"];
 
 export function HerderHome({ openView }: { readonly openView: (view: HerderView) => void }) {
   return <>
@@ -23,7 +23,7 @@ export function HerderHome({ openView }: { readonly openView: (view: HerderView)
       </button>
       <div className="composer__actions">
         <a href="tel:105" className="composer__call"><SpriteIcon name="sos" /><span>105 залгах</span></a>
-        <button type="button" onClick={() => openView("report")}><SpriteIcon name="report" /><span>Тэмдэглэл</span></button>
+        <button type="button" onClick={() => openView("sos")}><SpriteIcon name="message" /><span>Мессеж</span></button>
         <button type="button" onClick={() => openView("weather")}><SpriteIcon name="partly" /><span>Цаг агаар</span></button>
       </div>
     </section>
