@@ -25,19 +25,13 @@ export function BottomNav({
   items,
   label,
   fixed = false,
-  keepOnWide = false,
 }: {
   readonly items: readonly BottomNavItem[];
   readonly label: string;
   /** Fixed to the viewport bottom, for pages that scroll as a whole. */
   readonly fixed?: boolean;
-  /** Stay visible on wide screens (as a floating bar) when the page has no
-      other way to reach these items, e.g. herder SOS. */
-  readonly keepOnWide?: boolean;
 }) {
-  const className = ["bottom-nav", fixed ? "bottom-nav--fixed" : "", keepOnWide ? "bottom-nav--keep" : ""]
-    .filter(Boolean)
-    .join(" ");
+  const className = fixed ? "bottom-nav bottom-nav--fixed" : "bottom-nav";
   return (
     <nav className={className} aria-label={label}>
       {items.map((item) => {

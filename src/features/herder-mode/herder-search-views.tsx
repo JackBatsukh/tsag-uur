@@ -195,7 +195,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   };
 
   return <>
-    <ScreenHeading title="Алга болсон мал" description="Хаана байж болохыг тооцож, итгэлтэй хүмүүстээ мэдэгдэнэ." onBack={onBack} />
+    <ScreenHeading title="Мал хайх" description="Хаана байж болохыг тооцно" onBack={onBack} />
     <section className="form-card">
       {previousSightings.length ? <p className="sighting-note">Өмнө {previousSightings.length} удаа харсан. Тооцоо хамгийн сүүлийн мэдээнээс эхэлнэ. <button type="button" className="text-button" onClick={clearSightings}>Өмнөх мэдээг арилгах</button></p> : null}
       <div className="form-grid">
@@ -286,7 +286,7 @@ function PersonView({ onBack }: { readonly onBack: () => void }) {
   const update = <Key extends keyof MissingPersonDraft>(key: Key, value: MissingPersonDraft[Key]) => { setDraft({ ...draft, [key]: value }); setSaved(false); };
   const save = (event: FormEvent) => { event.preventDefault(); const nextErrors = validateMissingPersonDraft(draft); setErrors(nextErrors); if (nextErrors.length) return; try { window.localStorage.setItem(PERSON_KEY, JSON.stringify(draft)); setSaved(true); } catch { setErrors(["Тэмдэглэлийг энэ утсанд хадгалж чадсангүй."]); setSaved(false); } };
   return <>
-    <ScreenHeading title="Сураггүй болсон хүн хайх" description="Нийтэд нээлттэй биш — хайлт зохион байгуулагчийн төлөвлөгөө" onBack={onBack} />
+    <ScreenHeading title="Хүн хайх" description="Хайлтын төлөвлөгөө, нийтэд харагдахгүй" onBack={onBack} />
     <Notice tone="warning" icon="shield"><strong>Эмзэг мэдээлэл:</strong> зөвшөөрөлгүй нэр, зураг, яг байршлыг нийтэд бүү тавь. Хүүхдийн мэдээллийг эрх бүхий байгууллагатай хуваалцана.</Notice>
     <section className="official-actions"><a href="tel:102"><strong>102</strong><span>Цагдаад мэдэгдэх</span></a><a href="tel:105"><strong>105</strong><span>Онцгой байдлаас тусламж авах</span></a></section>
     <form className="form-card" onSubmit={save}><div className="section-title"><span>1</span><div><h2>Хайлтын дотоод тэмдэглэл</h2><p>Сервер рүү илгээхгүй, нийтэд харуулахгүй.</p></div></div><div className="form-grid">

@@ -43,7 +43,7 @@ export function SosView({ contacts, onBack }: { readonly contacts: string; reado
   };
 
   return <>
-    <ScreenHeading title="Яаралтай тусламж" description="Дуудлага хийх эсвэл итгэлтэй хүндээ мессеж бэлтгэх" onBack={onBack} />
+    <ScreenHeading title="Яаралтай тусламж" description="Залгах, мессеж бэлдэх" onBack={onBack} />
     <section className="emergency-numbers" aria-label="Албан ёсны яаралтай тусламжийн дугаар">{NUMBERS.map((item) => <a href={`tel:${item.number}`} key={item.number}><strong>{item.number}</strong><span>{item.label}</span><small>Залгах</small></a>)}</section>
     <Notice tone="danger" icon="sos"><strong>Автоматаар дуудлага хийхгүй.</strong> Дугаар дээр дарахад утасны цонх нээгдэнэ; эцсийн залгах үйлдлийг та хийнэ.</Notice>
     <section className="form-card"><div className="section-title"><span>1</span><div><h2>Тусламжийн мэдээлэл</h2><p>Хамгийн чухал зүйлээ товч бичнэ үү.</p></div></div><div className="form-grid">

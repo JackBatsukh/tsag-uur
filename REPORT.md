@@ -390,3 +390,11 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Week.** A row of day tiles (day, sky icon, high/low, rain, frost mark in the growing season). The full table and the sources moved into "Дэлгэрэнгүй".
 - **Icons.** Nine new line icons in `public/icons.svg` (sun, partly cloudy, cloud, rain, snow, storm, sprayer, wheat, alert), each 200–440 bytes. The unclear cow head for "Мал хайх" became a sheep. The sprite is 11.8 KB, 2.4 KB gzip, one cached file; farmer mode loads no weather images.
 - **Checks.** typecheck and lint pass, `npm test` passes 105 of 105, and `npm run build` passes. Headless Chrome at 390 px on /farmer (Darkhan, potato, December) and /herder showed no console errors.
+
+## Herder mode: social-feed layout
+
+- **Home.** A "Мал алга болсон уу?" bar with 105, note and weather actions, six round shortcuts, then cards: hazards in the next 24 h, current weather, the unfinished livestock search, and up to three notes saved on this phone.
+- **Navigation.** Five bottom tabs on phones, a side column from 900 px, emergency numbers on the right from 1200 px. New "Цэс" screen with every section and the light/dark switch. The phone's back button now moves between screens.
+- **Screens.** Every existing screen, storage key and `#livestock` / `#hazards` link is kept. Headings are shorter; hazard times read "маргааш 04:00".
+- **Checks.** typecheck and lint pass, `npm test` passes 108 of 108, `npm run build` passes. Headless Chrome on a local Worker with no sideways scroll and no console errors: home at 320, 360, 390, 768 and 1280 px, in light and dark; the other 11 screens at 390 px in light. Alerts and a failed alert request were checked with mocked responses. With a 4x slower CPU (no network throttling): LCP 0.2–0.7 s, CLS 0–0.02 (two runs), 154 KB of compressed JS.
+- **Not tested.** Real phones.

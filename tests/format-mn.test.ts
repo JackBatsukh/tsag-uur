@@ -5,7 +5,7 @@ import {
   formatMnCalendarDay,
   formatMnDateTimeMedium,
   formatMnDateTimeShort,
-  formatMnTime,
+  formatMnTime, relativeDayTimeMn
 } from "../src/lib/format-mn.ts";
 
 // Node ships full Mongolian ICU data, so its mn-MN output is the reference the
@@ -49,4 +49,13 @@ test("date-time formats match Node mn-MN across time zones", () => {
       );
     }
   }
+});
+
+test("relativeDayTimeMn names near days by the Ulaanbaatar calendar", () => {
+  const now = new Date("2026-12-21T15:30:00Z"); // 23:30 in Ulaanbaatar
+  const zone = "Asia/Ulaanbaatar";
+  assert.equal(relativeDayTimeMn("2026-12-21T06:00:00Z", now, zone), "өнөөдөр 14:00");
+  assert.equal(relativeDayTimeMn("2026-12-21T16:00:00Z", now, zone), "маргааш 00:00");
+  assert.equal(relativeDayTimeMn("2026-12-20T06:00:00Z", now, zone), "өчигдөр 14:00");
+  assert.equal(relativeDayTimeMn("2026-12-31T19:00:00Z", now, zone), "1-р сарын 1 03:00");
 });

@@ -80,3 +80,18 @@ export function formatMnTime(value: Date | string | number, timeZone?: string): 
   const parts = zonedParts(new Date(value), timeZone);
   return `${pad(parts.hour)}:${pad(parts.minute)}`;
 }
+
+const RELATIVE_DAYS_MN: Readonly<Record<number, string>> = {
+  [-2]: "уржигдар", [-1]: "өчигдөр", 0: "өнөөдөр", 1: "маргааш", 2: "нөгөөдөр",
+};
+
+/** → "өнөөдөр 14:00", "маргааш 03:00"; further away "12-р сарын 24 03:00". */
+export function relativeDayTimeMn(value: Date | string | number, now: Date | number, timeZone?: string): string {
+  const parts = zonedParts(new Date(value), timeZone);
+  const today = zonedParts(new Date(now), timeZone);
+  const offset = Math.round(
+    (Date.UTC(parts.year, parts.month - 1, parts.day) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000,
+  );
+  const day = RELATIVE_DAYS_MN[offset] ?? `${parts.month}-р сарын ${parts.day}`;
+  return `${day} ${pad(parts.hour)}:${pad(parts.minute)}`;
+}

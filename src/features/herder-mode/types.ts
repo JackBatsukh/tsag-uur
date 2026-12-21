@@ -128,7 +128,8 @@ export type HerderView =
   | "road"
   | "report"
   | "notifications"
-  | "profile";
+  | "profile"
+  | "menu";
 
 export type DeliveryStatus = "draft" | "ready" | "opened" | "sent" | "delivered" | "failed" | "unknown";
 export type ReportStatus = "draft" | "submitted" | "awaiting-review" | "verified" | "disputed" | "rejected" | "resolved";

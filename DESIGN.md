@@ -48,9 +48,9 @@ Sky gradients for the condition-reactive hero: `--sky-day`, `-dawn`, `-dusk`,
 `html.fx` is set after load; only then the gradient, the soft glow and the slow cloud drift appear
 (drift off in Lite Mode and for reduced motion).
 
-Mode tones: herder quick-action cards set `--tone` per category (blue, ochre,
-red, orange, teal, violet) with a dark-theme variant; the text on them is
-always `--ink`, so contrast never depends on the tone. Livestock search
+Mode tones: herder section icons are filled circles (`.round-icon` + `.tone-*`), a white
+icon on a fixed dark tone in both themes; the text beside them is always `--ink`,
+so contrast never depends on the tone. Livestock search
 zones keep fixed data colours (orange to dark red) in both themes, each with
 its own line style and a legend label.
 
@@ -88,7 +88,7 @@ its own line style and a legend label.
 | `.skeleton` | static loading block (no shimmer: an animated gradient delayed the first frame by ~200 ms on slow phones) |
 | `.label`, `.muted`, `.source-note`, `.num` | text helpers |
 | `.state-page` | offline, error, 404 and researcher pages |
-| `.bottom-nav` (`BottomNav`) | the one phone nav for every mode; 3–5 items, active = pill + bold label + `aria-current`/`aria-pressed`; `tone: "danger"` for SOS; `fixed`, `keepOnWide` (floating bar on desktop, used by herder so SOS is always reachable) |
+| `.bottom-nav` (`BottomNav`) | the phone nav of the citizen and farmer modes; 3–5 items, active = pill + bold label + `aria-current`/`aria-pressed`; `tone: "danger"` for SOS; `fixed`. Herder mode has its own `.herder-nav` |
 | `.sheet` (`BottomSheet`) | home phone sheet with peek / half / full snaps, drag with fling, grip button (click, ArrowUp/Down); a static side panel at ≥ 900 px |
 | `.hero` | sheet header: place, big temperature, icon, condition, feels-like, max/min |
 | `.fc-section` | forecast list sections (48 h chart, 10 days, now tiles); `content-visibility: auto` after the first |
@@ -96,6 +96,19 @@ its own line style and a legend label.
 
 Focus: 3 px `--focus-ring` outline, 2 px offset, on every interactive element.
 Touch targets: `--tap` = 44 px.
+
+## Herder mode layout (social feed)
+
+A familiar social-feed structure, without copying any brand's name, logo or colours.
+
+- **Phone:** top bar (brand, mode, bell), grey page, full-bleed white cards 8 px apart,
+  five fixed tabs: Нүүр, Мал хайх, Аюул, Тусламж, Цэс.
+- **≥ 43.5rem:** a centred 42.5rem column of rounded cards. **≥ 56.25rem:** the tabs become a
+  side column with every screen. **≥ 75rem:** emergency numbers in a right column.
+- **Card (`.post`):** round section icon, title, one grey line (place, time, source), body,
+  then a row of 1–2 actions.
+- `herder-sections.tsx` names every screen once (title, short name, icon, tone); tabs,
+  shortcuts, side column and menu all read it.
 
 ## Icons
 
