@@ -1,4 +1,5 @@
 import { CROP_TYPES, MATURITY_VALUES, NOTE_KINDS } from "./config.ts";
+import { isWheatStage } from "./farm-season.ts";
 import type { FarmerLocalState, FarmField, FieldLocation, FieldNote } from "./types.ts";
 
 /**
@@ -55,6 +56,7 @@ function validField(value: unknown): FarmField | null {
     cropType: value.cropType,
     plantingDate: validDate(value.plantingDate),
     maturity: includesValue(MATURITY_VALUES, value.maturity) ? value.maturity : "unknown",
+    ...(value.cropType === "wheat" && isWheatStage(value.stage) ? { stage: value.stage } : {}),
   };
 }
 

@@ -1,3 +1,5 @@
+import type { WheatStage } from "./farm-season.ts";
+
 export type CropType =
   | "wheat"
   | "potato"
@@ -26,6 +28,8 @@ export interface FarmField {
   readonly cropType: CropType;
   readonly plantingDate: string | null;
   readonly maturity: CropMaturityObservation;
+  /** Wheat only, set by the farmer; absent = not picked. */
+  readonly stage?: WheatStage;
 }
 
 export type FieldNoteKind =

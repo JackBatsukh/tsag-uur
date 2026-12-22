@@ -18,6 +18,8 @@ import { CROP_LABELS_MN, CROP_TYPES, MATURITY_LABELS_MN, MATURITY_VALUES, NOTE_K
 import { buildFarmAdvice, forecastToday, isOffSeason, relativeDayMn, windowMn } from "./farm-advisory";
 import type { AdviceLevel, FarmAdvice } from "./farm-advisory";
 import type { FarmForecast } from "./farm-forecast";
+import { WHEAT_STAGE_LABELS_MN, WHEAT_STAGES } from "./farm-season";
+import type { WheatStage } from "./farm-season";
 import {
   createEmptyFarmerState,
   FARMER_LEGACY_STORAGE_KEY,
@@ -67,10 +69,12 @@ const LEVEL_LABELS_MN: Record<AdviceLevel, string> = {
   avoid: "Тохиромжгүй",
   "off-season": "Улирлын бус",
   unknown: "Мэдээлэл дутуу",
+  info: "Үе шат",
 };
 
 const ADVICE_ICONS: Record<FarmAdvice["id"], SpriteIconName> = {
   season: "snow",
+  stage: "wheat",
   frost: "snow",
   spray: "spray",
   planting: "sprout",
@@ -86,6 +90,7 @@ const LEVEL_ICONS: Record<AdviceLevel, SpriteIconName> = {
   avoid: "close",
   "off-season": "pause",
   unknown: "info",
+  info: "info",
 };
 
 /** A line icon for a WMO weather code (same groups as the citizen icons). */
@@ -174,8 +179,8 @@ function FieldForecast({ field, children }: FieldForecastProps) {
   const current = result?.key === key ? result : null;
   const forecast = current?.forecast ?? null;
   const advice = useMemo(
-    () => (forecast ? buildFarmAdvice(forecast, { cropType: field.cropType, maturity: field.maturity }) : []),
-    [field.cropType, field.maturity, forecast],
+    () => (forecast ? buildFarmAdvice(forecast, { cropType: field.cropType, maturity: field.maturity, stage: field.stage }) : []),
+    [field.cropType, field.maturity, field.stage, forecast],
   );
 
   if (!current) return <p className="farm-status" role="status">Талбайн урьдчилсан төлөв татаж байна…</p>;
@@ -285,6 +290,7 @@ function FieldForm({ initial, onSave, onCancel, onDelete }: FieldFormProps) {
   const [cropType, setCropType] = useState<CropType>(initial?.cropType ?? "wheat");
   const [plantingDate, setPlantingDate] = useState(initial?.plantingDate ?? "");
   const [maturity, setMaturity] = useState<CropMaturityObservation>(initial?.maturity ?? "unknown");
+  const [stage, setStage] = useState<WheatStage | "">(initial?.stage ?? "");
   const [location, setLocation] = useState<PickedLocation | null>(
     initial?.location ? { ...initial.location, source: "map" } : null,
   );
@@ -301,6 +307,7 @@ function FieldForm({ initial, onSave, onCancel, onDelete }: FieldFormProps) {
       cropType,
       plantingDate: plantingDate || null,
       maturity,
+      ...(cropType === "wheat" && stage ? { stage } : {}),
       location: { latitude: location.latitude, longitude: location.longitude, label: location.label },
     });
   };
@@ -312,7 +319,11 @@ function FieldForm({ initial, onSave, onCancel, onDelete }: FieldFormProps) {
       <label><span>Таримал</span><select value={cropType} onChange={(event) => setCropType(event.target.value as CropType)}>{CROP_TYPES.map((crop) => <option key={crop} value={crop}>{CROP_LABELS_MN[crop]}</option>)}</select></label>
       <div className="field-form__wide"><LocationPicker label="Байршил" value={location} onChange={setLocation} hint="Талбай дээрээ байгаа бол «Миний байршил»-ыг дарна уу." /></div>
       <label><span>Тариалсан огноо (заавал биш)</span><input type="date" value={plantingDate} onChange={(event) => setPlantingDate(event.target.value)} /></label>
-      <label><span>Ургацын боловсролт</span><select value={maturity} onChange={(event) => setMaturity(event.target.value as CropMaturityObservation)}>{MATURITY_VALUES.map((value) => <option key={value} value={value}>{MATURITY_LABELS_MN[value]}</option>)}</select></label>
+      {cropType === "wheat" ? (
+        <label><span>Үе шат</span><StageSelect value={stage} onChange={setStage} /></label>
+      ) : (
+        <label><span>Ургацын боловсролт</span><select value={maturity} onChange={(event) => setMaturity(event.target.value as CropMaturityObservation)}>{MATURITY_VALUES.map((value) => <option key={value} value={value}>{MATURITY_LABELS_MN[value]}</option>)}</select></label>
+      )}
       {error ? <p className="field-form__error" role="alert">{error}</p> : null}
       <div className="field-form__actions">
         <button type="submit" className="farm-button farm-button--primary">Хадгалах</button>
@@ -359,6 +370,16 @@ function FieldNotes({ state, field, update }: { readonly state: FarmerLocalState
         </ul>
       ) : <p className="farm-note">Тэмдэглэл алга.</p>}
     </section>
+  );
+}
+
+/** Wheat stage; "" = not picked, the advice then assumes the usual one for the month. */
+function StageSelect({ value, onChange }: { readonly value: WheatStage | ""; readonly onChange: (stage: WheatStage | "") => void }) {
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value as WheatStage | "")}>
+      <option value="">Сонгоогүй (сараар тааварлана)</option>
+      {WHEAT_STAGES.map((stage) => <option key={stage} value={stage}>{WHEAT_STAGE_LABELS_MN[stage]}</option>)}
+    </select>
   );
 }
 
@@ -466,7 +487,21 @@ export function FarmerMode() {
               <div>
                 <h2>{field.name}</h2>
                 <FieldTitle field={field} />
-                <p className="field-meta">{CROP_LABELS_MN[field.cropType]} · Боловсролт: {MATURITY_LABELS_MN[field.maturity]}{field.plantingDate ? ` · Тариалсан: ${formatMnCalendarDay(field.plantingDate)}` : ""}</p>
+                <p className="field-meta">{CROP_LABELS_MN[field.cropType]}{field.cropType === "wheat" ? "" : ` · Боловсролт: ${MATURITY_LABELS_MN[field.maturity]}`}{field.plantingDate ? ` · Тариалсан: ${formatMnCalendarDay(field.plantingDate)}` : ""}</p>
+                {field.cropType === "wheat" ? (
+                  <label className="stage-pick">
+                    <SpriteIcon name="sprout" />
+                    <span>Үе шат</span>
+                    <StageSelect
+                      value={field.stage ?? ""}
+                      onChange={(next) => {
+                        const { stage: _old, ...rest } = field;
+                        void _old;
+                        update({ ...state, fields: state.fields.map((candidate) => (candidate.id === field.id ? (next ? { ...rest, stage: next } : rest) : candidate)) });
+                      }}
+                    />
+                  </label>
+                ) : null}
               </div>
               <button type="button" className="farm-button" onClick={() => setEditing("edit")}>Засах</button>
             </section>

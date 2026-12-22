@@ -393,6 +393,7 @@
 
 .field-form input,
 .field-form select,
+.stage-pick select,
 .notes-form input,
 .notes-form select {
   width: 100%;
@@ -409,6 +410,7 @@
 
 .field-form input:focus-visible,
 .field-form select:focus-visible,
+.stage-pick select:focus-visible,
 .notes-form input:focus-visible,
 .notes-form select:focus-visible {
   border-color: var(--accent);
@@ -592,3 +594,23 @@
   width: 1.1rem;
   height: 1.1rem;
 }
+
+/* Wheat stage: one tap from the field header changes the advice. */
+.stage-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.stage-pick svg { width: 1.1rem; height: 1.1rem; color: var(--accent); }
+
+.stage-pick select {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.advice-card[data-level="info"] { --level: var(--accent); --level-bg: color-mix(in srgb, var(--accent) 12%, var(--surface)); }

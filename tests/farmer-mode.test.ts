@@ -17,6 +17,8 @@ import {
 } from "../src/features/farmer-mode/farm-advisory.ts";
 import { FARM_DAILY_VARIABLES, FARM_HOURLY_VARIABLES, normalizeOpenMeteoFarm } from "../src/features/farmer-mode/farm-forecast.ts";
 import type { FarmForecast } from "../src/features/farmer-mode/farm-forecast.ts";
+import type { WheatStage } from "../src/features/farmer-mode/farm-season.ts";
+import type { FarmAdvice } from "../src/features/farmer-mode/farm-advisory.ts";
 import { deltaTC } from "../src/features/farmer-mode/farm-rules.ts";
 import {
   FARMER_STORAGE_KEY,
@@ -139,9 +141,9 @@ test("frost: at or below 0 °C is avoid, 0–2 °C is watch, warmer is good", ()
 test("frozen soil all week is off-season for field work, not a fake recommendation", () => {
   const winter = forecast(Array.from({ length: 14 }, () => ({ min: -27, max: -18, soil: -20, et0: 0.2 })));
   assert.equal(isOffSeason(winter), true);
-  assert.equal(buildFarmAdvice(forecast(), input).length, 6, "in season: all six rules");
+  assert.equal(buildFarmAdvice(forecast(), { cropType: "potato", maturity: "unknown" }).length, 6, "in season: all six rules");
   const advice = buildFarmAdvice(winter, input);
-  assert.deepEqual(advice.map((item) => item.id), ["season", "wind"]);
+  assert.deepEqual(advice.map((item) => item.id), ["season"], "calm winter: one card");
   assert.equal(advice[0]?.level, "off-season");
   for (const rule of [frostAdvice, sprayAdvice, irrigationAdvice]) assert.equal(rule(winter).level, "off-season");
   assert.equal(plantingAdvice(winter, input).level, "off-season");
@@ -251,6 +253,96 @@ test("days are named the way people say them, not as 12/20", () => {
 test("every advice line is short; long text goes to the details", () => {
   for (const advice of [...buildFarmAdvice(forecast(), { cropType: "wheat", maturity: "unknown" }),
     ...buildFarmAdvice(forecast(coming({ 1: { min: -2 }, 2: { min: 1 } })), { cropType: "potato", maturity: "ready" })]) {
+    assert.ok(advice.summaryMn.length <= 70, `${advice.id}: ${advice.summaryMn}`);
+    assert.doesNotMatch(advice.summaryMn, /\d+\/\d+/, `${advice.id}: ${advice.summaryMn}`);
+  }
+});
+
+// ---- Season and wheat stage ----
+
+/** The same fixture moved to another month (1–14 of that month). */
+function inMonth(month: string, ...args: Parameters<typeof body>): FarmForecast {
+  const json = JSON.stringify(body(...args)).replaceAll("2026-06-", `2026-${month}-`);
+  return normalizeOpenMeteoFarm(JSON.parse(json), "2026-06-08T00:00:00.000Z");
+}
+
+const allText = (advice: readonly FarmAdvice[]) =>
+  advice.flatMap((item) => [item.titleMn, item.summaryMn, ...(item.moreMn ?? []), ...item.basisMn, ...item.unknownsMn]).join(" ");
+
+test("a field added in winter gets one plain winter card, never a hail line", () => {
+  // December, soil just above zero so it is not "frozen", a hail code in the data.
+  const december = inMonth("12", Array.from({ length: 14 }, () => ({ min: -20, max: -8, soil: 0.5, code: 96 })));
+  for (const cropType of ["wheat", "potato", "carrot"] as const) {
+    const advice = buildFarmAdvice(december, { cropType, maturity: "unknown" });
+    assert.deepEqual(advice.map((item) => item.id), ["season"], cropType);
+    assert.doesNotMatch(allText(advice), /мөндөр/i, cropType);
+    assert.match(advice[0]!.summaryMn, /5-р сард/);
+  }
+  assert.match(buildFarmAdvice(december, input)[0]!.summaryMn, /~5 сарын дараа/);
+  const windyDecember = inMonth("12", Array.from({ length: 14 }, () => ({ min: -20, max: -8, soil: 0.5, gust: 18 })));
+  const windy = buildFarmAdvice(windyDecember, input);
+  assert.deepEqual(windy.map((item) => item.id), ["season", "wind"], "damaging wind still shows");
+  assert.equal(windy[1]!.titleMn, "Салхи");
+});
+
+test("hail is a summer matter: watched in June, not mentioned in October", () => {
+  assert.equal(windHailAdvice(forecast(coming({ 3: { code: 96 } }))).level, "watch");
+  const october = windHailAdvice(inMonth("10", coming({ 3: { code: 96 } })));
+  assert.equal(october.level, "good");
+  assert.equal(october.titleMn, "Салхи");
+  assert.match(windHailAdvice(forecast(coming({ 3: { code: 96 } })), "potato").summaryMn, /Хучлага/);
+  assert.doesNotMatch(windHailAdvice(forecast(coming({ 3: { code: 96 } })), "wheat").summaryMn, /Хучлага/, "a wheat field cannot be covered");
+  assert.doesNotMatch(allText([october]), /мөндөр/i);
+});
+
+test("wheat shows only the cards for its stage, the stage first", () => {
+  const ids = (stage: WheatStage) => buildFarmAdvice(forecast(), { ...input, stage }).map((item) => item.id);
+  assert.deepEqual(ids("not-sown"), ["stage", "planting", "wind"]);
+  assert.deepEqual(ids("tillering"), ["stage", "frost", "wind", "spray", "irrigation"]);
+  assert.deepEqual(ids("grain-fill"), ["stage", "frost", "wind", "spray", "irrigation", "harvest"]);
+  assert.deepEqual(ids("ripe"), ["stage", "harvest", "wind"]);
+  assert.deepEqual(ids("harvested"), ["stage", "wind"]);
+  assert.equal(buildFarmAdvice(forecast(), { ...input, stage: "ripe" })[1]!.level, "good", "ripe = ready to harvest");
+  // Not picked: the usual stage for June, said to be a guess.
+  const guessed = buildFarmAdvice(forecast(), input)[0]!;
+  assert.equal(guessed.titleMn, "Бутлалт (ихэвчлэн)");
+  assert.equal(buildFarmAdvice(forecast(), { ...input, stage: "flowering" })[0]!.titleMn, "Цэцэглэлт");
+});
+
+test("frost limit follows the wheat stage", () => {
+  const nights = (min: number) => forecast(coming({ 2: { min } }));
+  assert.equal(frostAdvice(nights(-3), "tillering").level, "good", "tillering wheat stands −3 °C");
+  assert.equal(frostAdvice(nights(-12), "tillering").level, "avoid");
+  assert.equal(frostAdvice(nights(-0.5), "flowering").level, "watch");
+  assert.equal(frostAdvice(nights(-1.5), "flowering").level, "avoid");
+  assert.equal(frostAdvice(nights(-1.5), "grain-fill").level, "watch");
+  assert.match(frostAdvice(nights(-1.5), "flowering").basisMn.join(" "), /−1|-1 °C/);
+  assert.equal(frostAdvice(nights(-0.5)).level, "avoid", "other crops: 0 °C");
+});
+
+test("flowering wheat is told that water matters most now", () => {
+  assert.match(irrigationAdvice(forecast(), "flowering").moreMn?.join(" ") ?? "", /Цэцэглэлтийн үед ус дутвал/);
+  assert.doesNotMatch(irrigationAdvice(forecast(), "tillering").moreMn?.join(" ") ?? "", /Цэцэглэлтийн/);
+});
+
+test("the wheat stage is stored, and dropped for other crops or bad values", () => {
+  const field = { id: "w", name: "Талбай", location: null, cropType: "wheat" as const, plantingDate: null, maturity: "unknown" as const, stage: "heading" as const };
+  const state = { version: 2 as const, fields: [field], selectedFieldId: "w", notes: [] };
+  assert.deepEqual(parseFarmerState(serializeFarmerState(state)).state, state);
+  const potato = parseFarmerState(JSON.stringify({ ...state, fields: [{ ...field, cropType: "potato" }] })).state.fields[0]!;
+  assert.equal("stage" in potato, false);
+  assert.equal("stage" in parseFarmerState(JSON.stringify({ ...state, fields: [{ ...field, stage: "boot" }] })).state.fields[0]!, false);
+});
+
+test("winter and stage lines are short too", () => {
+  const december = inMonth("12", Array.from({ length: 14 }, () => ({ min: -20, max: -8, soil: 0.5 })));
+  const lines = [
+    ...buildFarmAdvice(december, input),
+    ...buildFarmAdvice(december, { cropType: "greenhouse-vegetables", maturity: "unknown" }),
+    ...(["not-sown", "emergence", "tillering", "heading", "flowering", "grain-fill", "ripe", "harvested"] as const)
+      .flatMap((stage) => buildFarmAdvice(forecast(coming({ 1: { min: -2 } })), { ...input, stage })),
+  ];
+  for (const advice of lines) {
     assert.ok(advice.summaryMn.length <= 70, `${advice.id}: ${advice.summaryMn}`);
     assert.doesNotMatch(advice.summaryMn, /\d+\/\d+/, `${advice.id}: ${advice.summaryMn}`);
   }

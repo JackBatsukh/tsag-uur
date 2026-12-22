@@ -1,9 +1,20 @@
 import { CROP_RULES, deltaTC, FARM_RULES } from "./farm-rules.ts";
 import type { FarmDay, FarmForecast, FarmHour } from "./farm-forecast.ts";
+import {
+  hasGrowingCrop,
+  isHailSeason,
+  isWinterMonth,
+  monthsUntilSowing,
+  usualWheatStage,
+  WHEAT_FROST_INJURY_C,
+  WHEAT_STAGE_FOCUS_MN,
+  WHEAT_STAGE_LABELS_MN,
+} from "./farm-season.ts";
+import type { WheatStage } from "./farm-season.ts";
 import type { CropMaturityObservation, CropType } from "./types.ts";
 
-/** good: go ahead · watch: check first · avoid: not now · off-season: frozen soil · unknown: not enough data. */
-export type AdviceLevel = "good" | "watch" | "avoid" | "off-season" | "unknown";
+/** good: go ahead · watch: check first · avoid: not now · off-season: frozen soil · unknown: not enough data · info: where the crop is. */
+export type AdviceLevel = "good" | "watch" | "avoid" | "off-season" | "unknown" | "info";
 
 export interface TimeWindow {
   readonly from: string;
@@ -11,7 +22,7 @@ export interface TimeWindow {
 }
 
 export interface FarmAdvice {
-  readonly id: "season" | "frost" | "spray" | "planting" | "harvest" | "irrigation" | "wind";
+  readonly id: "season" | "stage" | "frost" | "spray" | "planting" | "harvest" | "irrigation" | "wind";
   readonly level: AdviceLevel;
   readonly titleMn: string;
   /** One short line in plain words: what to do and when. */
@@ -28,6 +39,8 @@ export interface FarmAdvice {
 export interface FarmAdviceInput {
   readonly cropType: CropType;
   readonly maturity: CropMaturityObservation;
+  /** Wheat only: the stage the farmer picked; absent = the usual one for the month. */
+  readonly stage?: WheatStage;
 }
 
 const one = (value: number) => value.toFixed(1);
@@ -119,13 +132,23 @@ function offSeasonAdvice(id: FarmAdvice["id"], titleMn: string, forecast: FarmFo
   };
 }
 
-export function frostAdvice(forecast: FarmForecast): FarmAdvice {
+/**
+ * Frost for the crop in the ground. With a wheat stage the limit is the
+ * injury temperature for that stage (farm-season.ts); otherwise 0 °C.
+ */
+export function frostAdvice(forecast: FarmForecast, stage?: WheatStage): FarmAdvice {
   const days = upcoming(forecast);
-  const frost = days.filter((day) => day.minC <= FARM_RULES.frost.avoidAtOrBelowC);
-  const nearFrost = days.filter((day) => day.minC > FARM_RULES.frost.avoidAtOrBelowC && day.minC <= FARM_RULES.frost.watchAtOrBelowC);
+  const injury = stage === undefined ? undefined : WHEAT_FROST_INJURY_C[stage];
+  const avoidAt = injury ?? FARM_RULES.frost.avoidAtOrBelowC;
+  const watchAt = avoidAt + (FARM_RULES.frost.watchAtOrBelowC - FARM_RULES.frost.avoidAtOrBelowC);
+  const frost = days.filter((day) => day.minC <= avoidAt);
+  const nearFrost = days.filter((day) => day.minC > avoidAt && day.minC <= watchAt);
   const today = forecastToday(forecast);
   const coldest = days.reduce((low, day) => (day.minC < low.minC ? day : low), days[0]!);
-  const basisMn = [`Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, today)} (${shortDateMn(coldest.date)}), ${one(coldest.minC)} °C (2 м-ийн агаар)`];
+  const basisMn = [
+    `Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, today)} (${shortDateMn(coldest.date)}), ${one(coldest.minC)} °C (2 м-ийн агаар)`,
+    ...(injury === undefined ? [] : [`${WHEAT_STAGE_LABELS_MN[stage!]} үед ~2 цаг ${injury} °C хохирол учруулдаг (АНУ-ын их сургуулиудын өргөтгөлийн зөвлөмж; Монголд баталгаажаагүй)`]),
+  ];
   const unknownsMn = ["Навч, хөрсний гадаргуу тунгалаг, салхигүй шөнө 2 м-ийн агаараас 2–4 °C хүйтэн байж болно.", "Хотгор, голын хөндийд хүйтэн агаар тогтож илүү хүйтэрнэ."];
   if (isOffSeason(forecast)) {
     const offSeason = offSeasonAdvice("frost", "Хяруу", forecast);
@@ -134,10 +157,13 @@ export function frostAdvice(forecast: FarmForecast): FarmAdvice {
   if (frost.length) {
     return {
       id: "frost", level: "avoid", titleMn: "Хяруу",
-      summaryMn: `${capital(daysListMn(frost.map((day) => day.date), today))} хяруу орно. Ургамлаа хучаарай.`,
+      summaryMn: injury === undefined
+        ? `${capital(daysListMn(frost.map((day) => day.date), today))} хяруу орно. Ургамлаа хучаарай.`
+        : `${capital(daysListMn(frost.map((day) => day.date), today))} хяруу таримлыг гэмтээж болно.`,
       moreMn: [
-        `0 °C ба түүнээс хүйтэн шөнө: ${frost.map((day) => `${relativeDayMn(day.date, today)} ${one(day.minC)} °C`).join(", ")}.`,
-        ...(nearFrost.length ? [`0–2 °C хүртэл: ${daysListMn(nearFrost.map((day) => day.date), today)}.`] : []),
+        `${avoidAt} °C ба түүнээс хүйтэн шөнө: ${frost.map((day) => `${relativeDayMn(day.date, today)} ${one(day.minC)} °C`).join(", ")}.`,
+        ...(nearFrost.length ? [`${avoidAt}…${watchAt} °C: ${daysListMn(nearFrost.map((day) => day.date), today)}.`] : []),
+        ...(injury === undefined ? [] : ["Хяруу орсноос 7 хоногийн дараа түрүү, үрийг шалгаж хохирлыг үнэлнэ."]),
       ],
       basisMn, unknownsMn,
       windows: [...frost, ...nearFrost].map((day) => ({ from: day.date, to: day.date })),
@@ -146,13 +172,17 @@ export function frostAdvice(forecast: FarmForecast): FarmAdvice {
   if (nearFrost.length) {
     return {
       id: "frost", level: "watch", titleMn: "Хяруу",
-      summaryMn: `${capital(daysListMn(nearFrost.map((day) => day.date), today))} шөнө 0–2° хүйтэн, хяруу унаж магадгүй.`,
-      moreMn: ["Агаар 0 °C хүрэхгүй ч газрын гадаргуу дээр хяруу унаж болно."],
+      summaryMn: `${capital(daysListMn(nearFrost.map((day) => day.date), today))} шөнө ${avoidAt}…${watchAt}° хүйтэн, хяруу унаж магадгүй.`,
+      moreMn: [`Агаар ${avoidAt} °C хүрэхгүй ч навч, газрын гадаргуу түүнээс хүйтэн байж болно.`],
       basisMn, unknownsMn,
       windows: nearFrost.map((day) => ({ from: day.date, to: day.date })),
     };
   }
-  return { id: "frost", level: "good", titleMn: "Хяруу", summaryMn: "Энэ 7 хоногт хяруу орохгүй.", basisMn, unknownsMn, windows: [] };
+  return {
+    id: "frost", level: "good", titleMn: "Хяруу",
+    summaryMn: injury === undefined ? "Энэ 7 хоногт хяруу орохгүй." : "Энэ 7 хоногт таримал гэмтээх хүйтэн алга.",
+    basisMn, unknownsMn, windows: [],
+  };
 }
 
 interface SprayHourCheck {
@@ -290,7 +320,7 @@ export function harvestAdvice(forecast: FarmForecast, input: FarmAdviceInput): F
   };
 }
 
-export function irrigationAdvice(forecast: FarmForecast): FarmAdvice {
+export function irrigationAdvice(forecast: FarmForecast, stage?: WheatStage): FarmAdvice {
   const titleMn = "Усалгаа";
   if (isOffSeason(forecast)) return offSeasonAdvice("irrigation", titleMn, forecast);
   const before = past(forecast);
@@ -305,25 +335,35 @@ export function irrigationAdvice(forecast: FarmForecast): FarmAdvice {
     `Ирэх 3 өдрийн бороо: ${one(rainSoon)} мм`,
     moisture === null ? "Загварын хөрсний чийг алга" : `Загварын хөрсний чийг 9–27 см: ${Math.round(moisture * 100)}% (эзлэхүүнээр)`,
   ];
+  // Alberta Agriculture (Agdex 112/561-2): spring wheat loses most from water shortage at flowering.
+  const stageLine = stage === "flowering" || stage === "heading"
+    ? ["Цэцэглэлтийн үед ус дутвал цэцэг унаж, ургац хамгийн их буурдаг."]
+    : [];
   const unknownsMn = ["Таны хөрсний төрөл, ус барих чадвар", "Таримлын үе шатны ус хэрэглээ (ET₀ нь богино өвсний жишиг)", "Талбайн бодит хөрсний чийг — гараараа эсвэл мэдрэгчээр шалгаарай"];
   if (rainSoon >= FARM_RULES.irrigation.rainSoonMm) {
-    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Бороо орно — услахаа түр хүлээгээрэй.", moreMn: [`Ирэх 3 өдөрт ${one(rainSoon)} мм бороо орох төлөвтэй. Бороо орсны дараа хөрсөө шалгаарай.`], basisMn, unknownsMn, windows: [] };
+    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Бороо орно — услахаа түр хүлээгээрэй.", moreMn: [...stageLine, `Ирэх 3 өдөрт ${one(rainSoon)} мм бороо орох төлөвтэй. Бороо орсны дараа хөрсөө шалгаарай.`], basisMn, unknownsMn, windows: [] };
   }
   if (deficit >= FARM_RULES.irrigation.deficitWatchMm) {
-    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Хөрс хатаж байна — шалгаад услаарай.", moreMn: [`Сүүлийн 7 хоногт ууршилт бороогоос ${one(deficit)} мм илүү байсан.`], basisMn, unknownsMn, windows: [] };
+    return { id: "irrigation", level: "watch", titleMn, summaryMn: "Хөрс хатаж байна — шалгаад услаарай.", moreMn: [...stageLine, `Сүүлийн 7 хоногт ууршилт бороогоос ${one(deficit)} мм илүү байсан.`], basisMn, unknownsMn, windows: [] };
   }
-  return { id: "irrigation", level: "good", titleMn, summaryMn: "Одоохондоо услах шаардлагагүй.", moreMn: ["Сүүлийн 7 хоногийн бороо ууршилтыг ойролцоо нөхсөн."], basisMn, unknownsMn, windows: [] };
+  return { id: "irrigation", level: "good", titleMn, summaryMn: "Одоохондоо услах шаардлагагүй.", moreMn: [...stageLine, "Сүүлийн 7 хоногийн бороо ууршилтыг ойролцоо нөхсөн."], basisMn, unknownsMn, windows: [] };
 }
 
-export function windHailAdvice(forecast: FarmForecast): FarmAdvice {
-  const titleMn = "Салхи, мөндөр";
+/** `cropType` wheat: a grain field cannot be covered, so no "cover it" line. */
+export function windHailAdvice(forecast: FarmForecast, cropType?: CropType): FarmAdvice {
   const days = upcoming(forecast);
+  const hailSeason = isHailSeason(forecastToday(forecast));
+  // Outside May–September hail is not a risk worth a line, and saying "no hail" in winter only confuses.
+  const titleMn = hailSeason ? "Салхи, мөндөр" : "Салхи";
   const windy = days.filter((day) => day.gustMaxMps >= FARM_RULES.wind.damagingGustMps);
-  const hail = days.filter((day) => FARM_RULES.hailWeatherCodes.includes(day.weatherCode));
+  const hail = hailSeason ? days.filter((day) => FARM_RULES.hailWeatherCodes.includes(day.weatherCode)) : [];
   const strongest = days.reduce((high, day) => (day.gustMaxMps > high.gustMaxMps ? day : high), days[0]!);
   const today = forecastToday(forecast);
   const basisMn = [`Хамгийн хүчтэй ширүүсэлт: ${relativeDayMn(strongest.date, today)}, ${one(strongest.gustMaxMps)} м/с`];
-  const unknownsMn = ["Мөндрийг загвар зөвхөн «мөндөртэй аадар» кодоор илэрхийлдэг — байршил, хэмжээг найдвартай таамаглахгүй.", `${FARM_RULES.wind.damagingGustMps} м/с нь Tsag-uur-ийн дотоод босго, албан ёсны сэрэмжлүүлэг биш.`];
+  const unknownsMn = [
+    ...(hailSeason ? ["Мөндрийг загвар зөвхөн «мөндөртэй аадар» кодоор илэрхийлдэг — байршил, хэмжээг найдвартай таамаглахгүй."] : []),
+    `${FARM_RULES.wind.damagingGustMps} м/с нь Tsag-uur-ийн дотоод босго, албан ёсны сэрэмжлүүлэг биш.`,
+  ];
   const summary: string[] = [];
   if (windy.length) summary.push(`${capital(daysListMn(windy.map((day) => day.date), today))} хүчтэй салхи`);
   if (hail.length) summary.push(`${windy.length ? daysListMn(hail.map((day) => day.date), today) : capital(daysListMn(hail.map((day) => day.date), today))} мөндөр орж магадгүй`);
@@ -331,32 +371,90 @@ export function windHailAdvice(forecast: FarmForecast): FarmAdvice {
     id: "wind",
     level: windy.length ? "avoid" : hail.length ? "watch" : "good",
     titleMn,
-    summaryMn: summary.length ? `${summary.join(", ")}. Хучлага, хүлэмжээ бэхлээрэй.` : "Хүчтэй салхи, мөндөр орохгүй.",
+    summaryMn: summary.length
+      ? `${summary.join(", ")}.${cropType === "wheat" ? "" : " Хучлага, хүлэмжээ бэхлээрэй."}`
+      : hailSeason ? "Хүчтэй салхи, мөндөр орохгүй." : "Хүчтэй салхи орохгүй.",
     moreMn: windy.length ? [`${FARM_RULES.wind.damagingGustMps} м/с-ээс хүчтэй ширүүсэлт: ${windy.map((day) => `${relativeDayMn(day.date, today)} ${one(day.gustMaxMps)} м/с`).join(", ")}.`] : undefined,
     basisMn, unknownsMn,
     windows: [...windy, ...hail].map((day) => ({ from: day.date, to: day.date })),
   };
 }
 
+function winterAdvice(forecast: FarmForecast, cropType: CropType): FarmAdvice {
+  const today = forecastToday(forecast);
+  const months = monthsUntilSowing(today);
+  const soil = upcoming(forecast).map((day) => day.soilTemp6cmC).filter((value): value is number => value !== null);
+  const coldest = upcoming(forecast).reduce((low, day) => (day.minC < low.minC ? day : low));
+  const greenhouse = cropType === "greenhouse-vegetables";
+  return {
+    id: "season",
+    level: "off-season",
+    titleMn: "Өвөл",
+    summaryMn: greenhouse
+      ? "Гадаа талбайн ажил амарна. Хүлэмжийн дулааныг анхаараарай."
+      : `Талбай амарна. Тариалалт ихэвчлэн 5-р сард, ~${months} сарын дараа.`,
+    moreMn: [
+      // World Bank 1995 (13882-MOG); NAMEM spring sowing advisories.
+      "Улаанбуудайг ихэвчлэн 5-р сард тарьж, 9-р сард хураадаг.",
+      "ЦУОШГ хавар бүр хөрс гэсэх хугацаа, тариалалтын үеийн хөрсний чийгийн урьдчилсан мэдээ, тариалалтын зөвлөмж гаргадаг (tsag-agaar.gov.mn). 4-р сард шалгаарай.",
+      "ЦУОШГ-ын 2023 оны зөвлөмжөөр чийг хангалттай талбайд үрийг 5–6 см, чийг дутуу талбайд 7–8 см гүнд тарина.",
+      "Хөрс гэсэж, дулаарахад энд тариалалт, хяруу, усалгааны зөвлөмж гарч эхэлнэ.",
+    ],
+    basisMn: [
+      ...(soil.length ? [`6 см-ийн хөрсний дундаж температур ${one(Math.min(...soil))}…${one(Math.max(...soil))} °C (загвар)`] : []),
+      `Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, today)}, ${one(coldest.minC)} °C`,
+    ],
+    unknownsMn: ["Тариалалтын яг хугацааг тухайн жилийн хөрсний дулаан, чийг шийднэ."],
+    windows: [],
+  };
+}
+
+function stageAdvice(stage: WheatStage, picked: boolean): FarmAdvice {
+  return {
+    id: "stage",
+    level: "info",
+    titleMn: `${WHEAT_STAGE_LABELS_MN[stage]}${picked ? "" : " (ихэвчлэн)"}`,
+    summaryMn: WHEAT_STAGE_FOCUS_MN[stage],
+    moreMn: picked ? undefined : ["Энэ сард улаанбуудай ихэвчлэн энэ үедээ байдаг. Үе шатаа сонговол зөвлөмж таны талбайд илүү таарна."],
+    basisMn: [],
+    unknownsMn: [],
+    windows: [],
+  };
+}
+
+/** Wheat: only the cards that matter at this stage, the stage itself first. */
+function wheatAdvice(forecast: FarmForecast, input: FarmAdviceInput): readonly FarmAdvice[] {
+  const stage = input.stage ?? usualWheatStage(forecastToday(forecast));
+  const head = stageAdvice(stage, input.stage !== undefined);
+  const wind = windHailAdvice(forecast, "wheat");
+  if (stage === "not-sown") return [head, plantingAdvice(forecast, input), wind];
+  if (stage === "harvested") return [head, wind];
+  const harvestInput = { ...input, maturity: stage === "ripe" ? "ready" as const : input.maturity };
+  if (stage === "ripe") return [head, harvestAdvice(forecast, harvestInput), wind];
+  return [
+    head,
+    frostAdvice(forecast, stage),
+    wind,
+    sprayAdvice(forecast),
+    irrigationAdvice(forecast, stage),
+    ...(stage === "grain-fill" ? [harvestAdvice(forecast, harvestInput)] : []),
+  ];
+}
+
 export function buildFarmAdvice(forecast: FarmForecast, input: FarmAdviceInput): readonly FarmAdvice[] {
   if (!upcoming(forecast).length) return [];
-  // Frozen soil: one honest card instead of five identical "off-season" ones;
-  // wind still matters for greenhouses and covers.
-  if (isOffSeason(forecast)) {
-    const coldest = upcoming(forecast).reduce((low, day) => (day.minC < low.minC ? day : low));
-    const season = offSeasonAdvice("season", "Улирал", forecast);
-    return [
-      {
-        ...season,
-        moreMn: ["Хяруу, шүршлэг, тариалалт, усалгаа, хураалтын зөвлөмж хөрс гэсэхэд гарна."],
-        basisMn: [...season.basisMn, `Хамгийн хүйтэн шөнө: ${relativeDayMn(coldest.date, forecastToday(forecast))}, ${one(coldest.minC)} °C`],
-      },
-      windHailAdvice(forecast),
-    ];
+  const today = forecastToday(forecast);
+  const resting = input.cropType === "wheat" && !hasGrowingCrop(input.stage ?? usualWheatStage(today)) && input.stage !== "ripe";
+  // Frozen soil, or a winter month with nothing in the ground: one honest
+  // card instead of five "not now" ones. Wind only when it is damaging.
+  if (isOffSeason(forecast) || (isWinterMonth(today) && (input.cropType !== "wheat" || resting))) {
+    const wind = windHailAdvice(forecast, input.cropType);
+    return [winterAdvice(forecast, input.cropType), ...(wind.level === "avoid" ? [wind] : [])];
   }
+  if (input.cropType === "wheat") return wheatAdvice(forecast, input);
   return [
     frostAdvice(forecast),
-    windHailAdvice(forecast),
+    windHailAdvice(forecast, input.cropType),
     sprayAdvice(forecast),
     irrigationAdvice(forecast),
     plantingAdvice(forecast, input),

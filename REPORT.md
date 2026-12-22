@@ -422,3 +422,11 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Change.** When a weather route answers 502, the phone asks Open-Meteo itself (ADR-034). No new provider, account or cost.
 - **Checks.** typecheck and lint pass, `npm test` passes 123 of 123, `npm run build` passes. In headless Chrome with all five weather routes forced to 502, the herder home and weather screens, the livestock zone with its notice card, the farmer page and the citizen forecast loaded real data.
 - **Not covered.** The map grid keeps its last good copy, and push weather alerts stop, until the Worker can fetch again.
+
+## Farmer mode: advice that follows the season and the wheat stage
+
+- **Problem.** A wheat field added in December was told "Хүчтэй салхи, мөндөр орохгүй" and given its details. Hail in winter means nothing to a farmer, and the advice ignored what is growing.
+- **Research.** Spring wheat in Mongolia is sown in May and harvested in September (World Bank 1995; FAO GIEWS); soil moisture at germination and tillering matters most (World Bank 1995), and water shortage hurts most at flowering (Alberta Agriculture). Most hail falls in June–August (Lkhamjav et al. 2017). Freeze injury depends on the stage: about −11 °C at tillering, −2 °C at boot, −1 °C at flowering, −2 °C at dough (US extension guides). NAMEM publishes sowing advisories each spring (seed depth 5–6 cm in moist soil, 7–8 cm in dry, 2023).
+- **Change.** Winter: one card, "Талбай амарна. Тариалалт ихэвчлэн 5-р сард, ~5 сарын дараа", details on what to check in April. Wheat: a stage picker in the field header; the first card names the stage and the one thing that matters; only the cards for that stage follow; frost uses the stage's injury temperature. Hail only May–September; no "cover it" line for wheat.
+- **Checks.** typecheck and lint pass, `npm test` passes 130 of 130 (8 new farmer tests), `npm run build` passes. Headless Chrome at 390 px: the live December forecast for Darkhan showed one winter card and no hail; December data moved to June showed flowering wheat with a frost warning at −1.5 °C, hail, spraying and irrigation. No sideways scroll.
+- **Limits.** The stage dates and frost temperatures are not from Mongolian trials. The forecast gives 2 m air, not canopy temperature.
