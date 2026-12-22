@@ -25,7 +25,7 @@ export function AlertsPage() {
       <AppBar />
       <main className="alerts-page__main">
         <h1>Цаг агаарын анхааруулга</h1>
-        <p className="alert-muted">Зам, мал, тариалангийн хувьд аюултай цаг агаар ойрын 24 цагт таарвал мэдэгдэнэ.</p>
+        <p className="alert-muted">Сонгосон газарт аюултай цаг агаар ойртвол утсанд тань мэдэгдэнэ.</p>
         <AlertSettings key={group} group={group} />
       </main>
     </div>

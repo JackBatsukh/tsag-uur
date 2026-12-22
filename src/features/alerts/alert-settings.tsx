@@ -56,6 +56,24 @@ function CurrentAlerts({ point }: { readonly point: AlertPlace }) {
   );
 }
 
+function TypeGroup({ group, settings, toggleType }: {
+  readonly group: AlertGroup;
+  readonly settings: Settings;
+  readonly toggleType: (type: AlertType) => void;
+}) {
+  return (
+    <fieldset className="alert-group">
+      <legend>{ALERT_GROUP_LABELS_MN[group]}</legend>
+      {alertTypesFor(group).map((type) => (
+        <label key={type}>
+          <input type="checkbox" checked={settings.types.includes(type)} onChange={() => toggleType(type)} />
+          <span>{ALERT_DEFINITIONS[type].labelMn}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
  * Where and what to be warned about, and the switch for phone notifications.
  * Without push the same rules still show as a banner inside the app.
@@ -132,13 +150,12 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
   };
 
   const canPush = support === "supported" && serverReady === true;
+  const others = GROUPS.filter((item) => item !== group);
+  const otherChosen = others.flatMap((item) => alertTypesFor(item)).filter((type) => settings.types.includes(type)).length;
 
   return (
     <div className="alert-settings">
-      <p className="alert-notice">
-        Анхааруулга нь Open-Meteo загварын урьдчилсан мэдээг энэ аппын дүрмээр шалгасан <strong>тооцоо</strong>. Албан ёсны сэрэмжлүүлэг биш: түүнийг{" "}
-        <a href="https://tsag-agaar.gov.mn" target="_blank" rel="noreferrer">Цаг уурын газар</a> гаргадаг.
-      </p>
+      {settings.push ? <p className="alert-on" role="status"><span aria-hidden="true">✓</span> Мэдэгдэл асаалттай</p> : null}
 
       <section className="alert-card" aria-labelledby="alert-places">
         <h2 id="alert-places">Байршил (3 хүртэл)</h2>
@@ -164,17 +181,12 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
 
       <section className="alert-card" aria-labelledby="alert-types">
         <h2 id="alert-types">Юуны тухай анхааруулах вэ</h2>
-        {GROUPS.map((item) => (
-          <fieldset key={item} className="alert-group">
-            <legend>{ALERT_GROUP_LABELS_MN[item]}</legend>
-            {alertTypesFor(item).map((type) => (
-              <label key={type}>
-                <input type="checkbox" checked={settings.types.includes(type)} onChange={() => toggleType(type)} />
-                <span>{ALERT_DEFINITIONS[type].labelMn}</span>
-              </label>
-            ))}
-          </fieldset>
-        ))}
+        <TypeGroup group={group} settings={settings} toggleType={toggleType} />
+        {/* Other people's alerts stay one tap away: a herder rarely needs road ice. */}
+        <details className="alert-more">
+          <summary>Бусад{otherChosen ? ` (${otherChosen} сонгосон)` : ""}: {others.map((item) => ALERT_GROUP_LABELS_MN[item].toLowerCase()).join(", ")}</summary>
+          {others.map((item) => <TypeGroup key={item} group={item} settings={settings} toggleType={toggleType} />)}
+        </details>
       </section>
 
       <section className="alert-card" aria-labelledby="alert-push">
@@ -190,19 +202,31 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
           <>
             <label className="alert-consent">
               <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-              <span>
-                Сонгосон байршлыг ~5 км нарийвчлалтай, газрын нэр болон анхааруулгын төрлийн хамт Tsag-uur-ын серверт (Cloudflare) хадгалахыг зөвшөөрч байна.
-                Өөр хувийн мэдээлэл хадгалахгүй. 90 хоног апп нээгээгүй бол автоматаар устна; «Зогсоох» дарвал шууд устна.
-              </span>
+              <span>Байршлыг (~5 км) серверт хадгалахыг зөвшөөрч байна</span>
             </label>
+            <details className="alert-more">
+              <summary>Юу хадгалах вэ?</summary>
+              <p className="alert-muted">
+                Сонгосон байршлыг ~5 км нарийвчлалтай, газрын нэр болон анхааруулгын төрлийн хамт Tsag-uur-ын серверт (Cloudflare) хадгална.
+                Өөр хувийн мэдээлэл хадгалахгүй. 90 хоног апп нээгээгүй бол автоматаар устна; «Зогсоох» дарвал шууд устна.
+              </p>
+            </details>
             <button type="button" className="alert-button alert-button--primary" onClick={() => void turnOn()} disabled={busy || !canPush}>
               {busy ? "Бүртгэж байна…" : "Мэдэгдэл асаах"}
             </button>
           </>
         )}
-        <p className="alert-muted">Нэг анхааруулга өдөрт нэг удаа, нийт өдөрт 4-өөс ихгүй мэдэгдэл ирнэ. Ойр хавьд алга болсон малын мэдэгдэл үүнээс тусдаа, өдөрт 3 хүртэл. Шалгалт 15 минут тутам хийгдэнэ, заримдаа хоцорч болно.</p>
         <p className="alert-status" role="status" aria-live="polite">{status}</p>
       </section>
+
+      <details className="alert-more alert-how">
+        <summary>Яаж ажилладаг вэ?</summary>
+        <p className="alert-muted">
+          Open-Meteo-ийн урьдчилсан мэдээг Tsag-uur-ын дүрмээр 15 минут тутам шалгаж, аюул таарвал мэдэгдэнэ. Энэ нь тооцоо, албан ёсны сэрэмжлүүлэг биш:
+          түүнийг <a href="https://tsag-agaar.gov.mn" target="_blank" rel="noreferrer">Цаг уурын газар</a> гаргадаг.
+        </p>
+        <p className="alert-muted">Нэг анхааруулга өдөрт нэг удаа, нийт өдөрт 4-өөс ихгүй ирнэ. Ойр хавьд алга болсон малын мэдэгдэл үүнээс тусдаа, өдөрт 3 хүртэл. Заримдаа хоцорч болно.</p>
+      </details>
     </div>
   );
 }

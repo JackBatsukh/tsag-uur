@@ -239,3 +239,42 @@
   letter-spacing: -0.02em;
   line-height: var(--leading-tight);
 }
+
+/* On/off at a glance; text plus a mark, not colour alone. */
+.alert-on {
+  margin: 0;
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--ok-bg);
+  font-weight: var(--weight-semibold);
+}
+
+.alert-on span { color: var(--ok); }
+
+/* Details kept one tap away. */
+.alert-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.alert-more[open] {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.alert-how {
+  padding: 0 var(--s-4) var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.alert-how a {
+  color: var(--accent);
+  text-decoration: underline;
+}

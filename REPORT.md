@@ -430,3 +430,8 @@ The backend moved from Vercel to one Cloudflare Worker. Every API path, query pa
 - **Change.** Winter: one card, "Талбай амарна. Тариалалт ихэвчлэн 5-р сард, ~5 сарын дараа", details on what to check in April. Wheat: a stage picker in the field header; the first card names the stage and the one thing that matters; only the cards for that stage follow; frost uses the stage's injury temperature. Hail only May–September; no "cover it" line for wheat.
 - **Checks.** typecheck and lint pass, `npm test` passes 130 of 130 (8 new farmer tests), `npm run build` passes. Headless Chrome at 390 px: the live December forecast for Darkhan showed one winter card and no hail; December data moved to June showed flowering wheat with a frost warning at −1.5 °C, hail, spraying and irrigation. No sideways scroll.
 - **Limits.** The stage dates and frost temperatures are not from Mongolian trials. The forecast gives 2 m air, not canopy temperature.
+
+## Notification settings: less text
+
+- **Change.** The disclaimer, the storage terms and the limits moved behind "Яаж ажилладаг вэ?" and "Юу хадгалах вэ?"; nothing was removed. The screen lists only the reader's own group (herder, farmer or road); the others are under "Бусад", with a count of those already chosen. "✓ Мэдэгдэл асаалттай" shows when push is on.
+- **Checks.** typecheck, lint, `npm test` (130 of 130) and `npm run build` pass. Headless Chrome at 390 px on /herder#notifications and /alerts#farmer, no sideways scroll.
