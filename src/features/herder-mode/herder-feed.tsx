@@ -100,9 +100,14 @@ function NeighbourPost({ openView }: { readonly openView: OpenView }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const pushOn = settings?.push === true;
-  if (hidden || (pushOn && settings.types.includes(LOST_TYPE))) {
-    return status ? <p className="action-status" role="status">{status}</p> : null;
+  if (pushOn && settings.types.includes(LOST_TYPE)) {
+    // Stays on the feed so the herder can see that it is on.
+    return <p className="neighbour-on" role="status">
+      <SpriteIcon name="check" />
+      <span><strong>Айл хөршдөө тусалж байна</strong>Ойр хавьд мал алга болбол утсанд тань ирнэ</span>
+    </p>;
   }
+  if (hidden) return null;
   const hide = () => {
     setHidden(true);
     try {

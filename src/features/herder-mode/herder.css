@@ -515,6 +515,23 @@
 
 .hazard-clear svg { color: var(--ok); }
 
+/* The neighbour-help switch once it is on: one quiet line on the feed. */
+.neighbour-on {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--ok-bg);
+  font-size: var(--text-sm);
+}
+
+.neighbour-on svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; color: var(--ok); }
+.neighbour-on span { display: grid; gap: 0.1rem; color: var(--ink-2); }
+.neighbour-on strong { color: var(--ink); font-size: var(--text-md); }
+
 .more-info { color: var(--ink-2); font-size: var(--text-sm); }
 .more-info summary { display: flex; min-height: var(--tap); align-items: center; color: var(--accent); cursor: pointer; font-weight: var(--weight-semibold); }
 .more-info p { margin-bottom: 0; line-height: 1.5; }

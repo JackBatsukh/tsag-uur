@@ -217,6 +217,9 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       {status ? <p className="action-status" role="status">{status}</p> : null}
     </section>
 
+    {/* Telling the neighbours is the first thing to do, so it comes right under the button. */}
+    {estimate && currentKey ? <LivestockNoticeCard estimate={estimate} draft={draft} zoneKey={`${currentKey}|${draft.species}|${radius}|${draft.observedDirectionDegrees}`} /> : null}
+
     {estimate ? <section className="analysis-card probability-card" aria-labelledby="probability-title">
       <div className="probability-card__head">
         <DataBadge kind="forecast">Тооцоолсон таамаглал</DataBadge>
@@ -265,8 +268,6 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
         <ul className="livestock-assumptions">{LIVESTOCK_ASSUMPTIONS_MN.map((item) => <li key={item}>{item}</li>)}</ul>
       </details>
     </section> : null}
-
-    {estimate && currentKey ? <LivestockNoticeCard estimate={estimate} draft={draft} zoneKey={`${currentKey}|${draft.species}|${radius}|${draft.observedDirectionDegrees}`} /> : null}
 
     {preview ? <section className="preview-card">
       <DataBadge kind="local">Илгээгээгүй тэмдэглэл</DataBadge>

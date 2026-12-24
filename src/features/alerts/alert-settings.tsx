@@ -15,7 +15,6 @@ import {
   fetchPushConfig,
   pushSupport,
   saveAlertSettings,
-  showTestNotification,
   useAlertSettings,
 } from "./alert-client";
 import type { AlertPlace, AlertSettings as Settings, PushSupport } from "./alert-client";
@@ -114,9 +113,9 @@ const placeName = (point: AlertPlace) => point.label || `${point.latitude.toFixe
 
 /**
  * Phone notifications in one big step: the place and the user's own kind of
- * warnings are filled in, one button turns them on and a test notification
- * shows they arrive. Places and kinds can be changed behind a tap. Without
- * push the same rules still show as a banner inside the app.
+ * warnings are filled in and one button turns them on. Places and kinds can
+ * be changed behind a tap. Without push the same rules still show as a banner
+ * inside the app.
  */
 export function AlertSettings({ group }: { readonly group: AlertGroup }) {
   const stored = useAlertSettings();
@@ -148,22 +147,12 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
     };
   }, []);
 
-  const test = async () => {
-    try {
-      await showTestNotification();
-      setStatus("Утсандаа «Мэдэгдэл ажиллаж байна» гэсэн мэдэгдэл ирсэн бол бүх зүйл зөв.");
-    } catch {
-      setStatus("Туршилтын мэдэгдэл гаргаж чадсангүй. Утасны тохиргоонд Tsag-uur-ын мэдэгдэл нээлттэй эсэхийг шалгана уу.");
-    }
-  };
-
-  const register = async (next: Settings, done: string, withTest: boolean) => {
+  const register = async (next: Settings, done: string) => {
     setBusy(true);
     setStatus("Түр хүлээнэ үү…");
     try {
       await enablePush(next);
       setStatus(done);
-      if (withTest) await test();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Асааж чадсангүй. Дахин оролдоно уу.");
       setSupport(pushSupport());
@@ -177,7 +166,7 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
     if (next.push && next.points.length === 0) { setStatus("Дор хаяж нэг газар үлдээнэ үү."); return; }
     if (next.push && next.types.length === 0) { setStatus("Дор хаяж нэгийг сонгосон байна уу."); return; }
     saveAlertSettings(next);
-    if (next.push) void register(next, "Хадгаллаа ✓", false);
+    if (next.push) void register(next, "Хадгаллаа ✓");
     else setStatus("");
   };
   const toggleType = (type: AlertType) => update({
@@ -198,7 +187,7 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
       push: settings.push,
     };
     if (next.points.length === 0) { setAdding(true); setStatus("Эхлээд газраа сонгоно уу."); return; }
-    void register(next, "Асаалаа ✓", true);
+    void register(next, "Асаалаа ✓");
   };
   const turnOff = async () => {
     setBusy(true);
@@ -244,7 +233,6 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
 
         {isOn ? (
           <div className="alert-actions">
-            <button type="button" className="alert-button" onClick={() => void test()} disabled={busy}>Туршиж үзэх</button>
             <button type="button" className="alert-button" onClick={() => void turnOff()} disabled={busy}>Унтраах</button>
           </div>
         ) : blocked ? null : (
@@ -288,18 +276,6 @@ export function AlertSettings({ group }: { readonly group: AlertGroup }) {
         </fieldset>
       </details>
 
-      <details className="alert-more alert-how">
-        <summary>Яаж ажилладаг вэ?</summary>
-        <p className="alert-muted">
-          Урьдчилсан мэдээг (Open-Meteo) 15 минут тутам шалгаж, аюул таарвал мэдэгдэнэ. Энэ нь тооцоо, албан ёсны сэрэмжлүүлэг биш:
-          түүнийг <a href="https://tsag-agaar.gov.mn" target="_blank" rel="noreferrer">Цаг уурын газар</a> гаргадаг.
-        </p>
-        <p className="alert-muted">Нэг аюулын тухай өдөрт нэг удаа, нийт өдөрт 4-өөс ихгүй ирнэ. Ойр хавьд алга болсон малын мэдэгдэл тусдаа, өдөрт 3 хүртэл. Заримдаа хоцорч болно.</p>
-        <p className="alert-muted">
-          Газрыг ~5 км нарийвчлалтай, нэр болон сонгосон төрлийн хамт Tsag-uur-ын серверт (Cloudflare) хадгална. 90 хоног апп нээгээгүй бол
-          автоматаар устна; «Унтраах» дарвал шууд устна.
-        </p>
-      </details>
     </div>
   );
 }
