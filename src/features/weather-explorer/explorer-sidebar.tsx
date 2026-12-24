@@ -100,10 +100,6 @@ export function ExplorerSidebar({
         <ThemeSwitch />
       </div>
 
-      <Link className="layers-panel__link" href="/alerts#road" prefetch={false}>
-        <strong>Цаг агаарын анхааруулга</strong>
-        <small>Цас, мөстөлт, манан, шуурга — тохируулах</small>
-      </Link>
       <Link className="layers-panel__link" href="/researcher" prefetch={false}>
         <strong>Судлаачдад</strong>
         <small>Мэдээллийн эх сурвалж; татах боломж удахгүй</small>

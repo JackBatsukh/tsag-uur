@@ -4,7 +4,7 @@ import { PARENT, SectionIcon, SECTIONS } from "./herder-sections";
 import type { HerderView } from "./types";
 
 const TABS: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "menu"];
-const WIDE: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "weather", "fire", "person", "notifications", "profile"];
+const WIDE: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "weather", "fire", "person", "profile"];
 
 /**
  * One list, two shapes (herder.css): five fixed tabs at the bottom of a
@@ -12,7 +12,7 @@ const WIDE: readonly HerderView[] = ["home", "livestock", "hazards", "sos", "wea
  * screens below it.
  */
 export function HerderNav({ view, openView }: { readonly view: HerderView; readonly openView: (view: HerderView) => void }) {
-  const parent = PARENT[view] ?? (view === "notifications" ? "menu" : view);
+  const parent = PARENT[view] ?? view;
   return <nav className="herder-nav" aria-label="Үндсэн цэс">
     {[...WIDE, "menu" as const].map((item) => {
       const place = !TABS.includes(item) ? "wide" : item === "menu" ? "phone" : "both";

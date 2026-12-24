@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { SpriteIcon } from "@/components/sprite-icon";
 import type { SpriteIconName } from "@/components/sprite-icon";
 import { WeatherIcon } from "@/components/weather-icon";
-import { enablePush, renewPushIfDue, useAlertSettings } from "@/features/alerts/alert-client";
+import { disablePush, enablePush, pushSupport, renewPushIfDue, roundForAlerts, useAlertSettings } from "@/features/alerts/alert-client";
+import type { AlertSettings, PushSupport } from "@/features/alerts/alert-client";
 import { LocationPicker, useMyLocation, useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { usePointForecast } from "@/features/weather-point/use-point-forecast";
@@ -60,7 +61,6 @@ function HazardPost({ place, label, openView }: { readonly place: PickedLocation
   const hazards = useHazards(place);
   return <Post view="hazards" title="Аюулт үзэгдэл" meta={`${label} · ойрын 24 цаг`} actions={<>
     <Action icon="arrow" onClick={() => openView("hazards")}>Дэлгэрэнгүй</Action>
-    <Action icon="bell" onClick={() => openView("notifications")}>Мэдэгдэл авах</Action>
   </>}><HazardResult state={hazards} /></Post>;
 }
 
@@ -90,24 +90,81 @@ function WeatherPost({ place, label, now, openView, onChangePlace }: { readonly 
 const NEIGHBOUR_ASKED_KEY = "tsag-uur-herder-v2-neighbour-asked";
 const LOST_TYPE = "herder-lost-livestock";
 
+/** What to do when this phone cannot take notifications yet, as short steps. */
+const FIX_STEPS_MN: Readonly<Record<Exclude<PushSupport, "supported">, readonly string[]>> = {
+  "ios-install": [
+    "Safari-ийн доод талын «Хуваалцах» товчийг (□↑) дарна.",
+    "«Нүүр дэлгэцэд нэмэх» (Add to Home Screen) сонгоно.",
+    "Нүүр дэлгэц дээрх Tsag-uur-ыг нээгээд «Туслах» дарна.",
+  ],
+  denied: [
+    "Дээд талын хаягийн мөрний зүүн талын дүрсийг (🔒) дарна.",
+    "«Мэдэгдэл» (Notifications) → «Зөвшөөрөх» (Allow) болгоно.",
+    "Дахин «Туслах» дарна.",
+  ],
+  unsupported: [
+    "Facebook, Messenger доторх хөтөч мэдэгдэл дэмжихгүй.",
+    "Энэ хуудсыг Chrome (iPhone дээр Safari) хөтчөөр нээгээд «Туслах» дарна.",
+  ],
+  insecure: ["Tsag-uur-ын жинхэнэ (https://) хаягаар нээнэ үү."],
+};
+
+/** The only notification: someone's animals went missing near this place. */
+function neighbourSettings(place: PickedLocation): AlertSettings {
+  return {
+    points: [{ latitude: place.latitude, longitude: place.longitude, label: (place.label || "Миний нутаг").slice(0, 60) }],
+    types: [LOST_TYPE],
+    push: true,
+  };
+}
+
 /**
- * Notices reach only people who turned them on, so ask once. Someone who
- * already gets weather alerts adds them with one tap; others go to settings.
+ * One tap: when animals go missing nearby, this phone is told, for the
+ * herder's own place. Asked once; once on, a quiet line shows it is on.
  */
-function NeighbourPost({ openView }: { readonly openView: OpenView }) {
+function NeighbourPost({ place }: { readonly place: PickedLocation | null }) {
   const settings = useAlertSettings();
+  const on = settings?.push === true && settings.types.includes(LOST_TYPE);
   const [hidden, setHidden] = useState(() => readLocal(NEIGHBOUR_ASKED_KEY) === true);
   const [status, setStatus] = useState("");
+  const [blocked, setBlocked] = useState<Exclude<PushSupport, "supported"> | null>(null);
   const [busy, setBusy] = useState(false);
-  const pushOn = settings?.push === true;
-  if (pushOn && settings.types.includes(LOST_TYPE)) {
-    // Stays on the feed so the herder can see that it is on.
-    return <p className="neighbour-on" role="status">
-      <SpriteIcon name="check" />
-      <span><strong>Айл хөршдөө тусалж байна</strong>Ойр хавьд мал алга болбол утсанд тань ирнэ</span>
-    </p>;
-  }
-  if (hidden) return null;
+
+  // A herder who moves camp is told about the new place, not the old one.
+  const placeKey = place ? `${roundForAlerts(place.latitude)},${roundForAlerts(place.longitude)}` : "";
+  const savedKey = settings?.points[0] ? `${roundForAlerts(settings.points[0].latitude)},${roundForAlerts(settings.points[0].longitude)}` : "";
+  useEffect(() => {
+    if (on && place && placeKey !== savedKey) void enablePush(neighbourSettings(place)).catch(() => undefined);
+    // `placeKey` stands for the place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, placeKey, savedKey]);
+
+  const accept = async () => {
+    if (!place) { setStatus("Эхлээд дээрээс нутгаа сонгоно уу."); return; }
+    const support = pushSupport();
+    if (support !== "supported") { setBlocked(support); return; }
+    setBusy(true);
+    setStatus("");
+    setBlocked(null);
+    try {
+      await enablePush(neighbourSettings(place));
+    } catch (reason) {
+      const after = pushSupport();
+      if (after !== "supported") setBlocked(after);
+      else setStatus(reason instanceof Error ? reason.message : "Асааж чадсангүй. Дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const turnOff = async () => {
+    if (!settings) return;
+    setBusy(true);
+    try {
+      await disablePush(settings);
+    } finally {
+      setBusy(false);
+    }
+  };
   const hide = () => {
     setHidden(true);
     try {
@@ -116,22 +173,23 @@ function NeighbourPost({ openView }: { readonly openView: OpenView }) {
       // Asked again next visit.
     }
   };
-  const accept = async () => {
-    if (!settings || !pushOn) { openView("notifications"); return; }
-    setBusy(true);
-    try {
-      await enablePush({ ...settings, types: [...settings.types, LOST_TYPE] });
-      setStatus("Асаалаа. Ойр хавьд мал алга болбол утсанд тань ирнэ.");
-    } catch (reason) {
-      setStatus(reason instanceof Error ? reason.message : "Асааж чадсангүй.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return <Post view="notifications" title="Айл хөршдөө туслах уу?" meta="Ойр хавьд мал алга болбол утсанд тань мэдэгдэнэ" actions={<>
-    <button type="button" onClick={() => void accept()} disabled={busy}><SpriteIcon name="bell" />{busy ? "Асааж байна…" : "Туслах"}</button>
+
+  if (on) {
+    return <div className="neighbour-on" role="status">
+      <SpriteIcon name="check" />
+      <span><strong>Айл хөршдөө тусалж байна</strong>Ойр хавьд мал алга болбол утсанд тань ирнэ</span>
+      <button type="button" className="link-button" onClick={() => void turnOff()} disabled={busy}>Унтраах</button>
+    </div>;
+  }
+  if (hidden) return null;
+  return <Post view="lost" title="Айл хөршдөө туслах уу?" meta="Ойр хавьд мал алга болбол утсанд тань ирнэ" actions={<>
+    <button type="button" onClick={() => void accept()} disabled={busy}><SpriteIcon name="bell" />{busy ? "Түр хүлээнэ үү…" : "Туслах"}</button>
     <Action icon="close" onClick={hide}>Одоо биш</Action>
-  </>}>{status ? <p className="post__error" role="alert">{status}</p> : null}</Post>;
+  </>}>
+    {blocked ? <ol className="neighbour-steps">{FIX_STEPS_MN[blocked].map((step) => <li key={step}>{step}</li>)}</ol> : null}
+    {status ? <p className="post__error" role="alert">{status}</p> : null}
+    {!blocked && !status ? <p className="post__text">Утас «Зөвшөөрөх үү?» гэж асуувал <strong>«Зөвшөөрөх»</strong> дарна уу.</p> : null}
+  </Post>;
 }
 
 /** The home feed: live cards for the herder's place, then what this phone keeps. */
@@ -142,10 +200,15 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
   const [now] = useState(() => Date.now());
   const label = useResolvedLabel(place, place?.label) || "Миний байршил";
 
-  // The alert strip normally renews push; it is not shown on the feed.
+  // Keeps the server record alive. Weather alert pushes were removed, so a
+  // phone that only had those is unsubscribed and its record deleted.
   const alertSettings = useAlertSettings();
   useEffect(() => {
-    if (alertSettings) void renewPushIfDue(alertSettings).catch(() => undefined);
+    if (!alertSettings?.push) return;
+    const job = alertSettings.types.includes(LOST_TYPE)
+      ? renewPushIfDue({ ...alertSettings, types: [LOST_TYPE] })
+      : disablePush(alertSettings);
+    void job.catch(() => undefined);
   }, [alertSettings]);
 
   const changePlace = (value: PickedLocation | null) => {
@@ -159,9 +222,9 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
       <LocationPicker label="Цаг агаар, аюулыг энэ газраар харуулна" value={changing ? null : place} onChange={changePlace} rememberAsMine />
       {changing && place ? <button type="button" className="secondary-button" onClick={() => setChanging(false)}>Болих</button> : null}
     </section> : null}
+    {place ? <NeighbourPost place={place} /> : null}
     {place ? <HazardPost place={place} label={label} openView={openView} /> : null}
     {place ? <WeatherPost place={place} label={label} now={now} openView={openView} onChangePlace={() => setChanging(true)} /> : null}
-    <NeighbourPost openView={openView} />
     {livestock ? <Post
       view="livestock"
       title={`Алга болсон мал: ${livestock.species}${livestock.count ? ` · ${livestock.count}` : ""}`}

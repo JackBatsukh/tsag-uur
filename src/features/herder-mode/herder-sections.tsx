@@ -24,7 +24,6 @@ export const SECTIONS: Readonly<Record<HerderView, HerderSection>> = {
   weather: { title: "Цаг агаар", short: "Цаг агаар", hint: "Одоо ба дараагийн 24 цаг", icon: "partly", tone: "blue" },
   fire: { title: "Гал түймэр", short: "Гал", hint: "Хиймэл дагуулаас илэрсэн гал", icon: "fire", tone: "red" },
   person: { title: "Хүн хайх", short: "Хүн хайх", hint: "Хайлтын төлөвлөгөө", icon: "person-search", tone: "violet" },
-  notifications: { title: "Мэдэгдэл", short: "Мэдэгдэл", hint: "Аюул ойртоход утсанд сануулна", icon: "bell", tone: "green" },
   profile: { title: "Миний мэдээлэл", short: "Миний", hint: "Итгэлтэй хүмүүс, байршил", icon: "person", tone: "blue" },
   lost: { title: "Алга болсон мал", short: "Мал", hint: "Ойр хавийн мэдэгдэл", icon: "livestock", tone: "ochre" },
   menu: { title: "Цэс", short: "Цэс", hint: "Бүх хэсэг", icon: "menu", tone: "slate" },

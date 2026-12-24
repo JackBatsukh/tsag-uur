@@ -9,7 +9,7 @@ const TILES: readonly HerderView[] = ["livestock", "hazards", "weather", "fire",
 export function HerderMenu({ openView }: { readonly openView: (view: HerderView) => void }) {
   return <>
     <h1 className="menu-title">Цэс</h1>
-    <SectionRows views={["profile", "notifications"]} openView={openView} label="Миний хэсэг" />
+    <SectionRows views={["profile"]} openView={openView} label="Миний хэсэг" />
     <nav className="menu-tiles" aria-label="Бүх хэсэг">
       {TILES.map((view) => <button type="button" key={view} onClick={() => openView(view)}>
         <SectionIcon view={view} />

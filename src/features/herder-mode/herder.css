@@ -529,7 +529,10 @@
 }
 
 .neighbour-on svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; color: var(--ok); }
-.neighbour-on span { display: grid; gap: 0.1rem; color: var(--ink-2); }
+.neighbour-on span { display: grid; flex: 1; gap: 0.1rem; min-width: 0; color: var(--ink-2); }
+.neighbour-on button { flex: 0 0 auto; min-height: var(--tap); }
+
+.neighbour-steps { display: grid; gap: var(--s-2); margin: 0; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-6); border: 1px solid var(--warn-line); border-radius: var(--r-md); background: var(--warn-bg); line-height: 1.45; }
 .neighbour-on strong { color: var(--ink); font-size: var(--text-md); }
 
 .more-info { color: var(--ink-2); font-size: var(--text-sm); }

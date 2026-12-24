@@ -75,7 +75,7 @@ function HazardsView({ onBack, openView }: { readonly onBack: () => void; readon
     {location
       ? <section className="data-card" aria-label="Ойрын 24 цагийн аюулт үзэгдэл"><HazardResult state={hazards} /></section>
       : <section className="empty-state"><SpriteIcon name="weather" /><h2>Байршлаа сонгоно уу</h2><p>«Миний байршил» дарах эсвэл сум, аймгийн нэрээр хайна уу.</p></section>}
-    <SectionRows views={["weather", "fire", "notifications"]} openView={openView} label="Дэлгэрэнгүй" />
+    <SectionRows views={["weather", "fire"]} openView={openView} label="Дэлгэрэнгүй" />
   </>;
 }
 

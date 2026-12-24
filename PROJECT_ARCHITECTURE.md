@@ -58,7 +58,7 @@ Browser ── HTTPS ──> Cloudflare Worker "tsag-uur" (worker/index.ts)
   rate limits ───────> Durable Object RateLimiter (16 shards, per hashed IP, fails open)
 Cron */15 ─> Durable Object JobRunner: SQLite task queue, one task per alarm
        hero ─> KV · grid:0..3 ─> grid:assemble ─> R2 (+ LiveHub "grid-updated")
-       firms:0..2 ─> firms:merge ─> KV · alerts:plan ─> alerts:points:N ─> alerts:send ─> Web Push
+       firms:0..2 ─> firms:merge ─> KV · push:prune ─> D1 · notice:* ─> Web Push
 ```
 
 Each storage keeps one kind of data: D1 holds records that are queried, R2 holds a large
@@ -164,17 +164,12 @@ All sensitive person/livestock drafts remain on the current device. The applicat
 
 NASA FIRMS credentials are server-only. Without `NASA_FIRMS_MAP_KEY`, the API returns an explicit unconfigured state and no synthetic hotspots. `/api/fire-hotspots` merges three VIIRS products (Suomi NPP, NOAA-20, NOAA-21) for the last 48 h, keeps detections inside Mongolia's outline (Natural Earth 1:50m, simplified) plus 25 km, and caches for 15 min (a stale copy up to 3 h if FIRMS fails). The herder screen sorts them by distance from the user, names the nearest soum and shows each detection's age. FIRMS points are always labeled satellite thermal detections, not confirmed wildfire boundaries. Neighbour SMS delivery is still manual (the user opens their SMS app).
 
-### Weather alerts (Web Push)
+### Hazards and phone notifications
 
-- **Rules.** `src/features/alerts/alert-rules.ts` holds every threshold (road, herder and farmer groups) and checks the next 24 h of the Open-Meteo forecast. Surface dust comes from the CAMS air-quality API. The cold-snap rule compares against the same hour a day earlier.
-- **In-app banner.** `/api/alerts` serves the same rules for one point, rounded to about 5 km and cached for 30 min. A fixed banner shows them in every mode, so alerts work without push.
-- **Subscriptions.** `/api/push/subscribe` stores the browser's push endpoint and keys, up to 3 points rounded to about 5 km with a place name, and the chosen alert types in D1 (`migrations/0001_push.sql`). It is the only server-side user data. A record expires after 90 days unless a visit renews it; turning alerts off deletes it and its points immediately (foreign keys cascade).
-- **Delivery.** The 15-minute cron enqueues `alerts:plan` in the JobRunner. The pipeline:
-  - groups points into multi-location Open-Meteo requests, 50 points per task;
-  - claims each alert per subscription in D1 so it is sent at most once in 36 h, and allows at most 4 notifications in any 24 h per subscription;
-  - sends with WebCrypto only (VAPID ES256 JWT, RFC 8291 aes128gcm; `worker/push/webpush.ts`), 5 subscriptions per task;
-  - deletes subscriptions that the push service answers with 404 or 410, and releases the claim on other failures so the next cycle retries.
-- **Configuration.** Without `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and the `VAPID_PRIVATE_KEY` secret, the subscribe API says "not configured" and only the banner works.
+- **Hazard rules (in the app only).** `src/features/alerts/alert-rules.ts` holds every threshold and checks the next 24 h of the Open-Meteo forecast; surface dust comes from the CAMS air-quality API. `/api/alerts` serves them for one point, rounded to about 5 km and cached for 30 min. Herder mode shows them as the "Аюулт үзэгдэл" card. Weather alerts are not pushed to phones any more (ADR-036).
+- **The only push: missing livestock (ADR-033).** The herder home card «Айл хөршдөө туслах уу?» subscribes in one tap with the herder's own place and the type `herder-lost-livestock`. `/api/push/subscribe` stores the push endpoint and keys, the place rounded to about 5 km and the type in D1 (`migrations/0001_push.sql`). It expires after 90 days unless a visit renews it; «Унтраах» deletes it at once (foreign keys cascade).
+- **Delivery.** Notices are sent by the JobRunner with WebCrypto only (VAPID ES256 JWT, RFC 8291 aes128gcm; `worker/push/webpush.ts`), 5 per step; the 15-minute cron runs `push:prune`, which drops expired subscriptions and finished notices.
+- **Configuration.** Without `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and the `VAPID_PRIVATE_KEY` secret, the subscribe API says "not configured".
 
 Future provider adapters should expose:
 
@@ -295,3 +290,4 @@ All chosen core frameworks/libraries are free/open source. Running infrastructur
 - **ADR-033:** Missing-livestock notices go to push subscribers whose saved place is inside the outer search zone or within 5 km of it (saved places are rounded to about 5 km; phones are not tracked). A herder sends one on purpose, with a phone number and consent. The D1 row is read by its random id only, there is no listing endpoint, and "found" wipes the details and tells the same people. Limits: 3 notices a day per phone number, 60 a day overall, 3 a day per receiver, 7 days kept. Sending runs in the JobRunner, 5 pushes per step; a receiver is claimed in D1 before the push, so a repeated step sends nothing twice. Receivers opt in with the alert type `herder-lost-livestock`.
 - **ADR-034:** When a weather route answers 502, the browser asks Open-Meteo itself (`src/lib/weather-request.ts`). The free limit counts per network address and Cloudflare's shared address is often over it; a phone has its own. Point, farm, herder and livestock forecasts and in-app alerts use it, with the same fetch code as the Worker, loaded only when needed. Coordinates are rounded to about 1 km or 5 km. Other errors (400, 429) are not worked around. The CSP allows the two Open-Meteo hosts. Not covered: the map grid and push weather alerts, which only the Worker can fetch.
 - **ADR-035:** Farmer advice follows the season and, for wheat, the crop stage. From November to March, or with frozen soil, a field with nothing growing gets one winter card (when sowing usually starts, what NAMEM publishes in spring); wind shows only when damaging. Hail is mentioned only May–September (72 % of hail days fall in June–August, Lkhamjav et al. 2017). The farmer picks one of eight wheat stages in the field header, or the usual one for the month is assumed and marked "(ихэвчлэн)". Each stage shows only its cards; the frost limit is the published injury temperature for the stage (US extension guidance), not 0 °C. Sources are in `farm-season.ts`; none is a Mongolian official threshold.
+- **ADR-036:** Phones get only one notification: animals went missing near the herder's saved place (ADR-033). Weather alert pushes, the `/alerts` page, the herder «Мэдэгдэл» screen and the in-app alert banner were removed at the owner's request: people found the settings hard to use. Hazards still show inside the app ("Аюулт үзэгдэл"). A phone that had only weather alerts is unsubscribed on its next herder visit; other old records expire after 90 days. The D1 tables `push_sent` and `push_rate` are no longer written; they stay until a migration removes them.

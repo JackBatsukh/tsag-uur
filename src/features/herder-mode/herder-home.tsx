@@ -11,7 +11,7 @@ const HerderFeed = dynamic(() => import("./herder-feed").then((module) => module
   loading: () => <div className="post post--loading" role="status">Уншиж байна…</div>,
 });
 
-const SHORTCUTS: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "person", "notifications"];
+const SHORTCUTS: readonly HerderView[] = ["livestock", "hazards", "weather", "fire", "person", "sos"];
 
 export function HerderHome({ openView }: { readonly openView: (view: HerderView) => void }) {
   return <>

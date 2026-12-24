@@ -4,9 +4,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { AppBar } from "@/components/app-bar";
-import { SpriteIcon } from "@/components/sprite-icon";
-import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
-import { useSavedLocation } from "@/features/location/saved-location";
 
 import { HerderHome } from "./herder-home";
 import { EmergencyRail, HerderNav } from "./herder-nav";
@@ -44,7 +41,6 @@ export function HerderMode() {
   const [noticeId, setNoticeId] = useState("");
   const [online, setOnline] = useState(true);
   const [contacts, setContacts] = useState("");
-  const savedLocation = useSavedLocation();
 
   useEffect(() => {
     const restoreTimer = window.setTimeout(() => {
@@ -94,9 +90,7 @@ export function HerderMode() {
       event.preventDefault();
       document.getElementById("herder-main")?.focus();
     }}>Үндсэн хэсэг рүү очих</a>
-    <AppBar mode="herder" onBrandClick={() => openView("home")}>
-      <button type="button" className="round-button" aria-label="Мэдэгдэл" aria-current={view === "notifications" ? "page" : undefined} onClick={() => openView("notifications")}><SpriteIcon name="bell" /></button>
-    </AppBar>
+    <AppBar mode="herder" onBrandClick={() => openView("home")} />
     {online ? null : <p className="offline-strip" role="status">Сүлжээгүй байна. Залгах, мал хайх хэсэг ажиллана.</p>}
     <div className="herder-layout">
       <HerderNav view={view} openView={openView} />
@@ -107,10 +101,9 @@ export function HerderMode() {
         {view === "sos" ? <SosView contacts={contacts} onBack={back} /> : null}
         {view === "livestock" || view === "person" ? <SearchViews view={view} contacts={contacts} onBack={back} /> : null}
         {view === "hazards" || view === "fire" || view === "weather" ? <ConditionsViews view={view} onBack={back} openView={openView} /> : null}
-        {view === "notifications" || view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
+        {view === "profile" ? <CommunityViews view={view} contacts={contacts} setContacts={setContacts} onBack={back} /> : null}
       </main>
       <EmergencyRail />
     </div>
-    {savedLocation && view !== "notifications" && view !== "home" && view !== "hazards" ? <LazyAlertBanner group="herder" point={savedLocation} placeLabel={savedLocation.label} /> : null}
   </div>;
 }

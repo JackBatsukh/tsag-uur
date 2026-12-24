@@ -125,7 +125,6 @@ export type HerderView =
   | "person"
   | "fire"
   | "weather"
-  | "notifications"
   | "profile"
   | "menu"
   /** A neighbour's missing animals, opened from a notification. */

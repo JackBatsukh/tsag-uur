@@ -2,12 +2,10 @@
 
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import Link from "next/link";
 
 import { AppBar } from "@/components/app-bar";
 import { SpriteIcon } from "@/components/sprite-icon";
 import type { SpriteIconName } from "@/components/sprite-icon";
-import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { LocationPicker, useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { formatMnCalendarDay, formatMnTime } from "@/lib/format-mn";
@@ -447,7 +445,6 @@ export function FarmerMode() {
       <main id="farmer-main" className="farmer-main">
         <div className="farmer-title">
           <h1>Тариалан</h1>
-          <Link className="farm-button" href="/alerts#farmer" prefetch={false}><SpriteIcon name="bell" />Сэрэмжлүүлэг</Link>
         </div>
         {recovered ? <p className="farm-status farm-status--error" role="status">Хадгалсан мэдээллийн зарим хэсэг гэмтсэн тул хаягдлаа.</p> : null}
 
@@ -518,7 +515,6 @@ export function FarmerMode() {
 
         {isClient && state.fields.length && (!field || showForm) ? clearAll : null}
       </main>
-      {field?.location ? <LazyAlertBanner group="farmer" point={field.location} placeLabel={field.name} /> : null}
     </div>
   );
 }

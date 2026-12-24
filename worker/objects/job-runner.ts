@@ -1,11 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
-import { fetchAlertHours } from "@/features/alerts/alert-forecast";
-import { evaluateAlerts } from "@/features/alerts/alert-rules";
-import type { WeatherAlert } from "@/features/alerts/alert-rules";
-
 import { errorMessage, log } from "../http";
-import { ALERT_POINTS_PER_STEP, DEDUPE_MS, sendAlerts, SUBSCRIPTIONS_PER_STEP } from "../jobs/alerts";
 import { FIRMS_KV_KEY, FIRMS_PRODUCTS, fetchFirmsPart, mergeFirms } from "../jobs/firms";
 import type { FirmsPart, FirmsSnapshot } from "../jobs/firms";
 import { assembleGrid, fetchGridPart, GRID_BATCHES, GRID_OBJECT_KEY, UpstreamBusy } from "../jobs/grid";
@@ -16,7 +11,7 @@ import { runNoticeStep } from "../jobs/notices";
 import type { NoticeStep } from "../jobs/notices";
 import { pruneNotices } from "../push/notices";
 import { sendWebPush } from "../push/webpush";
-import { activePoints, pruneExpired, subscriptionPage, vapidKeys } from "../push/store";
+import { pruneExpired, vapidKeys } from "../push/store";
 import { liveHub } from "./live-hub";
 
 /**
@@ -29,12 +24,13 @@ import { liveHub } from "./live-hub";
  *   hero                 Ulaanbaatar forecast + rendered hero -> KV
  *   grid:0..N, assemble  GFS grid batches -> one payload -> R2, live hint
  *   firms:0..2, merge    NASA FIRMS products -> KV (when a key is set)
- *   alerts:plan          prune D1, split subscribed points into steps
- *   alerts:points:k      Open-Meteo for 50 points -> alerts per point
- *   alerts:send          5 subscriptions per step -> Web Push
+ *   push:prune           drop expired subscriptions and finished notices (D1)
  *   notice:*             a missing-livestock notice -> Web Push, 5 people per step
  */
-export type Pipeline = "hero" | "grid" | "firms" | "alerts";
+export type Pipeline = "hero" | "grid" | "firms" | "push";
+
+/** The sent log of the removed weather alerts; old rows are dropped with it. */
+const SENT_LOG_MS = 36 * 60 * 60 * 1_000;
 
 const MAX_ATTEMPTS = 3;
 const RETRY_BASE_MS = 30_000;
@@ -61,8 +57,6 @@ export interface TaskStatus {
 function statusNameOf(task: string): string {
   if (/^grid:\d+$/.test(task)) return "grid:batch";
   if (/^firms:\d+$/.test(task)) return "firms:product";
-  if (task.startsWith("alerts:points:")) return "alerts:points";
-  if (task.startsWith("alerts:send")) return "alerts:send";
   if (task.startsWith("notice:")) return "notice:send";
   return task;
 }
@@ -91,6 +85,10 @@ export class JobRunner extends DurableObject<Env> {
         failures INTEGER NOT NULL DEFAULT 0
       );
     `);
+    // Weather alert pushes were removed; forget their queued steps and status.
+    this.sql.exec("DELETE FROM tasks WHERE name LIKE 'alerts:%'");
+    this.sql.exec("DELETE FROM status WHERE task LIKE 'alerts:%'");
+    this.sql.exec("DELETE FROM blobs WHERE key LIKE 'alerts:%'");
   }
 
   /* ---------------- queue ---------------- */
@@ -114,7 +112,7 @@ export class JobRunner extends DurableObject<Env> {
       FIRMS_PRODUCTS.forEach((product, index) => this.enqueue(`firms:${index}`, { index, product }));
       this.enqueue("firms:merge");
     }
-    if (pipeline === "alerts" && vapidKeys(this.env)) this.enqueue("alerts:plan");
+    if (pipeline === "push" && vapidKeys(this.env)) this.enqueue("push:prune");
   }
 
   private async wake(): Promise<void> {
@@ -127,7 +125,7 @@ export class JobRunner extends DurableObject<Env> {
 
   /** Called by the cron trigger every 15 minutes; the grid runs only when due (3 h). */
   async runCycle(): Promise<void> {
-    for (const pipeline of ["hero", "grid", "firms", "alerts"] as const) this.enqueuePipeline(pipeline);
+    for (const pipeline of ["hero", "grid", "firms", "push"] as const) this.enqueuePipeline(pipeline);
     await this.wake();
   }
 
@@ -297,59 +295,12 @@ export class JobRunner extends DurableObject<Env> {
       throw new Error(keyProblem ? "NASA FIRMS key refused" : "NASA FIRMS: every product failed");
     }
 
-    if (name === "alerts:plan") {
+    if (name === "push:prune") {
       if (!vapidKeys(this.env)) return { skipped: true };
-      await pruneExpired(this.env.DB, now, DEDUPE_MS);
-      try {
-        await pruneNotices(this.env.DB, now);
-      } catch (error) {
-        // Migration 0002 not applied yet: weather alerts must still go out.
-        log("warn", "notices.prune_failed", { error: errorMessage(error) });
-      }
-      const points = await activePoints(this.env.DB, now);
-      this.deleteBlobs("alerts:");
-      for (let start = 0, step = 0; start < points.length; start += ALERT_POINTS_PER_STEP, step += 1) {
-        const chunk = points.slice(start, start + ALERT_POINTS_PER_STEP);
-        this.setBlob(`alerts:points:${String(step).padStart(4, "0")}`, JSON.stringify(chunk));
-        this.enqueue(`alerts:points:${step}`, { step });
-      }
-      if (points.length) this.enqueue("alerts:send", { after: "" });
-      return { points: points.length };
+      await pruneExpired(this.env.DB, now, SENT_LOG_MS);
+      await pruneNotices(this.env.DB, now);
+      return { pruned: true };
     }
-
-    if (name.startsWith("alerts:points:")) {
-      const step = String(payload.step).padStart(4, "0");
-      const chunk = JSON.parse(this.getBlob(`alerts:points:${step}`) ?? "[]") as { latitude: number; longitude: number }[];
-      const hours = await fetchAlertHours(chunk);
-      const alerts: Record<string, readonly WeatherAlert[]> = {};
-      for (const [key, pointHours] of hours) {
-        const found = evaluateAlerts(pointHours, now);
-        if (found.length) alerts[key] = found;
-      }
-      this.setBlob(`alerts:result:${step}`, JSON.stringify(alerts));
-      return { points: chunk.length, withAlerts: Object.keys(alerts).length };
-    }
-
-    if (name === "alerts:send") {
-      const keys = vapidKeys(this.env);
-      if (!keys) return { skipped: true };
-      const alertsByPoint = new Map<string, readonly WeatherAlert[]>();
-      for (const value of this.blobsWithPrefix("alerts:result:")) {
-        for (const [key, alerts] of Object.entries(JSON.parse(value) as Record<string, readonly WeatherAlert[]>)) alertsByPoint.set(key, alerts);
-      }
-      if (alertsByPoint.size === 0) return { withAlerts: 0 };
-      const after = String(payload.after ?? "");
-      const records = await subscriptionPage(this.env.DB, after, SUBSCRIPTIONS_PER_STEP, now);
-      const totals = await sendAlerts(this.env.DB, keys, records, alertsByPoint, now);
-      if (records.length === SUBSCRIPTIONS_PER_STEP) {
-        // The row for this task is deleted after we return; re-enqueue under
-        // a page-specific name so the unique name does not swallow it.
-        this.enqueue(`alerts:send:${records.at(-1)!.id}`, { after: records.at(-1)!.id });
-      }
-      return { after, subscriptions: records.length, ...totals };
-    }
-
-    if (name.startsWith("alerts:send:")) return this.execute("alerts:send", payload);
 
     if (name.startsWith("notice:")) {
       const keys = vapidKeys(this.env);

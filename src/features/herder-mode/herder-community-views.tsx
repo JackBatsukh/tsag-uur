@@ -5,17 +5,11 @@ import { useState } from "react";
 import { SpriteIcon } from "@/components/sprite-icon";
 import { clearSavedLocation, useSavedLocation } from "@/features/location/saved-location";
 
-import { AlertSettings } from "@/features/alerts/alert-settings";
-
 import { ScreenHeading } from "./herder-ui";
 import type { HerderView } from "./types";
 
 const HERDER_STORAGE_PREFIX = "tsag-uur-herder-v2";
 const CONTACTS_KEY = `${HERDER_STORAGE_PREFIX}-trusted-contacts`;
-
-function NotificationsView({ onBack }: { readonly onBack: () => void }) {
-  return <><ScreenHeading title="Мэдэгдэл" description="Аюул ойртоход утсанд сануулна" onBack={onBack} /><AlertSettings group="herder" /></>;
-}
 
 function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: string; readonly setContacts: (value: string) => void; readonly onBack: () => void }) {
   const [status, setStatus] = useState("");
@@ -39,7 +33,6 @@ function ProfileView({ contacts, setContacts, onBack }: { readonly contacts: str
 }
 
 export function CommunityViews({ view, contacts, setContacts, onBack }: { readonly view: HerderView; readonly contacts: string; readonly setContacts: (value: string) => void; readonly onBack: () => void }) {
-  if (view === "notifications") return <NotificationsView onBack={onBack} />;
   if (view === "profile") return <ProfileView contacts={contacts} setContacts={setContacts} onBack={onBack} />;
   return null;
 }

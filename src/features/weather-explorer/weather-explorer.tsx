@@ -28,7 +28,6 @@ import type {
 import { useResolvedLabel } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
 import { saveLocation, useSavedLocation } from "@/features/location/saved-location";
-import { LazyAlertBanner } from "@/features/alerts/lazy-alert-banner";
 import { useLivestockOnMap } from "@/features/herder-mode/livestock-map-flag";
 import { DynamicWeatherMap, MAP_LAYER_PRESENTATION } from "@/features/map";
 import type { MapAreaOverlay } from "@/features/map";
@@ -556,11 +555,9 @@ export function WeatherExplorer() {
           { key: "forecast", label: "Мэдээ", icon: "weather", active: (snap === "half" || snap === "full") && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice(snap === "half" ? "full" : "half"); } },
           { key: "map", label: "Газрын зураг", icon: "map", active: (snap === "closed" || snap === "peek") && !sidebarOpen, controls: "forecast-panel", onSelect: () => { setSidebarOpen(false); setSnapChoice("closed"); } },
           { key: "layers", label: "Давхарга", icon: "layers", active: sidebarOpen, controls: "explorer-sidebar", onSelect: () => setSidebarOpen((open) => !open) },
-          { key: "alerts", label: "Сэрэмж", icon: "bell", href: "/alerts" },
         ]}
       />
 
-      {savedLocation ? <LazyAlertBanner group="road" point={savedLocation} placeLabel={savedLocation.label} /> : null}
     </main>
   );
 }
