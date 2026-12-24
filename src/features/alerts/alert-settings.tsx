@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+import { FARMER_STORAGE_KEY } from "@/features/farmer-mode/storage";
 
 import { LocationPicker } from "@/features/location/location-picker";
 import type { PickedLocation } from "@/features/location/location-picker";
@@ -17,6 +19,7 @@ import {
   useAlertSettings,
 } from "./alert-client";
 import type { AlertPlace, AlertSettings as Settings, PushSupport } from "./alert-client";
+import { defaultAlertPoints } from "./default-points";
 import { ALERT_DEFINITIONS, ALERT_GROUP_LABELS_MN, alertTypesFor } from "./alert-rules";
 import type { AlertGroup, AlertType, WeatherAlert } from "./alert-rules";
 
@@ -28,6 +31,24 @@ const SUPPORT_MESSAGES_MN: Readonly<Record<Exclude<PushSupport, "supported">, st
   "ios-install": "iPhone дээр: Safari-ийн «Хуваалцах» товч → «Нүүр дэлгэцэд нэмэх». Дараа нь нүүр дэлгэцээс Tsag-uur-ыг нээгээд энд дахин орно уу (iOS 16.4+).",
   denied: "Мэдэгдлийг хориглосон байна. Хөтчийн тохиргоо → Сайтын тохиргоо → Мэдэгдэл хэсгээс энэ сайтыг зөвшөөрнө үү.",
 };
+
+function readFarmer(): string | null {
+  try {
+    return window.localStorage.getItem(FARMER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function subscribeStorage(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/** The farmer's stored fields as raw text; null on the server and when not needed. */
+function useFarmerRaw(enabled: boolean): string | null {
+  return useSyncExternalStore(subscribeStorage, () => (enabled ? readFarmer() : null), () => null);
+}
 
 function CurrentAlerts({ point }: { readonly point: AlertPlace }) {
   const [state, setState] = useState<{ key: string; alerts: readonly WeatherAlert[] | null; error: boolean } | null>(null);
@@ -81,8 +102,9 @@ function TypeGroup({ group, settings, toggleType }: {
 export function AlertSettings({ group }: { readonly group: AlertGroup }) {
   const stored = useAlertSettings();
   const saved = useSavedLocation();
+  const farmerRaw = useFarmerRaw(group === "farmer");
   const defaults: Settings = {
-    points: saved ? [{ latitude: saved.latitude, longitude: saved.longitude, label: saved.label }] : [],
+    points: defaultAlertPoints(group, saved, farmerRaw),
     types: alertTypesFor(group),
     push: false,
   };
