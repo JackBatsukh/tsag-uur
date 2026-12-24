@@ -24,8 +24,7 @@ export function AlertsPage() {
     <div className="alerts-page ds">
       <AppBar />
       <main className="alerts-page__main">
-        <h1>Цаг агаарын анхааруулга</h1>
-        <p className="alert-muted">Сонгосон газарт аюултай цаг агаар ойртвол утсанд тань мэдэгдэнэ.</p>
+        <h1>Сэрэмжлүүлэг</h1>
         <AlertSettings key={group} group={group} />
       </main>
     </div>

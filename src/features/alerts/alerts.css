@@ -93,8 +93,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.alert-group label,
-.alert-consent {
+.alert-group label {
   display: flex;
   min-height: var(--tap);
   align-items: center;
@@ -103,18 +102,7 @@
   cursor: pointer;
 }
 
-.alert-consent {
-  align-items: flex-start;
-  padding: var(--s-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-body);
-}
-
-.alert-group input,
-.alert-consent input {
+.alert-group input {
   width: 1.25rem;
   height: 1.25rem;
   flex: 0 0 auto;
@@ -240,16 +228,94 @@
   line-height: var(--leading-tight);
 }
 
-/* On/off at a glance; text plus a mark, not colour alone. */
-.alert-on {
-  margin: 0;
-  padding: var(--s-3);
-  border-radius: var(--r-md);
+/* One big step. On/off shows as text plus a mark, not colour alone. */
+.alert-hero {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.alert-hero--on {
+  border-color: var(--ok);
   background: var(--ok-bg);
+}
+
+.alert-hero h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.alert-hero__mark { flex: 0 0 auto; }
+.alert-hero--on .alert-hero__mark { color: var(--ok); }
+
+.alert-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-chips li {
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.alert-place {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--text-md);
+}
+
+.alert-place > div { display: grid; gap: 0.15rem; min-width: 0; }
+
+.alert-big-button {
+  min-height: 3.5rem;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.alert-big-button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.alert-fix {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+}
+
+.alert-fix ol { display: grid; gap: var(--s-2); margin: 0; padding-left: var(--s-5); }
+
+.alert-sub {
+  margin: 0;
+  font-size: var(--text-md);
   font-weight: var(--weight-semibold);
 }
 
-.alert-on span { color: var(--ok); }
+.alert-places > li { align-items: center; }
 
 /* Details kept one tap away. */
 .alert-more > summary {

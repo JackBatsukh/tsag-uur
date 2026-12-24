@@ -158,6 +158,21 @@ export async function enablePush(settings: AlertSettings): Promise<void> {
   }
 }
 
+/**
+ * Shows a notification from this phone itself, so the user sees at once that
+ * notifications reach the screen (no server involved).
+ */
+export async function showTestNotification(): Promise<void> {
+  await serviceWorker();
+  const registration = await navigator.serviceWorker.ready;
+  await registration.showNotification("Tsag-uur", {
+    body: "Мэдэгдэл ажиллаж байна ✓ Аюул ойртвол ингэж ирнэ.",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    tag: "tsag-uur-test",
+  });
+}
+
 /** Unsubscribes this browser and deletes its record on the server. */
 export async function disablePush(settings: AlertSettings): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration("/");
