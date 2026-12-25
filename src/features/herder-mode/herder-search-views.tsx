@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SpriteIcon } from "@/components/sprite-icon";
 import { LocationPicker } from "@/features/location/location-picker";
@@ -41,11 +41,31 @@ import { DataBadge, Notice, ScreenHeading } from "./herder-ui";
 import { MAX_SIGHTING_AGE_MS, buildLivestockMessage, manualSmsHref, sightingTimeProblem, validateLivestockShare, validateMissingPersonDraft } from "./safety";
 import type { HerderView, MissingLivestockDraft, MissingPersonDraft } from "./types";
 
-// MapLibre loads only once an estimate exists, never with the herder page.
-const LivestockAreaMap = dynamic(() => import("./livestock-area-map"), {
-  ssr: false,
-  loading: () => <div className="livestock-area-map livestock-area-map--loading" role="status">Газрын зураг ачаалж байна…</div>,
-});
+const mapPlaceholder = () => <div className="livestock-area-map livestock-area-map--loading" role="status">Газрын зураг ачаалж байна…</div>;
+
+// MapLibre (about 1 MB) loads only once an estimate exists, never with the herder page.
+const LivestockAreaMapNow = dynamic(() => import("./livestock-area-map"), { ssr: false, loading: mapPlaceholder });
+
+/**
+ * …and only when the map comes near the screen: under the neighbour notice
+ * on a phone it often starts below the fold, so opening the screen does not
+ * spend a slow connection on map code and tiles nobody is looking at yet.
+ */
+function LivestockAreaMap(props: ComponentProps<typeof LivestockAreaMapNow>) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const box = boxRef.current;
+    if (near || !box) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+    }, { rootMargin: "300px 0px" });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [near]);
+  if (near) return <LivestockAreaMapNow {...props} />;
+  return <div ref={boxRef} className="livestock-area-map livestock-area-map--loading" role="status">Газрын зураг ачаалж байна…</div>;
+}
 
 /** Save-Data phones start on the tile-free sketch. */
 function prefersSketch(): boolean {
