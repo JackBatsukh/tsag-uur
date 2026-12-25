@@ -12,9 +12,9 @@ import {
   whereFromMn,
 } from "../src/features/herder-mode/livestock-notice.ts";
 import type { NoticeDetails } from "../src/features/herder-mode/livestock-notice.ts";
-import { runNoticeStep } from "../worker/jobs/notices.ts";
+import { runCatchUp, runNoticeStep } from "../worker/jobs/notices.ts";
 import type { NoticeStep, SendPush } from "../worker/jobs/notices.ts";
-import { closeNotice, createNotice, noticeProgress, noticeView, pruneNotices, readNotice } from "../worker/push/notices.ts";
+import { closeNotice, createNotice, noticeProgress, noticeView, openNoticesSentTo, pruneNotices, readNotice } from "../worker/push/notices.ts";
 import { saveSubscription } from "../worker/push/store.ts";
 
 import { memoryD1 } from "./memory-d1.ts";
@@ -183,4 +183,42 @@ test("daily limits hold per phone and per person; old notices are deleted", asyn
   assert.equal(await readNotice(db, id(1), NOW + 7 * DAY), null);
   await pruneNotices(db, NOW + 7 * DAY);
   assert.notEqual(await readNotice(db, id(6), NOW + 7 * DAY), null);
+});
+
+test("someone who turns notices on after a search started still hears about it, once", async () => {
+  const db = memoryD1();
+  const owner = await subscribe(db, "owner", 47.8, 102.0);
+  assert.equal(await create(db, ID, owner), "ok");
+  assert.deepEqual((await deliver(db)).names, []);
+  // A neighbour and a far herder turn notices on afterwards.
+  const late = await subscribe(db, "late", 47.8, 102.1);
+  const far = await subscribe(db, "far", 47.8, 103.5);
+  const told: string[] = [];
+  const send: SendPush = async (person, message) => {
+    told.push(`${person.subscription.endpoint.split("/").at(-1)}: ${(message as { title: string }).title}`);
+    return { ok: true, status: 201 };
+  };
+  assert.equal(await runCatchUp(db, late, send, NOW + 60_000), 1);
+  assert.equal(await runCatchUp(db, far, send, NOW + 60_000), 0);
+  assert.equal(await runCatchUp(db, owner, send, NOW + 60_000), 0);
+  assert.equal(await runCatchUp(db, late, send, NOW + 120_000), 0);
+  assert.deepEqual(told, ["late: Алга болсон мал: 12 адуу"]);
+  // The feed lists it until the animals are found.
+  assert.deepEqual((await openNoticesSentTo(db, late, NOW + 120_000, 5)).map((item) => item.id), [ID]);
+  assert.equal(await closeNotice(db, ID, "t", "found", NOW + 180_000), true);
+  assert.deepEqual(await openNoticesSentTo(db, late, NOW + 180_000, 5), []);
+  // A found search is never sent to someone new.
+  const later = await subscribe(db, "later", 47.8, 102.1);
+  assert.equal(await runCatchUp(db, later, send, NOW + 240_000), 0);
+});
+
+test("catch-up keeps the daily limit and retries a failed push next time", async () => {
+  const db = memoryD1();
+  for (const [index, id] of ["2", "3", "4", "5"].entries()) {
+    assert.equal(await createNotice(db, { id: id.repeat(32), tokenHash: "t", phoneHash: `p${index}`, excludeId: "", details: details() }, NOW + index), "ok");
+  }
+  const late = await subscribe(db, "late", 47.8, 102.1);
+  assert.equal(await runCatchUp(db, late, async () => ({ ok: false, status: 500, gone: false }), NOW + 10), 0);
+  assert.equal(await runCatchUp(db, late, async () => ({ ok: true, status: 201 }), NOW + 20), 3);
+  assert.equal(await runCatchUp(db, late, async () => ({ ok: true, status: 201 }), NOW + 30), 0);
 });

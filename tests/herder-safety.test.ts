@@ -41,7 +41,7 @@ test("emergency preview never turns an empty or invalid location into a real coo
   assert.doesNotMatch(buildEmergencyMessage({ ...base, latitude: "", longitude: "" }), /0\.00000/);
 });
 
-test("livestock sharing requires explicit trusted contacts and essential details", () => {
+test("livestock SMS needs only the essentials, no saved contacts", () => {
   const draft: MissingLivestockDraft = {
     species: "Адуу",
     count: "5",
@@ -53,13 +53,17 @@ test("livestock sharing requires explicit trusted contacts and essential details
     observedDirectionDegrees: "315",
     maxSearchKm: "20",
   };
-  assert.deepEqual(validateLivestockShare(draft, 1), []);
-  assert.match(validateLivestockShare(draft, 0).join(" "), /итгэлтэй хүн/);
-  // A picked place alone is enough; the message names it.
+  assert.deepEqual(validateLivestockShare(draft), []);
+  assert.match(validateLivestockShare({ ...draft, count: "" }).join(" "), /тоог/);
+  // A picked place alone is enough; the message names it with a short time.
   const picked = { ...draft, lastSeenPlace: "", lastSeenPlaceLabel: "Тариат сумын төвөөс 6 км зүүн" };
-  assert.deepEqual(validateLivestockShare(picked, 1), []);
-  assert.match(buildLivestockMessage(picked), /Сүүлд харсан газар: Тариат сумын төвөөс 6 км зүүн/);
-  assert.match(validateLivestockShare({ ...picked, lastSeenPlaceLabel: "" }, 1).join(" "), /газраа сонгох/);
+  assert.deepEqual(validateLivestockShare(picked), []);
+  assert.match(buildLivestockMessage(picked), /Сүүлд харсан: Тариат сумын төвөөс 6 км зүүн, 11-11 10:30/);
+  assert.match(buildLivestockMessage(picked, "сүүлд харсан газраас 4 км зүүн тийш"), /Байж магадгүй: сүүлд харсан газраас 4 км зүүн тийш \(тооцоо\)/);
+  assert.doesNotMatch(buildLivestockMessage(picked), /Байж магадгүй/);
+  assert.match(validateLivestockShare({ ...picked, lastSeenPlaceLabel: "" }).join(" "), /газраа сонгох/);
+  // Saved people become the SMS recipients, each number kept readable.
+  assert.equal(manualSmsHref("Сайн уу", "99112233,88112233"), "sms:99112233,88112233?body=%D0%A1%D0%B0%D0%B9%D0%BD%20%D1%83%D1%83");
 });
 
 test("missing-person local planner blocks unauthorized drafts", () => {

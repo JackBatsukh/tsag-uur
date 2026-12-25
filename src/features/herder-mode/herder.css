@@ -1797,3 +1797,18 @@
     text-underline-offset: 3px;
   }
 }
+
+/* Quick choices under "last seen": one tap instead of a date picker. */
+.time-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.time-chips button {
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.time-chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: var(--weight-semibold); }

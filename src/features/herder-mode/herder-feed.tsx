@@ -15,6 +15,9 @@ import { relativeDayTimeMn } from "@/lib/format-mn";
 import { weatherCodeLabelMn } from "@/lib/weather-code";
 
 import { HazardResult, useHazards } from "./hazards";
+import { animalsMn, whereFromMn } from "./livestock-notice";
+import type { NoticeDetails } from "./livestock-notice";
+import { fetchNotice, fetchReceivedNotices } from "./livestock-notice-client";
 import { SectionIcon } from "./herder-sections";
 import type { HerderView, MissingLivestockDraft } from "./types";
 
@@ -192,6 +195,39 @@ function NeighbourPost({ place }: { readonly place: PickedLocation | null }) {
   </Post>;
 }
 
+/**
+ * Searches near this herder that their phone was told about, still going on.
+ * A missed or swiped-away notification is not lost: it waits here.
+ */
+function NearbyLostPosts({ place, now }: { readonly place: PickedLocation; readonly now: number }) {
+  const settings = useAlertSettings();
+  const on = settings?.push === true && settings.types.includes(LOST_TYPE);
+  const [notices, setNotices] = useState<readonly { id: string; createdAt: string; details: NoticeDetails }[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    const controller = new AbortController();
+    void fetchReceivedNotices(controller.signal)
+      .then((list) => Promise.all(list.slice(0, 3).map(async (item) => {
+        const view = await fetchNotice(item.id, controller.signal);
+        return view.status === "open" ? { id: item.id, createdAt: item.createdAt, details: view.details } : null;
+      })))
+      .then((found) => setNotices(found.filter((item) => item !== null)))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [on]);
+  if (!on) return null;
+  return <>{notices.map(({ id, createdAt, details }) => <Post
+    key={id}
+    view="lost"
+    title={`Ойр хавьд ${animalsMn(details)} алга болжээ`}
+    meta={`${relativeDayTimeMn(createdAt, now)} · ${whereFromMn(place, details.centre)} байж магадгүй`}
+    actions={<>
+      <a href={`tel:${details.phone}`}><SpriteIcon name="sos" />Харсан бол залгах</a>
+      <a href={`#lost=${id}`}><SpriteIcon name="location" />Газрын зураг</a>
+    </>}
+  >{details.marks ? <p className="post__text">{details.marks}</p> : null}</Post>)}</>;
+}
+
 /** The home feed: live cards for the herder's place, then what this phone keeps. */
 export function HerderFeed({ openView }: { readonly openView: OpenView }) {
   const [place, setPlace] = useMyLocation();
@@ -222,6 +258,7 @@ export function HerderFeed({ openView }: { readonly openView: OpenView }) {
       <LocationPicker label="Цаг агаар, аюулыг энэ газраар харуулна" value={changing ? null : place} onChange={changePlace} rememberAsMine />
       {changing && place ? <button type="button" className="secondary-button" onClick={() => setChanging(false)}>Болих</button> : null}
     </section> : null}
+    {place ? <NearbyLostPosts place={place} now={now} /> : null}
     {place ? <NeighbourPost place={place} /> : null}
     {place ? <HazardPost place={place} label={label} openView={openView} /> : null}
     {place ? <WeatherPost place={place} label={label} now={now} openView={openView} onChangePlace={() => setChanging(true)} /> : null}

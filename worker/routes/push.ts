@@ -1,6 +1,7 @@
 import { parseSubscribeRequest, subscriptionId } from "@/features/alerts/push-subscription";
 
 import { errorMessage, json, log, NO_STORE, readJsonBody, sameOrigin } from "../http";
+import { jobRunner } from "../objects/job-runner";
 import { allowRequest } from "../objects/rate-limiter";
 import { deleteSubscription, saveSubscription, vapidKeys } from "../push/store";
 
@@ -31,6 +32,10 @@ export async function pushSubscribe(request: Request, env: Env): Promise<Respons
     if ("error" in record) return json(record, 400);
     try {
       await saveSubscription(env.DB, record);
+      if (record.types.includes("herder-lost-livestock")) {
+        // Searches that started before this phone turned notices on.
+        await jobRunner(env).catchUp(record.id).catch((error: unknown) => log("warn", "notice.catchup_failed", { error: errorMessage(error) }));
+      }
       return json({ ok: true, points: record.points, types: record.types });
     } catch (error) {
       log("error", "push.save_failed", { error: errorMessage(error) });

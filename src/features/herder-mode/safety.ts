@@ -41,8 +41,10 @@ export function buildEmergencyMessage(draft: EmergencyDraft): string {
   return lines.join("\n");
 }
 
+/** `phone` may list several numbers separated by commas (the SMS app shows each). */
 export function manualSmsHref(message: string, phone = ""): string {
-  return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(message)}`;
+  const to = phone.split(",").filter(Boolean).map(encodeURIComponent).join(",");
+  return `sms:${to}?body=${encodeURIComponent(message)}`;
 }
 
 export function validateMissingPersonDraft(draft: MissingPersonDraft): readonly string[] {
@@ -80,16 +82,12 @@ export function sightingTimeProblem(lastSeenTime: string, now: number): string |
   return null;
 }
 
-export function validateLivestockShare(
-  draft: MissingLivestockDraft,
-  trustedContactCount: number,
-): readonly string[] {
+export function validateLivestockShare(draft: MissingLivestockDraft): readonly string[] {
   const errors: string[] = [];
   const count = Number(draft.count);
   if (!Number.isInteger(count) || count < 1) errors.push("Алга болсон малын тоог оруулна уу.");
   if (!lastSeenPlaceText(draft)) errors.push("Сүүлд харсан газраа сонгох эсвэл нутгийн нэрийг бичнэ үү.");
   if (!Number.isFinite(Date.parse(draft.lastSeenTime))) errors.push("Сүүлд харсан огноо, цагийг оруулна уу.");
-  if (trustedContactCount < 1) errors.push("Дор хаяж нэг итгэлтэй хүнээ сонгоно уу.");
   return errors;
 }
 
@@ -98,16 +96,23 @@ function lastSeenPlaceText(draft: MissingLivestockDraft): string {
   return [draft.lastSeenPlace.trim(), draft.lastSeenPlaceLabel?.trim() ?? ""].filter(Boolean).join(" — ");
 }
 
-export function buildLivestockMessage(draft: MissingLivestockDraft): string {
+/** "2026-12-25T13:40" -> "12-25 13:40": what a herder reads on an old phone. */
+function shortTime(value: string): string {
+  const match = /^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(value);
+  return match ? `${match[1]}-${match[2]} ${match[3]}` : value;
+}
+
+/** An SMS a herder sends to neighbours; `likelyArea` is the estimate's headline. */
+export function buildLivestockMessage(draft: MissingLivestockDraft, likelyArea = ""): string {
   const count = Number(draft.count);
   const lines = [
-    "АЛГА БОЛСОН МАЛ — ХАЙХАД ТУСЛААРАЙ",
+    "МАЛ АЛГА БОЛЛОО — ХАРСАН БОЛ ХЭЛЭЭРЭЙ",
     `${draft.species}: ${Number.isFinite(count) ? count : draft.count} толгой`,
-    `Сүүлд харсан газар: ${lastSeenPlaceText(draft) || "оруулаагүй"}`,
-    `Сүүлд харсан цаг: ${draft.lastSeenTime || "оруулаагүй"}`,
+    `Сүүлд харсан: ${lastSeenPlaceText(draft) || "оруулаагүй"}, ${draft.lastSeenTime ? shortTime(draft.lastSeenTime) : "цаг оруулаагүй"}`,
   ];
-  if (draft.directionNote.trim()) lines.push(`Чиглэл / таних тэмдэг: ${draft.directionNote.trim()}`);
-  lines.push("Байршлыг нийтэд бус, зөвхөн сонгосон итгэлтэй хүмүүст хуваалцана уу.");
+  if (likelyArea) lines.push(`Байж магадгүй: ${likelyArea} (тооцоо)`);
+  if (draft.directionNote.trim()) lines.push(`Зүс, им: ${draft.directionNote.trim()}`);
+  lines.push("Харсан бол энэ дугаар руу залгаарай.");
   return lines.join("\n");
 }
 

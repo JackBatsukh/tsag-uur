@@ -1,7 +1,18 @@
 // Relative imports (not "@/") so Node's test runner can load this file.
 import { foundPushMessage, lostPushMessage, nearestPoint, outerRing } from "../../src/features/herder-mode/livestock-notice.ts";
 import type { NoticeDetails } from "../../src/features/herder-mode/livestock-notice.ts";
-import { claimNotice, markNoticeDone, noticeAudience, noticeCandidates, readNotice, releaseNotice } from "../push/notices.ts";
+import {
+  claimNotice,
+  MAX_NOTICES_PER_PERSON,
+  markNoticeDone,
+  noticeAudience,
+  noticeCandidates,
+  noticeRecipient,
+  noticesToday,
+  openNoticesNotSent,
+  readNotice,
+  releaseNotice,
+} from "../push/notices.ts";
 import type { Recipient } from "../push/notices.ts";
 import { deleteSubscription } from "../push/store.ts";
 import type { PushResult } from "../push/webpush.ts";
@@ -88,4 +99,43 @@ export async function runNoticeStep(db: D1Database, step: NoticeStep, send: Send
   // Only now: "sent to nobody" must not be shown while a retry is waiting.
   await markNoticeDone(db, step.id, now);
   return { sent, next: null };
+}
+
+/** Open searches read per catch-up; at most 60 start a day, most far away. */
+const CATCH_UP_SCAN = 25;
+
+/**
+ * Someone turned notices on (or moved camp) after a search near them had
+ * started: tell them about the searches still going on near their place, the
+ * newest first, within the same daily limit. Repeating it sends nothing twice.
+ */
+export async function runCatchUp(db: D1Database, subscriptionId: string, send: SendPush, now: number): Promise<number> {
+  const person = await noticeRecipient(db, subscriptionId, now);
+  if (!person) return 0;
+  let room = Math.min(PUSHES_PER_STEP, MAX_NOTICES_PER_PERSON - await noticesToday(db, subscriptionId, now));
+  if (room <= 0) return 0;
+  let sent = 0;
+  for (const row of await openNoticesNotSent(db, subscriptionId, now, CATCH_UP_SCAN)) {
+    if (room === 0) break;
+    const details = JSON.parse(row.details) as NoticeDetails;
+    const point = nearestPoint(person.points, outerRing(details));
+    if (!point || !await claimNotice(db, row.id, person.id, now)) continue;
+    room -= 1;
+    let result: PushResult;
+    try {
+      result = await send(person, lostPushMessage(row.id, details, point));
+    } catch {
+      result = { ok: false, status: 0, gone: false };
+    }
+    if (result.ok) {
+      sent += 1;
+    } else if (result.gone) {
+      await deleteSubscription(db, person.id);
+      break;
+    } else {
+      // The next visit (subscription renewal) tries again.
+      await releaseNotice(db, row.id, person.id);
+    }
+  }
+  return sent;
 }

@@ -107,3 +107,16 @@ export async function fetchProgress(notice: OwnNotice, signal: AbortSignal): Pro
 export async function fetchNotice(id: string, signal: AbortSignal): Promise<NoticeView> {
   return answer(await fetch(`/api/livestock-notice?id=${encodeURIComponent(id)}`, { cache: "no-store", signal }));
 }
+
+/** Searches near this phone it was told about and that are still going on. */
+export async function fetchReceivedNotices(signal: AbortSignal): Promise<readonly { id: string; createdAt: string }[]> {
+  const endpoint = await ownEndpoint();
+  if (!endpoint) return [];
+  const body = await answer<{ notices?: { id: string; createdAt: string }[] }>(await fetch("/api/livestock-notice/received", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+    signal,
+  }));
+  return body.notices ?? [];
+}

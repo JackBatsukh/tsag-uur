@@ -87,6 +87,24 @@ function nowLocalInput(offsetMs = 0): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+/** Local "YYYY-MM-DDTHH:mm" for `hour` o'clock, `daysAgo` days back. */
+function localAt(daysAgo: number, hour: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() - daysAgo);
+  day.setHours(hour, 0, 0, 0);
+  return new Date(day.getTime() - day.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** When herders usually notice: typing a date on an old phone is slow. */
+function quickTimes(): readonly { readonly label: string; readonly value: string }[] {
+  const hour = new Date().getHours();
+  return [
+    { label: "1 цагийн өмнө", value: nowLocalInput(-60 * 60_000) },
+    hour >= 9 ? { label: "Өнөө өглөө", value: localAt(0, 8) } : { label: "Өчигдөр үдэш", value: localAt(1, 18) },
+    { label: "Өчигдөр өглөө", value: localAt(1, 8) },
+  ];
+}
+
 const DIRECTION_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "", label: "Мэдэхгүй" },
   { value: "0", label: "Хойд" },
@@ -111,8 +129,8 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const [searching, setSearching] = useState(false);
   const [visual, setVisual] = useState<"map" | "sketch">(() => (prefersSketch() ? "sketch" : "map"));
   const mapFailed = useCallback(() => setVisual("sketch"), []);
-  const trustedCount = contacts.split(/[,\n]/).filter((value) => value.trim()).length;
-  const message = useMemo(() => buildLivestockMessage(draft), [draft]);
+  // Saved people fill the SMS recipients; none is fine, the herder picks in the SMS app.
+  const recipients = contacts.split(/[,\n;]/).map((value) => value.replace(/[^\d+]/g, "")).filter((value) => value.length >= 6).join(",");
   const species = speciesByLabel(draft.species);
   const radius = radiusKm(draft);
   const previousSightings = useMemo(() => draft.previousSightings ?? [], [draft.previousSightings]);
@@ -177,6 +195,23 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   const lastSeen: PickedLocation | null = origin
     ? { ...origin, label: draft.lastSeenPlaceLabel ?? "", source: "map" }
     : null;
+  // Animals are most often lost from the herder's own camp: start there once.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !savedLocation) return;
+    prefilled.current = true;
+    if (draft.lastSeenLatitude || previousSightings.length) return;
+    // Written to the draft store (localStorage); the view re-reads it.
+    saveLivestockDraft({
+      ...draft,
+      lastSeenLatitude: savedLocation.latitude.toFixed(5),
+      lastSeenLongitude: savedLocation.longitude.toFixed(5),
+      lastSeenPlaceLabel: savedLocation.label,
+    });
+    // Runs once, when the saved place is known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedLocation]);
+
   const changeLastSeen = (value: PickedLocation | null) => {
     save({
       ...draft,
@@ -208,7 +243,8 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
   };
   const clearSightings = () => { save({ ...draft, previousSightings: [] }); setStatus("Өмнөх мэдээг арилгалаа."); };
 
-  const prepare = () => { const nextErrors = validateLivestockShare(draft, trustedCount); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
+  const message = buildLivestockMessage(draft, estimate ? estimateHeadline(estimate) : "");
+  const prepare = () => { const nextErrors = validateLivestockShare(draft); setErrors(nextErrors); setPreview(nextErrors.length === 0); };
   const copyMessage = () => {
     void navigator.clipboard.writeText(message)
       .then(() => setStatus("Мессеж хуулсан. Хүргэлт баталгаажаагүй."))
@@ -222,7 +258,7 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       <div className="form-grid">
         <label><span>Малын төрөл</span><select value={draft.species} onChange={(event) => update("species", event.target.value)}>{LIVESTOCK_SPECIES.map((item) => <option key={item.id}>{item.labelMn}</option>)}</select></label>
         <label><span>Тоо</span><input inputMode="numeric" min="1" type="number" value={draft.count} onChange={(event) => update("count", event.target.value)} placeholder="12" /></label>
-        <label><span>{previousSightings.length ? "Шинээр харсан цаг" : "Сүүлд харсан цаг"} <small>(сүүлийн 7 хоногт)</small></span><input type="datetime-local" value={draft.lastSeenTime} min={nowLocalInput(-MAX_SIGHTING_AGE_MS)} max={nowLocalInput()} onChange={(event) => update("lastSeenTime", event.target.value)} /></label>
+        <label><span>{previousSightings.length ? "Шинээр харсан цаг" : "Сүүлд харсан цаг"} <small>(сүүлийн 7 хоногт)</small></span><input type="datetime-local" value={draft.lastSeenTime} min={nowLocalInput(-MAX_SIGHTING_AGE_MS)} max={nowLocalInput()} onChange={(event) => update("lastSeenTime", event.target.value)} /><span className="time-chips">{quickTimes().map((choice) => <button type="button" key={choice.label} aria-pressed={draft.lastSeenTime === choice.value} onClick={() => update("lastSeenTime", choice.value)}>{choice.label}</button>)}</span></label>
         <label><span>Явсан зүг (харсан бол)</span><select value={draft.observedDirectionDegrees} onChange={(event) => update("observedDirectionDegrees", event.target.value)}>{DIRECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <div className="wide"><LocationPicker label={previousSightings.length ? "Шинээр харсан газар" : "Сүүлд харсан газар"} value={lastSeen} onChange={changeLastSeen} hint="Үндсэн газрын зураг дээр дарж ч засаж болно." /></div>
         <label className="wide"><span>Нутгийн нэр (заавал биш)</span><input value={draft.lastSeenPlace} onChange={(event) => update("lastSeenPlace", event.target.value)} placeholder="Баг, уул усны нэр" /></label>
@@ -295,9 +331,9 @@ function LivestockView({ contacts, onBack }: { readonly contacts: string; readon
       <pre>{message}</pre>
       <div className="share-actions">
         <button type="button" onClick={copyMessage}><SpriteIcon name="copy" />Хуулах</button>
-        <a href={manualSmsHref(message)} onClick={() => setStatus("Мессеж бичих цонх нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />Мессеж бичих</a>
+        <a href={manualSmsHref(message, recipients)} onClick={() => setStatus("Мессеж бичих цонх нээгдлээ. Илгээх товчийг та өөрөө дарна.")}><SpriteIcon name="message" />Мессеж бичих</a>
       </div>
-      <p className="contact-note"><SpriteIcon name="person" /><span>{trustedCount ? `${trustedCount} итгэлтэй хүнд илгээхэд бэлэн. Яг байршлыг нийтэд бүү нийтэл.` : "«Миний мэдээлэл»-д итгэлтэй хүний дугаар нэмнэ үү."}</span></p>
+      {recipients ? <p className="contact-note"><SpriteIcon name="person" /><span>Хадгалсан хүмүүс хүлээн авагчид орсон.</span></p> : null}
     </section> : null}
   </>;
 }

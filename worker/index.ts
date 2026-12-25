@@ -3,7 +3,7 @@ import { jobRunner } from "./objects/job-runner";
 import { farmForecast, pointAlerts, pointForecast } from "./routes/forecasts";
 import { herderForecast } from "./routes/herder-forecast";
 import { home } from "./routes/home";
-import { livestockNotice } from "./routes/livestock-notice";
+import { livestockNotice, livestockNoticeReceived } from "./routes/livestock-notice";
 import { livestockSearch } from "./routes/livestock-search";
 import { fireHotspots, weatherGrid } from "./routes/products";
 import { pushSubscribe } from "./routes/push";
@@ -23,6 +23,7 @@ const ROUTES: Readonly<Record<string, { readonly methods: readonly string[]; rea
   "/api/herder-forecast": { methods: ["GET"], handle: (request, env) => herderForecast(request, env) },
   "/api/livestock-search": { methods: ["GET"], handle: (request, env) => livestockSearch(request, env) },
   "/api/livestock-notice": { methods: ["GET", "POST", "DELETE"], handle: (request, env) => livestockNotice(request, env) },
+  "/api/livestock-notice/received": { methods: ["POST"], handle: (request, env) => livestockNoticeReceived(request, env) },
   "/api/weather-grid": { methods: ["GET"], handle: weatherGrid },
   "/api/fire-hotspots": { methods: ["GET"], handle: (_request, env, ctx) => fireHotspots(env, ctx) },
   "/api/push/subscribe": { methods: ["GET", "POST", "DELETE"], handle: (request, env) => pushSubscribe(request, env) },

@@ -6,7 +6,7 @@ import { parseNoticeDetails } from "@/features/herder-mode/livestock-notice";
 import { errorMessage, json, log, NO_STORE, readJsonBody, sameOrigin } from "../http";
 import { jobRunner } from "../objects/job-runner";
 import { allowRequest } from "../objects/rate-limiter";
-import { closeNotice, createNotice, noticeProgress, noticeView, readNotice } from "../push/notices";
+import { closeNotice, createNotice, noticeProgress, noticeView, openNoticesSentTo, readNotice } from "../push/notices";
 import { vapidKeys } from "../push/store";
 
 const MAX_BODY_BYTES = 16 * 1_024;
@@ -82,5 +82,29 @@ export async function livestockNotice(request: Request, env: Env): Promise<Respo
   } catch (error) {
     log("error", "livestock_notice.failed", { method: request.method, error: errorMessage(error) });
     return json({ error: "Одоогоор илгээж чадсангүй. Дараа дахин оролдоно уу." }, 502);
+  }
+}
+
+/**
+ * POST /api/livestock-notice/received { endpoint }
+ * Searches still going on that this phone was told about, so a missed or
+ * dismissed notification still shows when the herder opens the app. The push
+ * address is the key: it is known only to that browser, and the answer holds
+ * ids only (each opened with GET ?id=), never a list by place.
+ */
+export async function livestockNoticeReceived(request: Request, env: Env): Promise<Response> {
+  if (!sameOrigin(request)) return json({ error: "Forbidden" }, 403);
+  if (!vapidKeys(env)) return json({ notices: [] });
+  if (!await allowRequest(env, request, "noticeRead")) {
+    return json({ error: "Хэт олон хүсэлт ирлээ." }, 429, NO_STORE, { "Retry-After": "60" });
+  }
+  const body = await readJsonBody(request, 4 * 1_024) as { endpoint?: unknown } | null;
+  const endpoint = body?.endpoint;
+  if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || endpoint.length > 1_000) return json({ notices: [] });
+  try {
+    return json({ notices: await openNoticesSentTo(env.DB, subscriptionId(endpoint), Date.now(), 5) });
+  } catch (error) {
+    log("error", "livestock_notice.received_failed", { error: errorMessage(error) });
+    return json({ notices: [] });
   }
 }

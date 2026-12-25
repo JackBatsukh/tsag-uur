@@ -7,7 +7,7 @@ import { assembleGrid, fetchGridPart, GRID_BATCHES, GRID_OBJECT_KEY, UpstreamBus
 import type { GridPart } from "../jobs/grid";
 import { gridRefreshDue } from "../jobs/grid-schedule";
 import { buildHeroSnapshot, HERO_KV_KEY } from "../jobs/hero";
-import { runNoticeStep } from "../jobs/notices";
+import { runCatchUp, runNoticeStep } from "../jobs/notices";
 import type { NoticeStep } from "../jobs/notices";
 import { pruneNotices } from "../push/notices";
 import { sendWebPush } from "../push/webpush";
@@ -26,6 +26,7 @@ import { liveHub } from "./live-hub";
  *   firms:0..2, merge    NASA FIRMS products -> KV (when a key is set)
  *   push:prune           drop expired subscriptions and finished notices (D1)
  *   notice:*             a missing-livestock notice -> Web Push, 5 people per step
+ *   catchup:<sub>        someone just turned notices on -> searches already going on near them
  */
 export type Pipeline = "hero" | "grid" | "firms" | "push";
 
@@ -58,6 +59,7 @@ function statusNameOf(task: string): string {
   if (/^grid:\d+$/.test(task)) return "grid:batch";
   if (/^firms:\d+$/.test(task)) return "firms:product";
   if (task.startsWith("notice:")) return "notice:send";
+  if (task.startsWith("catchup:")) return "notice:catchup";
   return task;
 }
 
@@ -142,6 +144,12 @@ export class JobRunner extends DurableObject<Env> {
   /** Tells people near a missing-livestock zone, or that the animals were found. */
   async sendNotice(id: string, kind: NoticeStep["kind"]): Promise<void> {
     this.enqueueNotice({ id, kind, after: "", pass: 1, failed: 0 }, 0);
+    await this.wake();
+  }
+
+  /** Searches already going on near someone who just turned notices on. */
+  async catchUp(subscriptionId: string): Promise<void> {
+    this.enqueue(`catchup:${subscriptionId}`, { subscriptionId });
     await this.wake();
   }
 
@@ -312,6 +320,18 @@ export class JobRunner extends DurableObject<Env> {
         now,
       );
       if (next) this.enqueueNotice(next, next.delayMs);
+      return { sent };
+    }
+
+    if (name.startsWith("catchup:")) {
+      const keys = vapidKeys(this.env);
+      if (!keys) return { skipped: true };
+      const sent = await runCatchUp(
+        this.env.DB,
+        String(payload.subscriptionId),
+        (recipient, message) => sendWebPush(recipient.subscription, JSON.stringify(message), keys, { ttl: 24 * 60 * 60, urgency: "high" }),
+        now,
+      );
       return { sent };
     }
 

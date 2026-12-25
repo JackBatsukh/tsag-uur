@@ -152,3 +152,47 @@ export async function releaseNotice(db: D1Database, noticeId: string, subscripti
   await db.prepare("DELETE FROM livestock_notice_sent WHERE notice_id = ?1 AND subscription_id = ?2")
     .bind(noticeId, subscriptionId).run();
 }
+
+/** One subscriber who wants these notices, or null. */
+export async function noticeRecipient(db: D1Database, id: string, now: number): Promise<Recipient | null> {
+  const row = await db.prepare(
+    `SELECT s.id, s.endpoint, s.p256dh, s.auth,
+            (SELECT json_group_array(json_object('latitude', p.latitude, 'longitude', p.longitude))
+               FROM push_points p WHERE p.subscription_id = s.id) AS points
+       FROM push_subscriptions s
+      WHERE s.id = ?1 AND s.expires_at > ?2
+        AND EXISTS (SELECT 1 FROM json_each(s.types) WHERE value = 'herder-lost-livestock')`,
+  ).bind(id, now).first<RecipientRow>();
+  return row ? toRecipient(row) : null;
+}
+
+/** How many notices this person got in the last 24 h. */
+export async function noticesToday(db: D1Database, subscriptionId: string, now: number): Promise<number> {
+  const row = await db.prepare("SELECT count(*) AS count FROM livestock_notice_sent WHERE subscription_id = ?1 AND sent_at > ?2")
+    .bind(subscriptionId, now - DAY_MS).first<{ count: number }>();
+  return row?.count ?? 0;
+}
+
+/**
+ * Searches still going on that this person has not been told about, newest
+ * first; not their own. The caller checks the zone.
+ */
+export async function openNoticesNotSent(db: D1Database, subscriptionId: string, now: number, limit: number): Promise<NoticeRow[]> {
+  const { results } = await db.prepare(
+    `SELECT * FROM livestock_notices l
+      WHERE l.closed_at IS NULL AND l.expires_at > ?2 AND l.exclude_id <> ?1
+        AND NOT EXISTS (SELECT 1 FROM livestock_notice_sent n WHERE n.notice_id = l.id AND n.subscription_id = ?1)
+      ORDER BY l.created_at DESC LIMIT ?3`,
+  ).bind(subscriptionId, now, limit).all<NoticeRow>();
+  return results;
+}
+
+/** Searches still going on that this person was told about, newest first. */
+export async function openNoticesSentTo(db: D1Database, subscriptionId: string, now: number, limit: number): Promise<{ id: string; createdAt: string }[]> {
+  const { results } = await db.prepare(
+    `SELECT l.id, l.created_at FROM livestock_notice_sent n JOIN livestock_notices l ON l.id = n.notice_id
+      WHERE n.subscription_id = ?1 AND l.closed_at IS NULL AND l.expires_at > ?2
+      ORDER BY l.created_at DESC LIMIT ?3`,
+  ).bind(subscriptionId, now, limit).all<{ id: string; created_at: number }>();
+  return results.map((row) => ({ id: row.id, createdAt: new Date(row.created_at).toISOString() }));
+}
